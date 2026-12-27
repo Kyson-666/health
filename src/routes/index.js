@@ -1,15 +1,40 @@
 'use strict';
 /**
- * 路由装配入口。
- * 本任务（M1a）只实现 GET /api/health；鉴权、ACL、业务 API 属 M1b / M1c 范围。
+ * 路由装配入口：统一鉴权闸门 + 滑动续期 + 参数路由匹配 + 统一错误体。
+ *
+ * - 免登录：`/api/health`、`/api/auth/status`、`/api/auth/setup`、`/api/auth/login`
+ *   （M1c 的 `/api/public/*` 后续在此登记为 public）
+ * - 其余接口一律要求有效会话，否则 401 `{error}`；账号被禁用 / 会话过期同样 401
+ * - 已登录请求滑动续期：刷新 sessions.expires_at 与 last_seen_at，并重发 Cookie
+ * - handler 返回值 → JSON（`ctx.status` 可覆盖状态码）；返回 undefined 视为「响应已自行写出」
+ *   （原件下载、备份 zip 流）
+ * - 未匹配到路由时返回 false，交给上层 404（不写响应、不做鉴权，避免探测）
+ * - 静态段优先于参数段（`/api/costs/summary` 先于 `/api/costs/:id`）
  */
 const config = require('../config');
-const { q } = require('../db');
-const { sendJSON } = require('../http');
+const dbLayer = require('../db');
+const { HttpError, sendJSON } = require('../http');
+const auth = require('../auth');
+
+const MODULES = [
+  require('./auth'),
+  require('./users'),
+  require('./members'),
+  require('./records'),
+  require('./files'),
+  require('./lab'),
+  require('./costs'),
+  require('./policies'),
+  require('./search'),
+  require('./dashboard'),
+  require('./backup'),
+  require('./settings'),
+];
 
 /** 库内业务表清单（排除 sqlite_ 内部表与 docs_fts 影子表） */
-function listTables() {
-  const rows = q(`SELECT name FROM sqlite_master
+function listTables(db) {
+  const d = db || dbLayer.getDb();
+  const rows = d.prepare(`SELECT name FROM sqlite_master
     WHERE type IN ('table','view')
       AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
       AND name NOT LIKE 'docs\\_fts\\_%' ESCAPE '\\'
@@ -17,13 +42,58 @@ function listTables() {
   return rows.map((r) => r.name);
 }
 
-const routes = [
-  {
-    method: 'GET',
-    path: '/api/health',
-    handler: (req, res) => sendJSON(res, 200, { ok: true, version: config.APP_VERSION, tables: listTables() }),
-  },
-];
+const HEALTH_ROUTE = {
+  method: 'GET',
+  path: '/api/health',
+  public: true,
+  handler: async (ctx) => ({ ok: true, version: config.APP_VERSION, tables: listTables(ctx.db) }),
+};
+
+function compile(route) {
+  const segs = String(route.path).split('/').filter(Boolean);
+  return {
+    method: route.method,
+    path: route.path,
+    public: !!route.public,
+    handler: route.handler,
+    segs,
+    literals: segs.filter((s) => s.charCodeAt(0) !== 58).length,
+  };
+}
+
+/** 扁平路由表（含 /api/health），已编译为可匹配结构 */
+const routes = [HEALTH_ROUTE, ...MODULES.flatMap((m) => m.routes)].map(compile);
+
+function matchRoute(method, pathname) {
+  const parts = String(pathname || '').split('/').filter(Boolean);
+  let best = null;
+  let bestParams = null;
+  for (const r of routes) {
+    if (r.method !== method) continue;
+    if (r.segs.length !== parts.length) continue;
+    const params = {};
+    let ok = true;
+    for (let i = 0; i < parts.length; i++) {
+      const seg = r.segs[i];
+      if (seg.charCodeAt(0) === 58) {            // ':' 参数段
+        let v = parts[i];
+        try { v = decodeURIComponent(v); } catch { /* 保留原值 */ }
+        params[seg.slice(1)] = v;
+      } else if (seg !== parts[i]) {
+        ok = false;
+        break;
+      }
+    }
+    if (!ok) continue;
+    if (!best || r.literals > best.literals) { best = r; bestParams = params; }
+  }
+  return best ? { route: best, params: bestParams } : null;
+}
+
+/** 客户端 IP（不信任 X-Forwarded-For，避免登录限速被绕过） */
+function clientIp(req) {
+  try { return (req && req.socket && req.socket.remoteAddress) || 'unknown'; } catch { return 'unknown'; }
+}
 
 /**
  * @param {import('http').IncomingMessage} req
@@ -32,13 +102,57 @@ const routes = [
  * @returns {Promise<boolean>} 是否已处理
  */
 async function handle(req, res, u) {
-  for (const r of routes) {
-    if (r.method === req.method && r.path === u.pathname) {
-      await r.handler(req, res, u);
-      return true;
+  const matched = matchRoute(req.method, u.pathname);
+  if (!matched) return false;
+  const { route, params } = matched;
+  const db = dbLayer.getDb();
+
+  let session = null;
+  try { session = auth.authenticate(db, req); } catch { session = null; }
+  if (!route.public && !session) {
+    sendJSON(res, 401, { error: '未登录或会话已过期' });
+    return true;
+  }
+
+  if (session) {
+    // 滑动续期：刷新过期时间与最近活跃时间，并重发 Cookie（handler 自行 setHeader 时以其为准）
+    try { auth.touchSession(db, session.sidHash); } catch { /* 续期失败不影响本次请求 */ }
+    if (typeof res.setHeader === 'function') {
+      try {
+        res.setHeader('Set-Cookie', auth.cookieHeader(auth.packCookieValue(db, session.sid), config.SESSION_TTL_S));
+      } catch { /* 响应头已发出时忽略 */ }
     }
   }
-  return false;
+
+  const ctx = {
+    req,
+    res,
+    u,
+    db,
+    params,
+    ip: clientIp(req),
+    user: session ? session.user : null,
+    sidHash: session ? session.sidHash : null,
+    status: 200,
+  };
+
+  try {
+    const out = await route.handler(ctx);
+    if (out !== undefined) sendJSON(res, ctx.status || 200, out);
+  } catch (e) {
+    if (res.headersSent) {
+      try { res.end(); } catch { /* 已结束 */ }
+      console.error('响应已发出后出错:', e);
+      return true;
+    }
+    if (e instanceof HttpError) {
+      sendJSON(res, e.status, { error: e.message });
+    } else {
+      console.error('接口异常:', e);
+      sendJSON(res, 500, { error: '服务器内部错误' });
+    }
+  }
+  return true;
 }
 
-module.exports = { handle, routes, listTables };
+module.exports = { handle, routes, listTables, matchRoute };

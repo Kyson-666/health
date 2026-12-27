@@ -50,6 +50,20 @@ function makeQ(d) {
   return q;
 }
 
+/**
+ * 按 db 实例缓存的预编译语句（供 auth / acl / audit 等「接受 db 参数」的模块使用）。
+ * @param {import('node:sqlite').DatabaseSync} d
+ * @param {string} sql
+ */
+const perDbCache = new WeakMap();
+function prep(d, sql) {
+  let m = perDbCache.get(d);
+  if (!m) { m = new Map(); perDbCache.set(d, m); }
+  let s = m.get(sql);
+  if (!s) { s = d.prepare(sql); m.set(sql, s); }
+  return s;
+}
+
 let _db = null;
 let _q = null;
 
@@ -85,6 +99,7 @@ function close() {
 module.exports = {
   openDb,
   makeQ,
+  prep,
   getDb,
   q,
   migrate,

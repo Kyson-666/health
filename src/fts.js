@@ -244,6 +244,29 @@ function rebuildAll(db) {
   return counts;
 }
 
+/**
+ * 按 kind 从业务表重读一行并同步索引（字段来源与 rebuildAll 完全一致）。
+ * 业务写路径（增/改）统一调用本函数，避免各处手工拼字段导致漂移。
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {'record'|'indicator'|'cost'|'policy'|'file'} kind
+ * @param {number} id 业务行主键
+ * @returns {boolean} 行存在并已索引返回 true；行已不存在则移除索引并返回 false
+ */
+function syncDoc(db, kind, id) {
+  const src = SOURCES.find((s) => s.kind === kind);
+  if (!src) throw new Error(`未知索引类型: ${kind}`);
+  const row = db.prepare(`${src.sql} WHERE id = ?`).get(Number(id));
+  if (!row) { removeDoc(db, kind, id); return false; }
+  indexDoc(db, {
+    kind,
+    ref_id: row.id,
+    member_id: row.member_id ?? null,
+    title: src.title(row),
+    body: joinLines(src.body(row)),
+  });
+  return true;
+}
+
 module.exports = {
   indexText,
   queryExpr,
@@ -252,6 +275,7 @@ module.exports = {
   search,
   highlight,
   rebuildAll,
+  syncDoc,
   normalizeText,
   extractParts,
 };
