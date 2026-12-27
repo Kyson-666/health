@@ -30,6 +30,7 @@ const MODULES = [
   require('./backup'),
   require('./settings'),
   require('./shares'),
+  require('./ai'),
   require('./public'),
 ];
 
