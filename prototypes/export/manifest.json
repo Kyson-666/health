@@ -1,0 +1,214 @@
+{
+ "source_file": "761834953455553",
+ "ardot_url": "https://ardot.tencent.com/file/761834953455553",
+ "pages": [
+  {
+   "code": "P01",
+   "name": "登录",
+   "frame_id": "3:4936",
+   "file": "pages/P01.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P02",
+   "name": "首页概览",
+   "frame_id": "3:1",
+   "file": "pages/P02.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P03",
+   "name": "家庭成员",
+   "frame_id": "3:214",
+   "file": "pages/P03.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P04",
+   "name": "成员详情",
+   "frame_id": "3:526",
+   "file": "pages/P04.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P05",
+   "name": "添加资料-上传",
+   "frame_id": "3:850",
+   "file": "pages/P05.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P06",
+   "name": "报告核对",
+   "frame_id": "3:1098",
+   "file": "pages/P06.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P07",
+   "name": "病历详情",
+   "frame_id": "3:1416",
+   "file": "pages/P07.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P08",
+   "name": "病历档案列表",
+   "frame_id": "3:1686",
+   "file": "pages/P08.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P09",
+   "name": "检查指标库",
+   "frame_id": "3:2007",
+   "file": "pages/P09.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P10",
+   "name": "指标趋势",
+   "frame_id": "3:2371",
+   "file": "pages/P10.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P11",
+   "name": "费用记录",
+   "frame_id": "3:2650",
+   "file": "pages/P11.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P12",
+   "name": "保险文件",
+   "frame_id": "3:3033",
+   "file": "pages/P12.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P13",
+   "name": "附件库",
+   "frame_id": "3:3459",
+   "file": "pages/P13.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P14",
+   "name": "全局搜索结果",
+   "frame_id": "3:3805",
+   "file": "pages/P14.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P15",
+   "name": "AI 问诊",
+   "frame_id": "3:4102",
+   "file": "pages/P15.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P16",
+   "name": "复诊提醒",
+   "frame_id": "3:4364",
+   "file": "pages/P16.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P17",
+   "name": "设置",
+   "frame_id": "3:4635",
+   "file": "pages/P17.html",
+   "w": 1440.0,
+   "h": 900.0
+  },
+  {
+   "code": "P18a",
+   "name": "移动端-首页+快速拍照",
+   "frame_id": "3:4988",
+   "file": "pages/P18a.html",
+   "w": 900.0,
+   "h": 960.0
+  },
+  {
+   "code": "P18b",
+   "name": "移动端-档案与上传",
+   "frame_id": "3:5115",
+   "file": "pages/P18b.html",
+   "w": 900.0,
+   "h": 960.0
+  },
+  {
+   "code": "P18c",
+   "name": "移动端-详情与核对",
+   "frame_id": "3:5280",
+   "file": "pages/P18c.html",
+   "w": 900.0,
+   "h": 960.0
+  },
+  {
+   "code": "P18d",
+   "name": "移动端-搜索与趋势",
+   "frame_id": "3:5408",
+   "file": "pages/P18d.html",
+   "w": 900.0,
+   "h": 960.0
+  },
+  {
+   "code": "P18e",
+   "name": "移动端-问诊与提醒",
+   "frame_id": "3:5522",
+   "file": "pages/P18e.html",
+   "w": 900.0,
+   "h": 960.0
+  },
+  {
+   "code": "P18f",
+   "name": "移动端-成员与费用",
+   "frame_id": "3:5624",
+   "file": "pages/P18f.html",
+   "w": 900.0,
+   "h": 960.0
+  },
+  {
+   "code": "P18g",
+   "name": "移动端-保险与我的",
+   "frame_id": "3:5761",
+   "file": "pages/P18g.html",
+   "w": 900.0,
+   "h": 960.0
+  },
+  {
+   "code": "P18h",
+   "name": "移动端-成员与指标库",
+   "frame_id": "3:5912",
+   "file": "pages/P18h.html",
+   "w": 900.0,
+   "h": 960.0
+  },
+  {
+   "code": "P18i",
+   "name": "移动端-附件与登录",
+   "frame_id": "3:6042",
+   "file": "pages/P18i.html",
+   "w": 900.0,
+   "h": 960.0
+  }
+ ]
+}

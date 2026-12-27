@@ -1,0 +1,21 @@
+家庭健康档案系统（Family Health Vault）
+
+本项目 fork 自 wolfpan/medical-archive
+  - 上游仓库：https://github.com/wolfpan/medical-archive
+  - 上游版本：v0.19.1（commit c4acea7）
+  - 上游许可：MIT（见 LICENSE 中 "Copyright (c) 2026 wolfpan" 声明）
+
+上游为「家庭医学存档」：零依赖 Node.js + 内置 node:sqlite 的单用户病历/影像存档系统。
+本项目保留上游的表结构与字段语义（settings / members / records / files / ai_chats / ai_messages），
+所有新增结构均以版本化增量迁移（schema_migrations）方式叠加，不 DROP、不改写上游既有列。
+
+本项目相对上游的主要改动方向：
+  1. 账号制多用户：users / sessions / login_fails + 角色 + 成员级与记录级授权（member_grants / record_grants）
+  2. 公开分享：shares（token 仅存 sha256、有效期、密码、下载开关、访问计数、撤销）
+  3. 结构化健康数据：indicators 指标字典、lab_results 检查指标、costs 费用、insurance_policies 保单
+  4. 全文检索：docs_fts（FTS5 + CJK bigram 预分词，单字 LIKE 兜底，JS 侧高亮）
+  5. AI 识别任务与审计：ai_jobs、audit_logs
+  6. 上游表增量扩展列：records(department/exam_item/source/ai_confidence/verified)、files(doc_kind/sha256/page_count)
+  7. 目录结构按职责拆分（src/ 下 config / db / migrations / http / static / fts / routes / util）
+
+本项目同样以 MIT 许可发布。

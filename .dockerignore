@@ -1,0 +1,7 @@
+docs/
+prototypes/
+test/
+.git/
+data/
+node_modules/
+*.md

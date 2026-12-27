@@ -1,0 +1,3772 @@
+{
+ "id": "3:5624",
+ "type": "FRAME",
+ "layout": "horizontal",
+ "gap": 60,
+ "padding": {
+  "left": 40,
+  "right": 40,
+  "top": 40,
+  "bottom": 40
+ },
+ "fills": [
+  {
+   "type": "SOLID",
+   "color": {
+    "r": 0.9098039269447327,
+    "g": 0.9333333373069763,
+    "b": 0.9411764740943909
+   },
+   "opacity": 1,
+   "visible": true,
+   "blendMode": "NORMAL"
+  }
+ ],
+ "width": 900,
+ "height": 960,
+ "x": 24960,
+ "y": 5300,
+ "name": "P18f · 移动-成员与费用",
+ "clipsContent": true,
+ "children": [
+  {
+   "id": "3:5625",
+   "type": "FRAME",
+   "layout": "vertical",
+   "gap": 0,
+   "padding": {
+    "left": 0,
+    "right": 0,
+    "top": 0,
+    "bottom": 0
+   },
+   "cornerRadius": 36,
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.9607843160629272,
+      "g": 0.9764705896377563,
+      "b": 0.9803921580314636
+     },
+     "opacity": 1,
+     "visible": true,
+     "blendMode": "NORMAL"
+    }
+   ],
+   "strokes": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.05882352963089943,
+      "g": 0.12156862765550613,
+      "b": 0.18039216101169586
+     },
+     "opacity": 1,
+     "visible": true,
+     "blendMode": "NORMAL"
+    }
+   ],
+   "width": 390,
+   "height": 844,
+   "x": "auto",
+   "y": "auto",
+   "name": "M04 成员详情",
+   "clipsContent": true,
+   "children": [
+    {
+     "id": "3:5626",
+     "type": "FRAME",
+     "layout": "horizontal",
+     "gap": 0,
+     "padding": {
+      "left": 24,
+      "right": 24,
+      "top": 0,
+      "bottom": 0
+     },
+     "width": "fill_container",
+     "height": 44,
+     "x": "auto",
+     "y": "auto",
+     "name": "status",
+     "clipsContent": true,
+     "children": [
+      {
+       "id": "3:5627",
+       "type": "TEXT",
+       "fontSize": 14,
+       "lineHeight": {
+        "unit": "AUTO"
+       },
+       "fontName": {
+        "family": "Inter",
+        "style": "Bold"
+       },
+       "characters": "17:07",
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.05882352963089943,
+          "g": 0.12156862765550613,
+          "b": 0.18039216101169586
+         },
+         "opacity": 1,
+         "visible": true,
+         "blendMode": "NORMAL"
+        }
+       ],
+       "width": "hug_contents",
+       "height": "hug_contents",
+       "x": "auto",
+       "y": "auto",
+       "name": "time",
+       "textAlignHorizontal": "LEFT",
+       "textAlignVertical": "TOP"
+      },
+      {
+       "id": "3:5628",
+       "type": "FRAME",
+       "layout": "none",
+       "width": 66,
+       "height": 14,
+       "x": "auto",
+       "y": "auto",
+       "name": "icons",
+       "clipsContent": true,
+       "children": [
+        {
+         "id": "3:5629",
+         "type": "GROUP",
+         "width": 64,
+         "height": 14,
+         "x": 0,
+         "y": 0,
+         "name": "Group",
+         "children": [
+          {
+           "id": "3:5630",
+           "type": "RECTANGLE",
+           "cornerRadius": 1,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 3,
+           "height": 6,
+           "x": 0,
+           "y": 8,
+           "name": "Rectangle"
+          },
+          {
+           "id": "3:5631",
+           "type": "RECTANGLE",
+           "cornerRadius": 1,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 3,
+           "height": 9,
+           "x": 5,
+           "y": 5,
+           "name": "Rectangle"
+          },
+          {
+           "id": "3:5632",
+           "type": "RECTANGLE",
+           "cornerRadius": 1,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 3,
+           "height": 12,
+           "x": 10,
+           "y": 2,
+           "name": "Rectangle"
+          },
+          {
+           "id": "3:5633",
+           "type": "RECTANGLE",
+           "cornerRadius": 1,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 3,
+           "height": 14,
+           "x": 15,
+           "y": 0,
+           "name": "Rectangle"
+          },
+          {
+           "id": "3:5634",
+           "type": "VECTOR",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 9.400001525878906,
+           "height": 6,
+           "x": 28,
+           "y": 3.6999998092651367,
+           "name": "Vector"
+          },
+          {
+           "id": "3:5635",
+           "type": "RECTANGLE",
+           "cornerRadius": 2.5,
+           "strokes": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 14,
+           "height": 10,
+           "x": 50,
+           "y": 2,
+           "name": "Rectangle"
+          },
+          {
+           "id": "3:5636",
+           "type": "RECTANGLE",
+           "cornerRadius": 1,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 8,
+           "height": 6,
+           "x": 52,
+           "y": 4,
+           "name": "Rectangle"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "3:5637",
+     "type": "FRAME",
+     "layout": "horizontal",
+     "gap": 12,
+     "padding": {
+      "left": 18,
+      "right": 18,
+      "top": 14,
+      "bottom": 16
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.054901961237192154,
+        "g": 0.45490196347236633,
+        "b": 0.5647059082984924
+       },
+       "opacity": 1,
+       "visible": true,
+       "blendMode": "NORMAL"
+      }
+     ],
+     "width": "fill_container",
+     "height": "hug_contents",
+     "x": "auto",
+     "y": "auto",
+     "name": "hero",
+     "clipsContent": true,
+     "children": [
+      {
+       "id": "3:5638",
+       "type": "FRAME",
+       "layout": "none",
+       "width": 48,
+       "height": 48,
+       "x": "auto",
+       "y": "auto",
+       "name": "av",
+       "clipsContent": true,
+       "children": [
+        {
+         "id": "3:5639",
+         "type": "ELLIPSE",
+         "fills": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+           },
+           "opacity": 0.250980406999588,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": 48,
+         "height": 48,
+         "x": 0,
+         "y": 0,
+         "name": "Ellipse"
+        },
+        {
+         "id": "3:5640",
+         "type": "ELLIPSE",
+         "fills": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": 14,
+         "height": 14,
+         "x": 17,
+         "y": 12,
+         "name": "Ellipse"
+        },
+        {
+         "id": "3:5641",
+         "type": "VECTOR",
+         "strokes": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": 26,
+         "height": 13,
+         "x": 11,
+         "y": 25,
+         "name": "Vector"
+        }
+       ]
+      },
+      {
+       "id": "3:5642",
+       "type": "FRAME",
+       "layout": "vertical",
+       "gap": 2,
+       "padding": {
+        "left": 0,
+        "right": 0,
+        "top": 0,
+        "bottom": 0
+       },
+       "width": "fill_container",
+       "height": "hug_contents",
+       "x": "auto",
+       "y": "auto",
+       "name": "c",
+       "clipsContent": true,
+       "children": [
+        {
+         "id": "3:5643",
+         "type": "TEXT",
+         "fontSize": 17,
+         "lineHeight": {
+          "unit": "AUTO"
+         },
+         "fontName": {
+          "family": "Noto Sans SC",
+          "style": "Bold"
+         },
+         "characters": "郑建东",
+         "fills": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": "hug_contents",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "n",
+         "textAlignHorizontal": "LEFT",
+         "textAlignVertical": "TOP"
+        },
+        {
+         "id": "3:5644",
+         "type": "TEXT",
+         "fontSize": 11,
+         "lineHeight": {
+          "unit": "AUTO"
+         },
+         "fontName": {
+          "family": "Noto Sans SC",
+          "style": "Regular"
+         },
+         "characters": "本人 · 男 · 42 岁 · 高血压（服药中）",
+         "fills": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 0.7490196228027344,
+            "g": 0.8901960849761963,
+            "b": 0.9098039269447327
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": "hug_contents",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "s",
+         "textAlignHorizontal": "LEFT",
+         "textAlignVertical": "TOP"
+        }
+       ]
+      },
+      {
+       "id": "3:5645",
+       "type": "FRAME",
+       "layout": "none",
+       "width": 22,
+       "height": 22,
+       "x": "auto",
+       "y": "auto",
+       "name": "edit",
+       "clipsContent": true,
+       "children": [
+        {
+         "id": "3:5646",
+         "type": "VECTOR",
+         "strokes": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": 12,
+         "height": 12,
+         "x": 4,
+         "y": 7,
+         "name": "Vector"
+        },
+        {
+         "id": "3:5647",
+         "type": "VECTOR",
+         "strokes": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": 5,
+         "height": 5,
+         "x": 13,
+         "y": 3,
+         "name": "Vector"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "3:5648",
+     "type": "FRAME",
+     "layout": "vertical",
+     "gap": 10,
+     "padding": {
+      "left": 14,
+      "right": 14,
+      "top": 10,
+      "bottom": 14
+     },
+     "width": "fill_container",
+     "height": "fill_container",
+     "x": "auto",
+     "y": "auto",
+     "name": "body",
+     "clipsContent": true,
+     "children": [
+      {
+       "id": "3:5649",
+       "type": "FRAME",
+       "layout": "horizontal",
+       "gap": 8,
+       "padding": {
+        "left": 0,
+        "right": 0,
+        "top": 0,
+        "bottom": 0
+       },
+       "width": "fill_container",
+       "height": "hug_contents",
+       "x": "auto",
+       "y": "auto",
+       "name": "quick",
+       "clipsContent": true,
+       "children": [
+        {
+         "id": "3:5650",
+         "type": "FRAME",
+         "layout": "vertical",
+         "gap": 2,
+         "padding": {
+          "left": 4,
+          "right": 4,
+          "top": 10,
+          "bottom": 10
+         },
+         "cornerRadius": 10,
+         "fills": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "strokes": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 0.8784313797950745,
+            "g": 0.9215686321258545,
+            "b": 0.9176470637321472
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": "fill_container",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "q",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5651",
+           "type": "TEXT",
+           "fontSize": 13,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Bold"
+           },
+           "characters": "58 条",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "v",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          },
+          {
+           "id": "3:5652",
+           "type": "TEXT",
+           "fontSize": 10,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Noto Sans SC",
+            "style": "Regular"
+           },
+           "characters": "时间轴",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6392157077789307,
+              "b": 0.6745098233222961
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "l",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          }
+         ]
+        },
+        {
+         "id": "3:5653",
+         "type": "FRAME",
+         "layout": "vertical",
+         "gap": 2,
+         "padding": {
+          "left": 4,
+          "right": 4,
+          "top": 10,
+          "bottom": 10
+         },
+         "cornerRadius": 10,
+         "fills": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "strokes": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 0.8784313797950745,
+            "g": 0.9215686321258545,
+            "b": 0.9176470637321472
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": "fill_container",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "q",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5654",
+           "type": "TEXT",
+           "fontSize": 13,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Bold"
+           },
+           "characters": "12 异常",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "v",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          },
+          {
+           "id": "3:5655",
+           "type": "TEXT",
+           "fontSize": 10,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Noto Sans SC",
+            "style": "Regular"
+           },
+           "characters": "指标",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6392157077789307,
+              "b": 0.6745098233222961
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "l",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          }
+         ]
+        },
+        {
+         "id": "3:5656",
+         "type": "FRAME",
+         "layout": "vertical",
+         "gap": 2,
+         "padding": {
+          "left": 4,
+          "right": 4,
+          "top": 10,
+          "bottom": 10
+         },
+         "cornerRadius": 10,
+         "fills": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "strokes": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 0.8784313797950745,
+            "g": 0.9215686321258545,
+            "b": 0.9176470637321472
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": "fill_container",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "q",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5657",
+           "type": "TEXT",
+           "fontSize": 13,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Bold"
+           },
+           "characters": "¥8,420",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "v",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          },
+          {
+           "id": "3:5658",
+           "type": "TEXT",
+           "fontSize": 10,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Noto Sans SC",
+            "style": "Regular"
+           },
+           "characters": "费用",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6392157077789307,
+              "b": 0.6745098233222961
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "l",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          }
+         ]
+        },
+        {
+         "id": "3:5659",
+         "type": "FRAME",
+         "layout": "vertical",
+         "gap": 2,
+         "padding": {
+          "left": 4,
+          "right": 4,
+          "top": 10,
+          "bottom": 10
+         },
+         "cornerRadius": 10,
+         "fills": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "strokes": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 0.8784313797950745,
+            "g": 0.9215686321258545,
+            "b": 0.9176470637321472
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": "fill_container",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "q",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5660",
+           "type": "TEXT",
+           "fontSize": 13,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Bold"
+           },
+           "characters": "3 份",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "v",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          },
+          {
+           "id": "3:5661",
+           "type": "TEXT",
+           "fontSize": 10,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Noto Sans SC",
+            "style": "Regular"
+           },
+           "characters": "保单",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6392157077789307,
+              "b": 0.6745098233222961
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "l",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "3:5662",
+       "type": "FRAME",
+       "layout": "vertical",
+       "gap": 0,
+       "padding": {
+        "left": 14,
+        "right": 14,
+        "top": 12,
+        "bottom": 12
+       },
+       "cornerRadius": 12,
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 1,
+          "g": 1,
+          "b": 1
+         },
+         "opacity": 1,
+         "visible": true,
+         "blendMode": "NORMAL"
+        }
+       ],
+       "strokes": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.8784313797950745,
+          "g": 0.9215686321258545,
+          "b": 0.9176470637321472
+         },
+         "opacity": 1,
+         "visible": true,
+         "blendMode": "NORMAL"
+        }
+       ],
+       "width": "fill_container",
+       "height": "fill_container",
+       "x": "auto",
+       "y": "auto",
+       "name": "时间轴",
+       "clipsContent": true,
+       "children": [
+        {
+         "id": "3:5663",
+         "type": "TEXT",
+         "fontSize": 12,
+         "lineHeight": {
+          "unit": "AUTO"
+         },
+         "fontName": {
+          "family": "Noto Sans SC",
+          "style": "Bold"
+         },
+         "characters": "健康时间轴",
+         "fills": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 0.05882352963089943,
+            "g": 0.12156862765550613,
+            "b": 0.18039216101169586
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": "hug_contents",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "t",
+         "textAlignHorizontal": "LEFT",
+         "textAlignVertical": "TOP"
+        },
+        {
+         "id": "3:5664",
+         "type": "FRAME",
+         "layout": "horizontal",
+         "gap": 10,
+         "padding": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         "width": "fill_container",
+         "height": 44,
+         "x": "auto",
+         "y": "auto",
+         "name": "ev",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5665",
+           "type": "TEXT",
+           "fontSize": 11,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Medium"
+           },
+           "characters": "12-15",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6392157077789307,
+              "b": 0.6745098233222961
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 44,
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "d",
+           "textAlignHorizontal": "LEFT",
+           "textAlignVertical": "TOP"
+          },
+          {
+           "id": "3:5666",
+           "type": "FRAME",
+           "layout": "none",
+           "cornerRadius": 5,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.30980393290519714,
+              "g": 0.27450981736183167,
+              "b": 0.8980392217636108
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 10,
+           "height": 10,
+           "x": "auto",
+           "y": "auto",
+           "name": "dot",
+           "clipsContent": true,
+           "children": []
+          },
+          {
+           "id": "3:5667",
+           "type": "FRAME",
+           "layout": "vertical",
+           "gap": 1,
+           "padding": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+           },
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "c",
+           "clipsContent": true,
+           "children": [
+            {
+             "id": "3:5668",
+             "type": "TEXT",
+             "fontSize": 12,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Medium"
+             },
+             "characters": "胸部低剂量CT平扫",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.05882352963089943,
+                "g": 0.12156862765550613,
+                "b": 0.18039216101169586
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "n",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            },
+            {
+             "id": "3:5669",
+             "type": "TEXT",
+             "fontSize": 10,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Regular"
+             },
+             "characters": "右肺微结节，无变化",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.9215686321258545,
+                "g": 0.34117648005485535,
+                "b": 0.34117648005485535
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "ab",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "id": "3:5670",
+         "type": "FRAME",
+         "layout": "horizontal",
+         "gap": 10,
+         "padding": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         "width": "fill_container",
+         "height": 44,
+         "x": "auto",
+         "y": "auto",
+         "name": "ev",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5671",
+           "type": "TEXT",
+           "fontSize": 11,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Medium"
+           },
+           "characters": "11-20",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6392157077789307,
+              "b": 0.6745098233222961
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 44,
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "d",
+           "textAlignHorizontal": "LEFT",
+           "textAlignVertical": "TOP"
+          },
+          {
+           "id": "3:5672",
+           "type": "FRAME",
+           "layout": "none",
+           "cornerRadius": 5,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.7176470756530762,
+              "g": 0.4745098054409027,
+              "b": 0.12156862765550613
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 10,
+           "height": 10,
+           "x": "auto",
+           "y": "auto",
+           "name": "dot",
+           "clipsContent": true,
+           "children": []
+          },
+          {
+           "id": "3:5673",
+           "type": "FRAME",
+           "layout": "vertical",
+           "gap": 1,
+           "padding": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+           },
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "c",
+           "clipsContent": true,
+           "children": [
+            {
+             "id": "3:5674",
+             "type": "TEXT",
+             "fontSize": 12,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Medium"
+             },
+             "characters": "高血压复诊+生化",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.05882352963089943,
+                "g": 0.12156862765550613,
+                "b": 0.18039216101169586
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "n",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            },
+            {
+             "id": "3:5675",
+             "type": "TEXT",
+             "fontSize": 10,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Regular"
+             },
+             "characters": "LDL-C 3.42 偏高",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.9215686321258545,
+                "g": 0.34117648005485535,
+                "b": 0.34117648005485535
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "ab",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "id": "3:5676",
+         "type": "FRAME",
+         "layout": "horizontal",
+         "gap": 10,
+         "padding": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         "width": "fill_container",
+         "height": 44,
+         "x": "auto",
+         "y": "auto",
+         "name": "ev",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5677",
+           "type": "TEXT",
+           "fontSize": 11,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Medium"
+           },
+           "characters": "09-08",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6392157077789307,
+              "b": 0.6745098233222961
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 44,
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "d",
+           "textAlignHorizontal": "LEFT",
+           "textAlignVertical": "TOP"
+          },
+          {
+           "id": "3:5678",
+           "type": "FRAME",
+           "layout": "none",
+           "cornerRadius": 5,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.054901961237192154,
+              "g": 0.45490196347236633,
+              "b": 0.5647059082984924
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 10,
+           "height": 10,
+           "x": "auto",
+           "y": "auto",
+           "name": "dot",
+           "clipsContent": true,
+           "children": []
+          },
+          {
+           "id": "3:5679",
+           "type": "FRAME",
+           "layout": "vertical",
+           "gap": 1,
+           "padding": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+           },
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "c",
+           "clipsContent": true,
+           "children": [
+            {
+             "id": "3:5680",
+             "type": "TEXT",
+             "fontSize": 12,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Medium"
+             },
+             "characters": "半年度体检",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.05882352963089943,
+                "g": 0.12156862765550613,
+                "b": 0.18039216101169586
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "n",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            },
+            {
+             "id": "3:5681",
+             "type": "TEXT",
+             "fontSize": 10,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Regular"
+             },
+             "characters": "尿酸 458 偏高",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.9215686321258545,
+                "g": 0.34117648005485535,
+                "b": 0.34117648005485535
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "ab",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "id": "3:5682",
+         "type": "FRAME",
+         "layout": "horizontal",
+         "gap": 10,
+         "padding": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         "width": "fill_container",
+         "height": 44,
+         "x": "auto",
+         "y": "auto",
+         "name": "ev",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5683",
+           "type": "TEXT",
+           "fontSize": 11,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Medium"
+           },
+           "characters": "06-14",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6392157077789307,
+              "b": 0.6745098233222961
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 44,
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "d",
+           "textAlignHorizontal": "LEFT",
+           "textAlignVertical": "TOP"
+          },
+          {
+           "id": "3:5684",
+           "type": "FRAME",
+           "layout": "none",
+           "cornerRadius": 5,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.1725490242242813,
+              "g": 0.47843137383461,
+              "b": 0.48235294222831726
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 10,
+           "height": 10,
+           "x": "auto",
+           "y": "auto",
+           "name": "dot",
+           "clipsContent": true,
+           "children": []
+          },
+          {
+           "id": "3:5685",
+           "type": "FRAME",
+           "layout": "vertical",
+           "gap": 1,
+           "padding": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+           },
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "c",
+           "clipsContent": true,
+           "children": [
+            {
+             "id": "3:5686",
+             "type": "TEXT",
+             "fontSize": 12,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Medium"
+             },
+             "characters": "处方续药：缬沙坦",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.05882352963089943,
+                "g": 0.12156862765550613,
+                "b": 0.18039216101169586
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "n",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3:5687",
+   "type": "FRAME",
+   "layout": "vertical",
+   "gap": 0,
+   "padding": {
+    "left": 0,
+    "right": 0,
+    "top": 0,
+    "bottom": 0
+   },
+   "cornerRadius": 36,
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.9607843160629272,
+      "g": 0.9764705896377563,
+      "b": 0.9803921580314636
+     },
+     "opacity": 1,
+     "visible": true,
+     "blendMode": "NORMAL"
+    }
+   ],
+   "strokes": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.05882352963089943,
+      "g": 0.12156862765550613,
+      "b": 0.18039216101169586
+     },
+     "opacity": 1,
+     "visible": true,
+     "blendMode": "NORMAL"
+    }
+   ],
+   "width": 390,
+   "height": 844,
+   "x": "auto",
+   "y": "auto",
+   "name": "M11 费用",
+   "clipsContent": true,
+   "children": [
+    {
+     "id": "3:5688",
+     "type": "FRAME",
+     "layout": "horizontal",
+     "gap": 0,
+     "padding": {
+      "left": 24,
+      "right": 24,
+      "top": 0,
+      "bottom": 0
+     },
+     "width": "fill_container",
+     "height": 44,
+     "x": "auto",
+     "y": "auto",
+     "name": "status",
+     "clipsContent": true,
+     "children": [
+      {
+       "id": "3:5689",
+       "type": "TEXT",
+       "fontSize": 14,
+       "lineHeight": {
+        "unit": "AUTO"
+       },
+       "fontName": {
+        "family": "Inter",
+        "style": "Bold"
+       },
+       "characters": "17:07",
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.05882352963089943,
+          "g": 0.12156862765550613,
+          "b": 0.18039216101169586
+         },
+         "opacity": 1,
+         "visible": true,
+         "blendMode": "NORMAL"
+        }
+       ],
+       "width": "hug_contents",
+       "height": "hug_contents",
+       "x": "auto",
+       "y": "auto",
+       "name": "time",
+       "textAlignHorizontal": "LEFT",
+       "textAlignVertical": "TOP"
+      },
+      {
+       "id": "3:5690",
+       "type": "FRAME",
+       "layout": "none",
+       "width": 66,
+       "height": 14,
+       "x": "auto",
+       "y": "auto",
+       "name": "icons",
+       "clipsContent": true,
+       "children": [
+        {
+         "id": "3:5691",
+         "type": "GROUP",
+         "width": 64,
+         "height": 14,
+         "x": 0,
+         "y": 0,
+         "name": "Group",
+         "children": [
+          {
+           "id": "3:5692",
+           "type": "RECTANGLE",
+           "cornerRadius": 1,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 3,
+           "height": 6,
+           "x": 0,
+           "y": 8,
+           "name": "Rectangle"
+          },
+          {
+           "id": "3:5693",
+           "type": "RECTANGLE",
+           "cornerRadius": 1,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 3,
+           "height": 9,
+           "x": 5,
+           "y": 5,
+           "name": "Rectangle"
+          },
+          {
+           "id": "3:5694",
+           "type": "RECTANGLE",
+           "cornerRadius": 1,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 3,
+           "height": 12,
+           "x": 10,
+           "y": 2,
+           "name": "Rectangle"
+          },
+          {
+           "id": "3:5695",
+           "type": "RECTANGLE",
+           "cornerRadius": 1,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 3,
+           "height": 14,
+           "x": 15,
+           "y": 0,
+           "name": "Rectangle"
+          },
+          {
+           "id": "3:5696",
+           "type": "VECTOR",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 9.400001525878906,
+           "height": 6,
+           "x": 28,
+           "y": 3.6999998092651367,
+           "name": "Vector"
+          },
+          {
+           "id": "3:5697",
+           "type": "RECTANGLE",
+           "cornerRadius": 2.5,
+           "strokes": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 14,
+           "height": 10,
+           "x": 50,
+           "y": 2,
+           "name": "Rectangle"
+          },
+          {
+           "id": "3:5698",
+           "type": "RECTANGLE",
+           "cornerRadius": 1,
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 8,
+           "height": 6,
+           "x": 52,
+           "y": 4,
+           "name": "Rectangle"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "3:5699",
+     "type": "FRAME",
+     "layout": "horizontal",
+     "gap": 10,
+     "padding": {
+      "left": 16,
+      "right": 16,
+      "top": 0,
+      "bottom": 0
+     },
+     "width": "fill_container",
+     "height": 44,
+     "x": "auto",
+     "y": "auto",
+     "name": "head",
+     "clipsContent": true,
+     "children": [
+      {
+       "id": "3:5700",
+       "type": "TEXT",
+       "fontSize": 17,
+       "lineHeight": {
+        "unit": "AUTO"
+       },
+       "fontName": {
+        "family": "Noto Sans SC",
+        "style": "Bold"
+       },
+       "characters": "费用记录",
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.05882352963089943,
+          "g": 0.12156862765550613,
+          "b": 0.18039216101169586
+         },
+         "opacity": 1,
+         "visible": true,
+         "blendMode": "NORMAL"
+        }
+       ],
+       "width": "hug_contents",
+       "height": "hug_contents",
+       "x": "auto",
+       "y": "auto",
+       "name": "t",
+       "textAlignHorizontal": "LEFT",
+       "textAlignVertical": "TOP"
+      },
+      {
+       "id": "3:5701",
+       "type": "FRAME",
+       "layout": "none",
+       "width": "fill_container",
+       "height": 1,
+       "x": "auto",
+       "y": "auto",
+       "name": "sp",
+       "clipsContent": true,
+       "children": []
+      },
+      {
+       "id": "3:5702",
+       "type": "FRAME",
+       "layout": "horizontal",
+       "gap": 0,
+       "padding": {
+        "left": 12,
+        "right": 12,
+        "top": 0,
+        "bottom": 0
+       },
+       "cornerRadius": 15,
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.054901961237192154,
+          "g": 0.45490196347236633,
+          "b": 0.5647059082984924
+         },
+         "opacity": 1,
+         "visible": true,
+         "blendMode": "NORMAL"
+        }
+       ],
+       "width": "hug_contents",
+       "height": 30,
+       "x": "auto",
+       "y": "auto",
+       "name": "add",
+       "clipsContent": true,
+       "children": [
+        {
+         "id": "3:5703",
+         "type": "TEXT",
+         "fontSize": 12,
+         "lineHeight": {
+          "unit": "AUTO"
+         },
+         "fontName": {
+          "family": "Noto Sans SC",
+          "style": "Medium"
+         },
+         "characters": "+ 记一笔",
+         "fills": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": "hug_contents",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "l",
+         "textAlignHorizontal": "LEFT",
+         "textAlignVertical": "TOP"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "3:5704",
+     "type": "FRAME",
+     "layout": "vertical",
+     "gap": 10,
+     "padding": {
+      "left": 14,
+      "right": 14,
+      "top": 0,
+      "bottom": 14
+     },
+     "width": "fill_container",
+     "height": "fill_container",
+     "x": "auto",
+     "y": "auto",
+     "name": "body",
+     "clipsContent": true,
+     "children": [
+      {
+       "id": "3:5705",
+       "type": "FRAME",
+       "layout": "horizontal",
+       "gap": 0,
+       "padding": {
+        "left": 8,
+        "right": 8,
+        "top": 12,
+        "bottom": 12
+       },
+       "cornerRadius": 12,
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 1,
+          "g": 1,
+          "b": 1
+         },
+         "opacity": 1,
+         "visible": true,
+         "blendMode": "NORMAL"
+        }
+       ],
+       "strokes": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.8784313797950745,
+          "g": 0.9215686321258545,
+          "b": 0.9176470637321472
+         },
+         "opacity": 1,
+         "visible": true,
+         "blendMode": "NORMAL"
+        }
+       ],
+       "width": "fill_container",
+       "height": "hug_contents",
+       "x": "auto",
+       "y": "auto",
+       "name": "sum",
+       "clipsContent": true,
+       "children": [
+        {
+         "id": "3:5706",
+         "type": "FRAME",
+         "layout": "vertical",
+         "gap": 2,
+         "padding": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         "width": "fill_container",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "s",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5707",
+           "type": "TEXT",
+           "fontSize": 14,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Bold"
+           },
+           "characters": "¥18,430",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "v",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          },
+          {
+           "id": "3:5708",
+           "type": "TEXT",
+           "fontSize": 10,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Noto Sans SC",
+            "style": "Regular"
+           },
+           "characters": "年度合计",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6392157077789307,
+              "b": 0.6745098233222961
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "l",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          }
+         ]
+        },
+        {
+         "id": "3:5709",
+         "type": "FRAME",
+         "layout": "vertical",
+         "gap": 2,
+         "padding": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         "width": "fill_container",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "s",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5710",
+           "type": "TEXT",
+           "fontSize": 14,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Bold"
+           },
+           "characters": "¥12,220",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.1725490242242813,
+              "g": 0.47843137383461,
+              "b": 0.48235294222831726
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "v",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          },
+          {
+           "id": "3:5711",
+           "type": "TEXT",
+           "fontSize": 10,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Noto Sans SC",
+            "style": "Regular"
+           },
+           "characters": "医保",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6392157077789307,
+              "b": 0.6745098233222961
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "l",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          }
+         ]
+        },
+        {
+         "id": "3:5712",
+         "type": "FRAME",
+         "layout": "vertical",
+         "gap": 2,
+         "padding": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         "width": "fill_container",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "s",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5713",
+           "type": "TEXT",
+           "fontSize": 14,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Bold"
+           },
+           "characters": "¥6,210",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.7176470756530762,
+              "g": 0.4745098054409027,
+              "b": 0.12156862765550613
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "v",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          },
+          {
+           "id": "3:5714",
+           "type": "TEXT",
+           "fontSize": 10,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Noto Sans SC",
+            "style": "Regular"
+           },
+           "characters": "自付",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6392157077789307,
+              "b": 0.6745098233222961
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "l",
+           "textAlignHorizontal": "CENTER",
+           "textAlignVertical": "TOP"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "3:5715",
+       "type": "FRAME",
+       "layout": "vertical",
+       "gap": 6,
+       "padding": {
+        "left": 14,
+        "right": 14,
+        "top": 12,
+        "bottom": 12
+       },
+       "cornerRadius": 12,
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 1,
+          "g": 1,
+          "b": 1
+         },
+         "opacity": 1,
+         "visible": true,
+         "blendMode": "NORMAL"
+        }
+       ],
+       "strokes": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.8784313797950745,
+          "g": 0.9215686321258545,
+          "b": 0.9176470637321472
+         },
+         "opacity": 1,
+         "visible": true,
+         "blendMode": "NORMAL"
+        }
+       ],
+       "width": "fill_container",
+       "height": 150,
+       "x": "auto",
+       "y": "auto",
+       "name": "月度",
+       "clipsContent": true,
+       "children": [
+        {
+         "id": "3:5716",
+         "type": "TEXT",
+         "fontSize": 12,
+         "lineHeight": {
+          "unit": "AUTO"
+         },
+         "fontName": {
+          "family": "Noto Sans SC",
+          "style": "Bold"
+         },
+         "characters": "近 6 个月（医保 vs 自付）",
+         "fills": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 0.05882352963089943,
+            "g": 0.12156862765550613,
+            "b": 0.18039216101169586
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": "hug_contents",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "t",
+         "textAlignHorizontal": "LEFT",
+         "textAlignVertical": "TOP"
+        },
+        {
+         "id": "3:5717",
+         "type": "FRAME",
+         "layout": "none",
+         "width": "fill_container",
+         "height": "fill_container",
+         "x": "auto",
+         "y": "auto",
+         "name": "bars",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5718",
+           "type": "GROUP",
+           "width": 297.56365966796875,
+           "height": 75.01087951660156,
+           "x": 12.145454406738281,
+           "y": 17.913043975830078,
+           "name": "Group",
+           "children": [
+            {
+             "id": "3:5719",
+             "type": "RECTANGLE",
+             "cornerRadius": 2,
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.1725490242242813,
+                "g": 0.47843137383461,
+                "b": 0.48235294222831726
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 24.290908813476562,
+             "height": 33.58695983886719,
+             "x": 12.145454406738281,
+             "y": 44.78260803222656,
+             "name": "Rectangle"
+            },
+            {
+             "id": "3:5720",
+             "type": "RECTANGLE",
+             "cornerRadius": 2,
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.9490196108818054,
+                "g": 0.7882353067398071,
+                "b": 0.2980392277240753
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 24.290908813476562,
+             "height": 13.434782981872559,
+             "x": 12.145454406738281,
+             "y": 78.36956787109375,
+             "name": "Rectangle"
+            },
+            {
+             "id": "3:5721",
+             "type": "RECTANGLE",
+             "cornerRadius": 2,
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.1725490242242813,
+                "g": 0.47843137383461,
+                "b": 0.48235294222831726
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 24.290908813476562,
+             "height": 44.78260803222656,
+             "x": 66.80000305175781,
+             "y": 33.58695602416992,
+             "name": "Rectangle"
+            },
+            {
+             "id": "3:5722",
+             "type": "RECTANGLE",
+             "cornerRadius": 2,
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.9490196108818054,
+                "g": 0.7882353067398071,
+                "b": 0.2980392277240753
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 24.290908813476562,
+             "height": 11.195648193359375,
+             "x": 66.80000305175781,
+             "y": 78.36956787109375,
+             "name": "Rectangle"
+            },
+            {
+             "id": "3:5723",
+             "type": "RECTANGLE",
+             "cornerRadius": 2,
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.1725490242242813,
+                "g": 0.47843137383461,
+                "b": 0.48235294222831726
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 24.290908813476562,
+             "height": 24.630434036254883,
+             "x": 121.45454406738281,
+             "y": 53.739131927490234,
+             "name": "Rectangle"
+            },
+            {
+             "id": "3:5724",
+             "type": "RECTANGLE",
+             "cornerRadius": 2,
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.9490196108818054,
+                "g": 0.7882353067398071,
+                "b": 0.2980392277240753
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 24.290908813476562,
+             "height": 8.956520080566406,
+             "x": 121.45454406738281,
+             "y": 78.36956787109375,
+             "name": "Rectangle"
+            },
+            {
+             "id": "3:5725",
+             "type": "RECTANGLE",
+             "cornerRadius": 2,
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.1725490242242813,
+                "g": 0.47843137383461,
+                "b": 0.48235294222831726
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 24.290908813476562,
+             "height": 60.45652389526367,
+             "x": 176.10906982421875,
+             "y": 17.913043975830078,
+             "name": "Rectangle"
+            },
+            {
+             "id": "3:5726",
+             "type": "RECTANGLE",
+             "cornerRadius": 2,
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.9490196108818054,
+                "g": 0.7882353067398071,
+                "b": 0.2980392277240753
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 24.290908813476562,
+             "height": 11.195648193359375,
+             "x": 176.10906982421875,
+             "y": 78.36956787109375,
+             "name": "Rectangle"
+            },
+            {
+             "id": "3:5727",
+             "type": "RECTANGLE",
+             "cornerRadius": 2,
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.1725490242242813,
+                "g": 0.47843137383461,
+                "b": 0.48235294222831726
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 24.290908813476562,
+             "height": 38.06521987915039,
+             "x": 230.76364135742188,
+             "y": 40.30434799194336,
+             "name": "Rectangle"
+            },
+            {
+             "id": "3:5728",
+             "type": "RECTANGLE",
+             "cornerRadius": 2,
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.9490196108818054,
+                "g": 0.7882353067398071,
+                "b": 0.2980392277240753
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 24.290908813476562,
+             "height": 14.554351806640625,
+             "x": 230.76364135742188,
+             "y": 78.36956787109375,
+             "name": "Rectangle"
+            },
+            {
+             "id": "3:5729",
+             "type": "RECTANGLE",
+             "cornerRadius": 2,
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.1725490242242813,
+                "g": 0.47843137383461,
+                "b": 0.48235294222831726
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 24.290924072265625,
+             "height": 29.108699798583984,
+             "x": 285.4181823730469,
+             "y": 49.260868072509766,
+             "name": "Rectangle"
+            },
+            {
+             "id": "3:5730",
+             "type": "RECTANGLE",
+             "cornerRadius": 2,
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.9490196108818054,
+                "g": 0.7882353067398071,
+                "b": 0.2980392277240753
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 24.290924072265625,
+             "height": 12.315216064453125,
+             "x": 285.4181823730469,
+             "y": 78.36956787109375,
+             "name": "Rectangle"
+            }
+           ]
+          },
+          {
+           "id": "3:5731",
+           "type": "VECTOR",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "strokes": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.8784313797950745,
+              "g": 0.9215686321258545,
+              "b": 0.9176470637321472
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": 317.8060302734375,
+           "height": 0,
+           "x": 8.096969604492188,
+           "y": 91.80435180664062,
+           "name": "Vector"
+          },
+          {
+           "id": "3:5732",
+           "type": "GROUP",
+           "width": 290,
+           "height": 12.315216064453125,
+           "x": 17.158864974975586,
+           "y": 91.80435180664062,
+           "name": "Group",
+           "children": [
+            {
+             "id": "3:5733",
+             "type": "TEXT",
+             "fontSize": 9,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Inter",
+              "style": "Regular"
+             },
+             "characters": "7月",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.5490196347236633,
+                "g": 0.6392157077789307,
+                "b": 0.6745098233222961
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 15,
+             "height": 11,
+             "x": 17.158864974975586,
+             "y": 91.80435180664062,
+             "name": "Text",
+             "textAlignHorizontal": "CENTER",
+             "textAlignVertical": "TOP"
+            },
+            {
+             "id": "3:5734",
+             "type": "TEXT",
+             "fontSize": 9,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Inter",
+              "style": "Regular"
+             },
+             "characters": "8月",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.5490196347236633,
+                "g": 0.6392157077789307,
+                "b": 0.6745098233222961
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 15,
+             "height": 11,
+             "x": 72.15886688232422,
+             "y": 91.80435180664062,
+             "name": "Text",
+             "textAlignHorizontal": "CENTER",
+             "textAlignVertical": "TOP"
+            },
+            {
+             "id": "3:5735",
+             "type": "TEXT",
+             "fontSize": 9,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Inter",
+              "style": "Regular"
+             },
+             "characters": "9月",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.5490196347236633,
+                "g": 0.6392157077789307,
+                "b": 0.6745098233222961
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 15,
+             "height": 11,
+             "x": 127.15886688232422,
+             "y": 91.80435180664062,
+             "name": "Text",
+             "textAlignHorizontal": "CENTER",
+             "textAlignVertical": "TOP"
+            },
+            {
+             "id": "3:5736",
+             "type": "TEXT",
+             "fontSize": 9,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Inter",
+              "style": "Regular"
+             },
+             "characters": "10月",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.5490196347236633,
+                "g": 0.6392157077789307,
+                "b": 0.6745098233222961
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 19,
+             "height": 11,
+             "x": 179.1588592529297,
+             "y": 91.80435180664062,
+             "name": "Text",
+             "textAlignHorizontal": "CENTER",
+             "textAlignVertical": "TOP"
+            },
+            {
+             "id": "3:5737",
+             "type": "TEXT",
+             "fontSize": 9,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Inter",
+              "style": "Regular"
+             },
+             "characters": "11月",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.5490196347236633,
+                "g": 0.6392157077789307,
+                "b": 0.6745098233222961
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 17,
+             "height": 11,
+             "x": 235.1588592529297,
+             "y": 91.80435180664062,
+             "name": "Text",
+             "textAlignHorizontal": "CENTER",
+             "textAlignVertical": "TOP"
+            },
+            {
+             "id": "3:5738",
+             "type": "TEXT",
+             "fontSize": 9,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Inter",
+              "style": "Regular"
+             },
+             "characters": "12月",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.5490196347236633,
+                "g": 0.6392157077789307,
+                "b": 0.6745098233222961
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": 19,
+             "height": 11,
+             "x": 288.15887451171875,
+             "y": 91.80435180664062,
+             "name": "Text",
+             "textAlignHorizontal": "CENTER",
+             "textAlignVertical": "TOP"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "3:5739",
+       "type": "FRAME",
+       "layout": "vertical",
+       "gap": 8,
+       "padding": {
+        "left": 14,
+        "right": 14,
+        "top": 12,
+        "bottom": 12
+       },
+       "cornerRadius": 12,
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 1,
+          "g": 1,
+          "b": 1
+         },
+         "opacity": 1,
+         "visible": true,
+         "blendMode": "NORMAL"
+        }
+       ],
+       "strokes": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.8784313797950745,
+          "g": 0.9215686321258545,
+          "b": 0.9176470637321472
+         },
+         "opacity": 1,
+         "visible": true,
+         "blendMode": "NORMAL"
+        }
+       ],
+       "width": "fill_container",
+       "height": "fill_container",
+       "x": "auto",
+       "y": "auto",
+       "name": "流水",
+       "clipsContent": true,
+       "children": [
+        {
+         "id": "3:5740",
+         "type": "TEXT",
+         "fontSize": 12,
+         "lineHeight": {
+          "unit": "AUTO"
+         },
+         "fontName": {
+          "family": "Noto Sans SC",
+          "style": "Bold"
+         },
+         "characters": "流水（12 月）",
+         "fills": [
+          {
+           "type": "SOLID",
+           "color": {
+            "r": 0.05882352963089943,
+            "g": 0.12156862765550613,
+            "b": 0.18039216101169586
+           },
+           "opacity": 1,
+           "visible": true,
+           "blendMode": "NORMAL"
+          }
+         ],
+         "width": "hug_contents",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "t",
+         "textAlignHorizontal": "LEFT",
+         "textAlignVertical": "TOP"
+        },
+        {
+         "id": "3:5741",
+         "type": "FRAME",
+         "layout": "horizontal",
+         "gap": 0,
+         "padding": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         "width": "fill_container",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "fr",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5742",
+           "type": "FRAME",
+           "layout": "vertical",
+           "gap": 1,
+           "padding": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+           },
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "c",
+           "clipsContent": true,
+           "children": [
+            {
+             "id": "3:5743",
+             "type": "TEXT",
+             "fontSize": 12,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Medium"
+             },
+             "characters": "体检套餐 + 生化加项",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.05882352963089943,
+                "g": 0.12156862765550613,
+                "b": 0.18039216101169586
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "n",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            },
+            {
+             "id": "3:5744",
+             "type": "TEXT",
+             "fontSize": 10,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Regular"
+             },
+             "characters": "郑建东 · 12-20",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.5490196347236633,
+                "g": 0.6392157077789307,
+                "b": 0.6745098233222961
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "m",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            }
+           ]
+          },
+          {
+           "id": "3:5745",
+           "type": "TEXT",
+           "fontSize": 13,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Bold"
+           },
+           "characters": "¥800",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "hug_contents",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "a",
+           "textAlignHorizontal": "LEFT",
+           "textAlignVertical": "TOP"
+          }
+         ]
+        },
+        {
+         "id": "3:5746",
+         "type": "FRAME",
+         "layout": "horizontal",
+         "gap": 0,
+         "padding": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         "width": "fill_container",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "fr",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5747",
+           "type": "FRAME",
+           "layout": "vertical",
+           "gap": 1,
+           "padding": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+           },
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "c",
+           "clipsContent": true,
+           "children": [
+            {
+             "id": "3:5748",
+             "type": "TEXT",
+             "fontSize": 12,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Medium"
+             },
+             "characters": "胸部低剂量CT",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.05882352963089943,
+                "g": 0.12156862765550613,
+                "b": 0.18039216101169586
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "n",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            },
+            {
+             "id": "3:5749",
+             "type": "TEXT",
+             "fontSize": 10,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Regular"
+             },
+             "characters": "郑建东 · 12-15",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.5490196347236633,
+                "g": 0.6392157077789307,
+                "b": 0.6745098233222961
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "m",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            }
+           ]
+          },
+          {
+           "id": "3:5750",
+           "type": "TEXT",
+           "fontSize": 13,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Bold"
+           },
+           "characters": "¥460",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "hug_contents",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "a",
+           "textAlignHorizontal": "LEFT",
+           "textAlignVertical": "TOP"
+          }
+         ]
+        },
+        {
+         "id": "3:5751",
+         "type": "FRAME",
+         "layout": "horizontal",
+         "gap": 0,
+         "padding": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         "width": "fill_container",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "fr",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5752",
+           "type": "FRAME",
+           "layout": "vertical",
+           "gap": 1,
+           "padding": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+           },
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "c",
+           "clipsContent": true,
+           "children": [
+            {
+             "id": "3:5753",
+             "type": "TEXT",
+             "fontSize": 12,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Medium"
+             },
+             "characters": "血常规+生化",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.05882352963089943,
+                "g": 0.12156862765550613,
+                "b": 0.18039216101169586
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "n",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            },
+            {
+             "id": "3:5754",
+             "type": "TEXT",
+             "fontSize": 10,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Regular"
+             },
+             "characters": "郑小雨 · 12-11",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.5490196347236633,
+                "g": 0.6392157077789307,
+                "b": 0.6745098233222961
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "m",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            }
+           ]
+          },
+          {
+           "id": "3:5755",
+           "type": "TEXT",
+           "fontSize": 13,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Bold"
+           },
+           "characters": "¥186",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "hug_contents",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "a",
+           "textAlignHorizontal": "LEFT",
+           "textAlignVertical": "TOP"
+          }
+         ]
+        },
+        {
+         "id": "3:5756",
+         "type": "FRAME",
+         "layout": "horizontal",
+         "gap": 0,
+         "padding": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         "width": "fill_container",
+         "height": "hug_contents",
+         "x": "auto",
+         "y": "auto",
+         "name": "fr",
+         "clipsContent": true,
+         "children": [
+          {
+           "id": "3:5757",
+           "type": "FRAME",
+           "layout": "vertical",
+           "gap": 1,
+           "padding": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+           },
+           "width": "fill_container",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "c",
+           "clipsContent": true,
+           "children": [
+            {
+             "id": "3:5758",
+             "type": "TEXT",
+             "fontSize": 12,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Medium"
+             },
+             "characters": "口腔就诊（补牙）",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.05882352963089943,
+                "g": 0.12156862765550613,
+                "b": 0.18039216101169586
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "n",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            },
+            {
+             "id": "3:5759",
+             "type": "TEXT",
+             "fontSize": 10,
+             "lineHeight": {
+              "unit": "AUTO"
+             },
+             "fontName": {
+              "family": "Noto Sans SC",
+              "style": "Regular"
+             },
+             "characters": "郑小雨 · 12-08",
+             "fills": [
+              {
+               "type": "SOLID",
+               "color": {
+                "r": 0.5490196347236633,
+                "g": 0.6392157077789307,
+                "b": 0.6745098233222961
+               },
+               "opacity": 1,
+               "visible": true,
+               "blendMode": "NORMAL"
+              }
+             ],
+             "width": "fill_container",
+             "height": "hug_contents",
+             "x": "auto",
+             "y": "auto",
+             "name": "m",
+             "textAlignHorizontal": "LEFT",
+             "textAlignVertical": "TOP"
+            }
+           ]
+          },
+          {
+           "id": "3:5760",
+           "type": "TEXT",
+           "fontSize": 13,
+           "lineHeight": {
+            "unit": "AUTO"
+           },
+           "fontName": {
+            "family": "Inter",
+            "style": "Bold"
+           },
+           "characters": "¥320",
+           "fills": [
+            {
+             "type": "SOLID",
+             "color": {
+              "r": 0.05882352963089943,
+              "g": 0.12156862765550613,
+              "b": 0.18039216101169586
+             },
+             "opacity": 1,
+             "visible": true,
+             "blendMode": "NORMAL"
+            }
+           ],
+           "width": "hug_contents",
+           "height": "hug_contents",
+           "x": "auto",
+           "y": "auto",
+           "name": "a",
+           "textAlignHorizontal": "LEFT",
+           "textAlignVertical": "TOP"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

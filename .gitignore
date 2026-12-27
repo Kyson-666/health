@@ -1,0 +1,8 @@
+data/
+node_modules/
+*.db
+*.db-wal
+*.db-shm
+.env
+prototypes/export/ardot-html/
+prototypes/export/ardot-html-export.zip

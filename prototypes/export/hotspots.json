@@ -1,0 +1,1191 @@
+{
+ "P01": [
+  {
+   "node_id": "3:4969",
+   "type": "nav",
+   "target": "P02",
+   "label": "登录 → P02 首页概览"
+  }
+ ],
+ "P02": [
+  {
+   "node_id": "3:8",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:15",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:17",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:19",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:21",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:23",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:25",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:28",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:30",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:33",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  },
+  {
+   "node_id": "3:67",
+   "type": "action",
+   "target": null,
+   "label": "点击 → 进入 P06 报告核对（待核对队列）",
+   "group": null
+  },
+  {
+   "node_id": "3:54",
+   "type": "action",
+   "target": null,
+   "label": "点击提醒条 → P16 复诊提醒 / P12 保险到期",
+   "group": null
+  },
+  {
+   "node_id": "3:185",
+   "type": "nav",
+   "target": "P08",
+   "label": "查看全部 → P08 病历档案列表",
+   "group": null
+  }
+ ],
+ "P03": [
+  {
+   "node_id": "3:218",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:219",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:222",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:223",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:224",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:225",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:226",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:228",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:229",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:231",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  },
+  {
+   "node_id": "3:423",
+   "type": "action",
+   "target": null,
+   "label": "添加成员 → 打开成员表单弹窗",
+   "group": null
+  }
+ ],
+ "P04": [
+  {
+   "node_id": "3:530",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:531",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:533",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:534",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:535",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:536",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:537",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:538",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:540",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:541",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:543",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  },
+  {
+   "node_id": "3:697",
+   "type": "nav",
+   "target": "P10",
+   "label": "健康趋势 → P10 指标趋势",
+   "group": null
+  },
+  {
+   "node_id": "3:699",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊准备 → P16 复诊提醒",
+   "group": null
+  }
+ ],
+ "P05": [
+  {
+   "node_id": "3:855",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:857",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:858",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:859",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:860",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:861",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:862",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:864",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:865",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:867",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  },
+  {
+   "node_id": "3:1043",
+   "type": "action",
+   "target": null,
+   "label": "AI 识别模式：上传后自动进入 P06 核对",
+   "group": null
+  }
+ ],
+ "P06": [
+  {
+   "node_id": "3:1102",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:1103",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:1105",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:1106",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:1107",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:1108",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:1109",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:1110",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:1112",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:1113",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:1115",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  },
+  {
+   "node_id": "3:1264",
+   "type": "action",
+   "target": null,
+   "label": "全部确认 → 指标/费用入库，跳转 P07 详情",
+   "group": null
+  }
+ ],
+ "P07": [
+  {
+   "node_id": "3:1420",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:1421",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:1423",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:1424",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:1425",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:1426",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:1427",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:1428",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:1430",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:1431",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:1433",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  }
+ ],
+ "P08": [
+  {
+   "node_id": "3:1690",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:1691",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:1693",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:1695",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:1696",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:1697",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:1698",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:1700",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:1701",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:1703",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  }
+ ],
+ "P09": [
+  {
+   "node_id": "3:2011",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:2012",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:2014",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:2015",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:2017",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:2018",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:2019",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:2021",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:2022",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:2024",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  },
+  {
+   "node_id": "3:2266",
+   "type": "action",
+   "target": null,
+   "label": "指标名搜索过滤（前端即时筛选）",
+   "group": null
+  }
+ ],
+ "P10": [
+  {
+   "node_id": "3:2375",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:2376",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:2378",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:2379",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:2380",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:2381",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:2382",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:2383",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:2385",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:2386",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:2388",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  }
+ ],
+ "P11": [
+  {
+   "node_id": "3:2654",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:2655",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:2657",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:2658",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:2659",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:2661",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:2662",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:2664",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:2665",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:2667",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  }
+ ],
+ "P12": [
+  {
+   "node_id": "3:3037",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:3038",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:3040",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:3041",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:3042",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:3043",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:3045",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:3047",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:3048",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:3050",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  }
+ ],
+ "P13": [
+  {
+   "node_id": "3:3463",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:3464",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:3466",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:3467",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:3468",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:3469",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:3470",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:3473",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:3474",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:3476",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  }
+ ],
+ "P14": [
+  {
+   "node_id": "3:3809",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:3810",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:3812",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:3813",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:3814",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:3815",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:3816",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:3817",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:3819",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:3820",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:3822",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  }
+ ],
+ "P15": [
+  {
+   "node_id": "3:4106",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:4107",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:4109",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:4110",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:4111",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:4112",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:4113",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:4114",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:4117",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  },
+  {
+   "node_id": "3:4119",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  }
+ ],
+ "P16": [
+  {
+   "node_id": "3:4368",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:4369",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:4371",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:4372",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:4373",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:4374",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:4375",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:4376",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:4378",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:4381",
+   "type": "nav",
+   "target": "P17",
+   "label": "设置 → P17"
+  }
+ ],
+ "P17": [
+  {
+   "node_id": "3:4639",
+   "type": "nav",
+   "target": "P05",
+   "label": "添加资料按钮 → P05"
+  },
+  {
+   "node_id": "3:4640",
+   "type": "nav",
+   "target": "P02",
+   "label": "首页概览 → P02"
+  },
+  {
+   "node_id": "3:4642",
+   "type": "nav",
+   "target": "P03",
+   "label": "家庭成员 → P03"
+  },
+  {
+   "node_id": "3:4643",
+   "type": "nav",
+   "target": "P08",
+   "label": "病历档案 → P08"
+  },
+  {
+   "node_id": "3:4644",
+   "type": "nav",
+   "target": "P09",
+   "label": "检查指标 → P09"
+  },
+  {
+   "node_id": "3:4645",
+   "type": "nav",
+   "target": "P11",
+   "label": "费用记录 → P11"
+  },
+  {
+   "node_id": "3:4646",
+   "type": "nav",
+   "target": "P12",
+   "label": "保险文件 → P12"
+  },
+  {
+   "node_id": "3:4647",
+   "type": "nav",
+   "target": "P13",
+   "label": "附件库 → P13"
+  },
+  {
+   "node_id": "3:4649",
+   "type": "nav",
+   "target": "P15",
+   "label": "AI 问诊 → P15"
+  },
+  {
+   "node_id": "3:4650",
+   "type": "nav",
+   "target": "P16",
+   "label": "复诊提醒 → P16"
+  }
+ ],
+ "P18a": [
+  {
+   "node_id": "3:5076",
+   "type": "nav",
+   "target": "P18a",
+   "label": "Tab 首页 → M02"
+  },
+  {
+   "node_id": "3:5078",
+   "type": "nav",
+   "target": "P18b",
+   "label": "Tab 档案 → M03"
+  },
+  {
+   "node_id": "3:5080",
+   "type": "nav",
+   "target": "P18a",
+   "label": "Tab 拍照 → M02b"
+  },
+  {
+   "node_id": "3:5085",
+   "type": "nav",
+   "target": "P18e",
+   "label": "Tab 问诊 → M15"
+  },
+  {
+   "node_id": "3:5087",
+   "type": "nav",
+   "target": "P18g",
+   "label": "Tab 我的 → M17"
+  }
+ ],
+ "P18b": [
+  {
+   "node_id": "3:5191",
+   "type": "nav",
+   "target": "P18a",
+   "label": "Tab 首页 → M02"
+  },
+  {
+   "node_id": "3:5195",
+   "type": "nav",
+   "target": "P18b",
+   "label": "Tab 档案 → M03"
+  },
+  {
+   "node_id": "3:5199",
+   "type": "nav",
+   "target": "P18a",
+   "label": "Tab 拍照 → M02b"
+  },
+  {
+   "node_id": "3:5204",
+   "type": "nav",
+   "target": "P18e",
+   "label": "Tab 问诊 → M15"
+  },
+  {
+   "node_id": "3:5208",
+   "type": "nav",
+   "target": "P18g",
+   "label": "Tab 我的 → M17"
+  }
+ ],
+ "P18g": [
+  {
+   "node_id": "3:5899",
+   "type": "nav",
+   "target": "P18a",
+   "label": "Tab 首页 → M02"
+  },
+  {
+   "node_id": "3:5901",
+   "type": "nav",
+   "target": "P18b",
+   "label": "Tab 档案 → M03"
+  },
+  {
+   "node_id": "3:5903",
+   "type": "nav",
+   "target": "P18a",
+   "label": "Tab 拍照 → M02b"
+  },
+  {
+   "node_id": "3:5908",
+   "type": "nav",
+   "target": "P18e",
+   "label": "Tab 问诊 → M15"
+  },
+  {
+   "node_id": "3:5910",
+   "type": "nav",
+   "target": "P18g",
+   "label": "Tab 我的 → M17"
+  }
+ ]
+}

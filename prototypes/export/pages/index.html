@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>家庭健康档案系统 · 高保真原型浏览器</title>
+<style>
+:root{--bg:#0F172A;--panel:#111C30;--line:#1E293B;--txt:#E2E8F0;--dim:#7C8DA6;--accent:#0E7490;--cyan:#22D3EE}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,"Microsoft YaHei",sans-serif}
+#app{display:flex;height:100vh}
+#side{width:292px;min-width:292px;border-right:1px solid var(--line);display:flex;flex-direction:column;background:var(--panel)}
+#side header{padding:16px 16px 10px;border-bottom:1px solid var(--line)}
+#side h1{margin:0;font-size:15px}
+#side .sub{margin-top:5px;color:var(--dim);font-size:11.5px;line-height:1.55}
+#side .sub a{color:var(--cyan);text-decoration:none}
+#list{flex:1;overflow:auto;padding:8px}
+.grp{color:var(--dim);font-size:11px;margin:12px 8px 6px;letter-spacing:.05em}
+.item{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;color:var(--txt);text-decoration:none;font-size:12.5px}
+.item:hover{background:#16233C}
+.item.active{background:var(--accent)}
+.item b{font-weight:600;font-size:11.5px;color:var(--cyan);min-width:36px}
+.item.active b{color:#fff}
+.item span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item em{font-style:normal;color:var(--dim);font-size:10.5px}
+#side footer{padding:10px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--dim);line-height:1.8}
+#side footer a{color:var(--cyan);text-decoration:none}
+#view{flex:1;position:relative}
+#view iframe{width:100%;height:100%;border:0;background:var(--bg)}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:13px;flex-direction:column;gap:10px}
+#empty .keys{font-size:11.5px;color:#526179;line-height:2}
+kbd{background:#1E293B;border:1px solid #334155;border-radius:4px;padding:0 5px;font-size:10.5px}
+</style>
+</head>
+<body>
+<div id="app">
+  <nav id="side">
+    <header>
+      <h1>家庭健康档案系统 · 高保真原型</h1>
+      <div class="sub">Ardot 像素级导出，含文本层与组件层级，附交互热区。<br>源文件（可编辑）：<a href="https://ardot.tencent.com/file/761834953455553" target="_blank">ardot.tencent.com/file/761834953455553</a></div>
+    </header>
+    <div id="list">
+      <div class="grp">桌面端（17 页）</div><a class="item" href="javascript:void 0" data-code="P01"><b>P01</b><span>登录</span><em>1 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P02"><b>P02</b><span>首页概览</span><em>13 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P03"><b>P03</b><span>家庭成员</span><em>11 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P04"><b>P04</b><span>成员详情</span><em>13 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P05"><b>P05</b><span>添加资料-上传</span><em>11 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P06"><b>P06</b><span>报告核对</span><em>12 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P07"><b>P07</b><span>病历详情</span><em>11 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P08"><b>P08</b><span>病历档案列表</span><em>10 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P09"><b>P09</b><span>检查指标库</span><em>11 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P10"><b>P10</b><span>指标趋势</span><em>11 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P11"><b>P11</b><span>费用记录</span><em>10 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P12"><b>P12</b><span>保险文件</span><em>10 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P13"><b>P13</b><span>附件库</span><em>10 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P14"><b>P14</b><span>全局搜索结果</span><em>11 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P15"><b>P15</b><span>AI 问诊</span><em>10 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P16"><b>P16</b><span>复诊提醒</span><em>10 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P17"><b>P17</b><span>设置</span><em>10 热区</em></a>
+      <div class="grp">移动端画板（9 板 / 18 屏）</div><a class="item" href="javascript:void 0" data-code="P18a"><b>P18a</b><span>移动端-首页+快速拍照</span><em>5 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P18b"><b>P18b</b><span>移动端-档案与上传</span><em>5 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P18c"><b>P18c</b><span>移动端-详情与核对</span><em>0 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P18d"><b>P18d</b><span>移动端-搜索与趋势</span><em>0 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P18e"><b>P18e</b><span>移动端-问诊与提醒</span><em>0 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P18f"><b>P18f</b><span>移动端-成员与费用</span><em>0 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P18g"><b>P18g</b><span>移动端-保险与我的</span><em>5 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P18h"><b>P18h</b><span>移动端-成员与指标库</span><em>0 热区</em></a>
+<a class="item" href="javascript:void 0" data-code="P18i"><b>P18i</b><span>移动端-附件与登录</span><em>0 热区</em></a>
+    </div>
+    <footer>
+      结构化数据：<a href="../json/pages-index.json" target="_blank">pages-index.json</a> ·
+      <a href="../json/text-layer.json" target="_blank">text-layer.json（1700 文本节点）</a><br>
+      每页节点树：<code>json/desktop|mobile/*.json</code> · 原始全量：<code>_desktop_raw.jsonl</code>
+    </footer>
+  </nav>
+  <main id="view">
+    <div id="empty">
+      <div>从左侧选择页面开始浏览（共 26 页，190 个交互热区）</div>
+      <div class="keys">翻页 <kbd>←</kbd><kbd>→</kbd> · 交互说明 <kbd>I</kbd> · 复位缩放 <kbd>0</kbd> · 青色描边 = 可点击</div>
+    </div>
+    <iframe id="frame" style="display:none"></iframe>
+  </main>
+</div>
+<script>
+const items = document.querySelectorAll('.item');
+const frame = document.getElementById('frame');
+const empty = document.getElementById('empty');
+function open(code){
+  frame.src = code + '.html';
+  frame.style.display = 'block'; empty.style.display = 'none';
+  items.forEach(a => a.classList.toggle('active', a.dataset.code === code));
+}
+items.forEach(a => a.onclick = () => open(a.dataset.code));
+open('P02');
+</script>
+</body>
+</html>

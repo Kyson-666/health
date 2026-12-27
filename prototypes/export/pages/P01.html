@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P01 · 登录 — 家庭健康档案系统 高保真原型</title>
+<link rel="stylesheet" href="prototype.css">
+<style>
+html,body{margin:0;padding:0;height:100%;background:#0F172A;font-family:system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
+#stage{position:relative;width:100vw;height:100vh;overflow:hidden;cursor:grab}
+#scaler{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+#fit{position:relative;transform-origin:0 0;background:#fff;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+#hotlayer{position:absolute;inset:0;z-index:60;pointer-events:none}
+#hotlayer .hs{position:absolute;pointer-events:auto;cursor:pointer;border-radius:6px}
+#hotlayer .hs:hover{outline:2px solid rgba(14,116,144,.75);background:rgba(14,116,144,.08)}
+#topbar{position:fixed;left:0;right:0;top:0;height:40px;background:rgba(15,23,42,.92);color:#E2E8F0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:90;font-size:13px;border-bottom:1px solid #1E293B}
+#topbar .tag{background:#0E7490;border-radius:5px;padding:2px 8px;font-size:12px}
+#topbar .dim{color:#64748B;font-size:12px}
+#toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);background:#0F172A;color:#F8FAFC;border:1px solid #334155;font-size:13px;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .25s;z-index:99;pointer-events:none;max-width:70vw}
+#toast.show{opacity:.97}
+#pager{position:fixed;right:14px;top:46px;z-index:91;display:flex;gap:6px;align-items:center}
+#pager select{background:#1E293B;color:#E2E8F0;border:1px solid #334155;border-radius:6px;font:12px system-ui;padding:5px 7px}
+#pager button{background:#0E7490;border:none;color:#fff;border-radius:6px;font:12px system-ui;padding:6px 11px;cursor:pointer}
+#pager button:hover{background:#155E75}
+#anno{position:fixed;right:0;top:40px;bottom:0;width:320px;background:rgba(15,23,42,.96);border-left:1px solid #334155;color:#CBD5E1;z-index:89;transform:translateX(100%);transition:transform .25s;padding:14px;overflow:auto}
+#anno.open{transform:none}
+#anno h3{margin:0 0 10px;font-size:13px;color:#F8FAFC}
+#anno li{font-size:12px;line-height:1.55;margin:0 0 8px;list-style:none;border-bottom:1px dashed #1E293B;padding-bottom:8px}
+#anno li b{color:#22D3EE;font-weight:600;margin-right:4px}
+#annoBtn{position:fixed;right:14px;bottom:14px;z-index:91;background:#334155;border:none;color:#E2E8F0;border-radius:8px;padding:7px 12px;font-size:12px;cursor:pointer}
+#hint{position:fixed;left:14px;bottom:14px;z-index:91;color:#64748B;font-size:11px;line-height:1.6}
+kbd{background:#1E293B;border:1px solid #334155;border-radius:4px;padding:0 5px;font-size:10px}
+</style>
+</head>
+<body>
+<div id="topbar">
+  <span class="tag">P01</span>
+  <span>登录</span>
+  <span class="dim">1440×900 · 高保真原型（Ardot 导出，含文本层/组件层级）</span>
+  <span class="dim" style="margin-left:auto">缩放 <b id="zoomLabel">100%</b></span>
+</div>
+<div id="stage">
+  <div id="scaler"><div id="fit" style="width: 1440.0px; height: 900.0px">
+<div style="position:absolute;left:0;top:0;transform:none!important;width:1440px;height:900px" id="3:4936" data-name="P01 · 登录" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="P01 · 登录" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4936" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-1600.000000,0.000000" data-stack-counter-sizing="fixed" data-stack-mode="horizontal" data-stack-primary-sizing="fixed" data-stack-counter-align-items="min" data-stack-spacing="0.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="0.000000">
+    <div class="layer91 layer92">
+      <div class="div0">
+        <div class="bg0 bg1"></div>
+        <div class="layer623" id="3:4936__layout" data-name="__layout">
+          <div class="layer656 layer657" id="3:4937" data-name="brand" data-cocraft-height-size-type="fill" data-cocraft-width-size-type="fixed" data-stack-child-align-self="stretch" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="64.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="brand" data-node-type="4" data-stack-horizontal-padding="72.000000" data-node-id="3:4937" data-stack-counter-spacing="infinity" data-stack-primary-align-items="center" data-page-offset="-1600.000000,0.000000" data-stack-counter-sizing="fixed" data-stack-positioning="auto" data-stack-mode="vertical" data-stack-primary-sizing="fixed" data-stack-counter-align-items="min" data-stack-spacing="16.000000" data-stack-reverse-z-index="false" data-stack-padding-right="72.000000" data-stack-vertical-padding="64.000000">
+            <div class="layer91 layer93">
+              <div class="div0">
+                <div class="bg0 bg2"></div>
+                <div style="position:absolute;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:16px;box-sizing:border-box;width:720px;height:900px;padding:64px 72px" id="3:4937__layout" data-name="__layout">
+                  <div class="layer656 layer658" id="3:4938" data-name="logo" data-cocraft-height-size-type="hug" data-cocraft-width-size-type="hug" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="logo" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4938" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-1528.000000,267.500000" data-stack-counter-sizing="resize-to-fit-with-implicit-size" data-stack-positioning="auto" data-stack-mode="horizontal" data-stack-primary-sizing="resize-to-fit-with-implicit-size" data-stack-counter-align-items="center" data-stack-spacing="12.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="0.000000">
+                    <div class="layer91 layer94">
+                      <div class="div0">
+                        <div style="position:absolute;display:flex;flex-direction:row;align-items:center;gap:12px;box-sizing:border-box;width:172px;height:40px" id="3:4938__layout" data-name="__layout">
+                          <div class="layer656 layer659" id="3:4939" data-name="li" data-cocraft-width-size-type="fixed" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-page-offset="-1528.000000,267.500000" data-node-id="3:4939" data-cocraft-height-size-type="fixed" data-node-type="4" data-layer-name="li">
+                            <div class="layer91 layer95">
+                              <div class="div0">
+                                <div class="layer1" id="3:4940" data-name="Rectangle" data-node-id="3:4940" data-node-type="10" data-layer-name="Rectangle">
+                                  <div style="position:absolute;top:0;left:0;width:40px;height:40px;background-color:rgba(255,255,255,0.2);border-radius:12px"></div>
+                                </div>
+                                <div class="layer2164 layer2165" id="3:4941" data-name="Vector" data-node-id="3:4941" data-node-type="6" data-layer-name="Vector">
+                                  <svg class="svg1" width="16.6" height="15.5" viewBox="0 0 16.6 15.5">
+                                    <use href="#p10" fill="#FFFFFF"/>
+                                  </svg>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="layer656 layer660" id="3:4942" data-name="lt" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4942" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="lt">
+                            <div class="svg1" data-pagx-text="家庭健康档案" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Bold" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                              <span style="position:absolute;top:3px;left:0;color:#FFFFFF;font-family:'pagx-font-f0';font-size:20px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:3px;left:20px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:20px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:3px;left:40px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:20px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:3px;left:60px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:20px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:3px;left:80px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:20px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:3px;left:100px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:20px;line-height:1" data-pagx-text-part="1"></span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="layer656 layer661" id="3:4943" data-name="h1" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4943" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="h1">
+                    <div style="position:absolute;top:0;left:0;line-height:44px;word-wrap:break-word">
+                      <div class="svg1" data-pagx-text="一家人的报告、指标与费用，&#10;" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Bold" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                        <span style="position:absolute;top:5px;left:0;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:5px;left:30px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:5px;left:60px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:5px;left:90px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:5px;left:120px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:5px;left:150px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:5px;left:180px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:5px;left:210px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:5px;left:240px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:5px;left:270px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:5px;left:300px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:5px;left:330px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:5px;left:360px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                      </div>
+<br>                      <div class="svg1" data-pagx-text="存放在自己的服务器上。" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Bold" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                        <span style="position:absolute;top:49px;left:0;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:49px;left:30px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:49px;left:60px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:49px;left:90px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:49px;left:120px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:49px;left:150px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:49px;left:180px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:49px;left:210px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:49px;left:240px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:49px;left:270px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                        <span style="position:absolute;top:49px;left:300px;color:#FFFFFF;font-family:'pagx-font-f0';font-size:30px;line-height:1" data-pagx-text-part="1"></span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="layer656 layer662" id="3:4944" data-name="sub" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4944" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="sub">
+                    <div class="svg1" data-pagx-text="上传 PDF 自动识别归档 · 全文检索 · 指标趋势 · 原件永久留存" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Regular" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                      <span style="position:absolute;top:2px;left:0;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:14px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:31.14px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:40px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:49.63px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:60.49px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:74.49px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:88.49px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:102.49px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:116.49px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:130.49px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:147.63px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:164.77px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:178.77px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:192.77px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:206.77px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:223.9px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:241.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:255.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:269.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:283.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:300.17px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:317.31px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:331.31px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:345.31px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:359.31px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:373.31px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                      <span style="position:absolute;top:2px;left:387.31px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                    </div>
+                  </div>
+                  <div class="layer656 layer663" id="3:4945" data-name="feats" data-cocraft-height-size-type="hug" data-cocraft-width-size-type="hug" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="feats" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4945" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-1528.000000,463.500000" data-stack-counter-sizing="resize-to-fit-with-implicit-size" data-stack-positioning="auto" data-stack-mode="vertical" data-stack-primary-sizing="resize-to-fit-with-implicit-size" data-stack-counter-align-items="min" data-stack-spacing="14.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="24.000000">
+                    <div class="layer91 layer96">
+                      <div class="div0">
+                        <div style="position:absolute;display:flex;flex-direction:column;align-items:flex-start;gap:14px;box-sizing:border-box;width:514px;height:169px;padding:24px 0 0 0" id="3:4945__layout" data-name="__layout">
+                          <div class="layer656 layer664" id="3:4946" data-name="ft" data-cocraft-height-size-type="hug" data-cocraft-width-size-type="hug" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="ft" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4946" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-1528.000000,487.500000" data-stack-counter-sizing="resize-to-fit-with-implicit-size" data-stack-positioning="auto" data-stack-mode="horizontal" data-stack-primary-sizing="resize-to-fit-with-implicit-size" data-stack-counter-align-items="min" data-stack-spacing="12.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="0.000000">
+                            <div class="layer91 layer97">
+                              <div class="div0">
+                                <div class="layer1639" id="3:4946__layout" data-name="__layout">
+                                  <div class="layer656 layer665" id="3:4947" data-name="dot" data-cocraft-width-size-type="fixed" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-page-offset="-1528.000000,487.500000" data-node-id="3:4947" data-cocraft-height-size-type="fixed" data-node-type="4" data-layer-name="dot">
+                                    <div class="layer91 layer98">
+                                      <div class="div0">
+                                        <div class="layer2" id="3:4948" data-name="Ellipse" data-node-id="3:4948" data-node-type="9" data-layer-name="Ellipse">
+                                          <div class="layer1800"></div>
+                                        </div>
+                                        <div class="layer2164 layer2166" id="3:4949" data-name="Vector" data-node-id="3:4949" data-node-type="6" data-layer-name="Vector">
+                                          <div class="layer3">
+                                            <svg class="svg2" width="11.0401" height="8.5401" viewBox="-1.0121 -1.028 11.0401 8.5401">
+                                              <use href="#p11" fill="#FFFFFF"/>
+                                            </svg>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div class="layer656 layer666" id="3:4950" data-name="c" data-cocraft-height-size-type="hug" data-cocraft-width-size-type="fixed" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="c" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4950" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-1494.000000,487.500000" data-stack-counter-sizing="fixed" data-stack-positioning="auto" data-stack-mode="vertical" data-stack-primary-sizing="resize-to-fit-with-implicit-size" data-stack-counter-align-items="min" data-stack-spacing="2.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="0.000000">
+                                    <div class="layer91 layer99">
+                                      <div class="div0">
+                                        <div class="layer1640" id="3:4950__layout" data-name="__layout">
+                                          <div class="layer656 layer667" id="3:4951" data-name="n" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4951" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="n">
+                                            <div class="svg1" data-pagx-text="数据不出家门" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Medium" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                              <span class="text58" data-pagx-text-part="1"></span>
+                                              <span class="text59" data-pagx-text-part="1"></span>
+                                              <span class="text60" data-pagx-text-part="1"></span>
+                                              <span class="text61" data-pagx-text-part="1"></span>
+                                              <span class="text62" data-pagx-text-part="1"></span>
+                                              <span class="text63" data-pagx-text-part="1"></span>
+                                            </div>
+                                          </div>
+                                          <div class="layer656 layer668" id="3:4952" data-name="d" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4952" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="d">
+                                            <div class="svg1" data-pagx-text="SQLite + 本地文件，备份一个目录就是全部" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Regular" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                              <span class="text64" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:7.15px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:16.06px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:22.57px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:25.87px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:30.18px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:36.83px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:39.52px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:46.18px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:48.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:60.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:72.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:84.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:96.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:108.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:120.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:132.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:144.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:156.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:168.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:180.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:192.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:204.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:216.86px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="layer656 layer664" id="3:4953" data-name="ft" data-cocraft-height-size-type="hug" data-cocraft-width-size-type="hug" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="ft" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4953" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-1528.000000,540.500000" data-stack-counter-sizing="resize-to-fit-with-implicit-size" data-stack-positioning="auto" data-stack-mode="horizontal" data-stack-primary-sizing="resize-to-fit-with-implicit-size" data-stack-counter-align-items="min" data-stack-spacing="12.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="0.000000">
+                            <div class="layer91 layer97">
+                              <div class="div0">
+                                <div class="layer1639" id="3:4953__layout" data-name="__layout">
+                                  <div class="layer656 layer665" id="3:4954" data-name="dot" data-cocraft-width-size-type="fixed" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-page-offset="-1528.000000,540.500000" data-node-id="3:4954" data-cocraft-height-size-type="fixed" data-node-type="4" data-layer-name="dot">
+                                    <div class="layer91 layer98">
+                                      <div class="div0">
+                                        <div class="layer2" id="3:4955" data-name="Ellipse" data-node-id="3:4955" data-node-type="9" data-layer-name="Ellipse">
+                                          <div class="layer1800"></div>
+                                        </div>
+                                        <div class="layer2164 layer2166" id="3:4956" data-name="Vector" data-node-id="3:4956" data-node-type="6" data-layer-name="Vector">
+                                          <div class="layer3">
+                                            <svg class="svg2" width="11.0401" height="8.5401" viewBox="-1.0121 -1.028 11.0401 8.5401">
+                                              <use href="#p11" fill="#FFFFFF"/>
+                                            </svg>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div class="layer656 layer666" id="3:4957" data-name="c" data-cocraft-height-size-type="hug" data-cocraft-width-size-type="fixed" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="c" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4957" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-1494.000000,540.500000" data-stack-counter-sizing="fixed" data-stack-positioning="auto" data-stack-mode="vertical" data-stack-primary-sizing="resize-to-fit-with-implicit-size" data-stack-counter-align-items="min" data-stack-spacing="2.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="0.000000">
+                                    <div class="layer91 layer99">
+                                      <div class="div0">
+                                        <div class="layer1640" id="3:4957__layout" data-name="__layout">
+                                          <div class="layer656 layer669" id="3:4958" data-name="n" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4958" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="n">
+                                            <div class="svg1" data-pagx-text="AI 读懂报告" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Medium" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                              <span class="text58" data-pagx-text-part="1"></span>
+                                              <span class="text88" data-pagx-text-part="1"></span>
+                                              <span class="text89" data-pagx-text-part="1"></span>
+                                              <span class="text90" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:44.18px;color:#FFFFFF;font-family:'pagx-font-f2';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:58.18px;color:#FFFFFF;font-family:'pagx-font-f2';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                                            </div>
+                                          </div>
+                                          <div class="layer656 layer670" id="3:4959" data-name="d" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4959" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="d">
+                                            <div class="svg1" data-pagx-text="逐字转录 + 指标抽取，人工核对后入库" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Regular" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                              <span class="text64" data-pagx-text-part="1"></span>
+                                              <span class="text93" data-pagx-text-part="1"></span>
+                                              <span class="text94" data-pagx-text-part="1"></span>
+                                              <span class="text95" data-pagx-text-part="1"></span>
+                                              <span class="text96" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:50.69px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:57.35px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:60.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:72.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:84.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:96.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:108.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:120.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:132.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:144.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:156.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:168.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:180.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:192.04px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="layer656 layer664" id="3:4960" data-name="ft" data-cocraft-height-size-type="hug" data-cocraft-width-size-type="hug" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="ft" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4960" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-1528.000000,593.500000" data-stack-counter-sizing="resize-to-fit-with-implicit-size" data-stack-positioning="auto" data-stack-mode="horizontal" data-stack-primary-sizing="resize-to-fit-with-implicit-size" data-stack-counter-align-items="min" data-stack-spacing="12.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="0.000000">
+                            <div class="layer91 layer97">
+                              <div class="div0">
+                                <div class="layer1639" id="3:4960__layout" data-name="__layout">
+                                  <div class="layer656 layer665" id="3:4961" data-name="dot" data-cocraft-width-size-type="fixed" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-page-offset="-1528.000000,593.500000" data-node-id="3:4961" data-cocraft-height-size-type="fixed" data-node-type="4" data-layer-name="dot">
+                                    <div class="layer91 layer98">
+                                      <div class="div0">
+                                        <div class="layer2" id="3:4962" data-name="Ellipse" data-node-id="3:4962" data-node-type="9" data-layer-name="Ellipse">
+                                          <div class="layer1800"></div>
+                                        </div>
+                                        <div class="layer2164 layer2166" id="3:4963" data-name="Vector" data-node-id="3:4963" data-node-type="6" data-layer-name="Vector">
+                                          <div class="layer3">
+                                            <svg class="svg2" width="11.0401" height="8.5401" viewBox="-1.0121 -1.028 11.0401 8.5401">
+                                              <use href="#p11" fill="#FFFFFF"/>
+                                            </svg>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div class="layer656 layer666" id="3:4964" data-name="c" data-cocraft-height-size-type="hug" data-cocraft-width-size-type="fixed" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="c" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4964" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-1494.000000,593.500000" data-stack-counter-sizing="fixed" data-stack-positioning="auto" data-stack-mode="vertical" data-stack-primary-sizing="resize-to-fit-with-implicit-size" data-stack-counter-align-items="min" data-stack-spacing="2.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="0.000000">
+                                    <div class="layer91 layer99">
+                                      <div class="div0">
+                                        <div class="layer1640" id="3:4964__layout" data-name="__layout">
+                                          <div class="layer656 layer667" id="3:4965" data-name="n" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4965" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="n">
+                                            <div class="svg1" data-pagx-text="搜得到也溯源" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Medium" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                              <span class="text58" data-pagx-text-part="1"></span>
+                                              <span class="text59" data-pagx-text-part="1"></span>
+                                              <span class="text60" data-pagx-text-part="1"></span>
+                                              <span class="text61" data-pagx-text-part="1"></span>
+                                              <span class="text62" data-pagx-text-part="1"></span>
+                                              <span class="text63" data-pagx-text-part="1"></span>
+                                            </div>
+                                          </div>
+                                          <div class="layer656 layer671" id="3:4966" data-name="d" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4966" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="d">
+                                            <div class="svg1" data-pagx-text="每个数值可定位到原件第几页" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Regular" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                              <span class="text64" data-pagx-text-part="1"></span>
+                                              <span class="text93" data-pagx-text-part="1"></span>
+                                              <span class="text94" data-pagx-text-part="1"></span>
+                                              <span class="text95" data-pagx-text-part="1"></span>
+                                              <span class="text96" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:60px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:72px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:84px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:96px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:108px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:120px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:132px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                              <span style="position:absolute;top:2px;left:144px;color:#BFE3E8;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="layer656 layer657" id="3:4967" data-name="form-side" data-cocraft-height-size-type="fill" data-cocraft-width-size-type="fixed" data-stack-child-align-self="stretch" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="form-side" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4967" data-stack-counter-spacing="infinity" data-stack-primary-align-items="center" data-page-offset="-880.000000,0.000000" data-stack-counter-sizing="fixed" data-stack-positioning="auto" data-stack-mode="vertical" data-stack-primary-sizing="fixed" data-stack-counter-align-items="center" data-stack-spacing="0.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="0.000000">
+            <div class="layer91 layer93">
+              <div class="div0">
+                <div class="bg0 bg3"></div>
+                <div style="position:absolute;display:flex;flex-direction:column;justify-content:center;align-items:center;box-sizing:border-box;width:720px;height:900px" id="3:4967__layout" data-name="__layout">
+                  <div class="layer656 layer672" id="3:4968" data-name="form" data-cocraft-height-size-type="hug" data-cocraft-width-size-type="fixed" data-stack-child-align-self="auto" data-stack-borders-take-space="false" data-stack-padding-bottom="32.000000" data-stack-reverse-z-index="false" data-stack-padding-right="32.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="form" data-node-type="4" data-stack-horizontal-padding="32.000000" data-node-id="3:4968" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-stack-child-primary-grow="0.000000" data-effects="type=1|visible=1|color=0.050000,0.130000,0.180000,0.080000|offset=0.000000,8.000000|radius=24.000000|blendMode=1|spread=-4.000000|showShadowBehindNode=1|count=0|noiseSize=0.500000,0.500000|density=1.000000|noiseType=1|secondaryColor=1.000000,1.000000,1.000000,0.250000|opacity=0.250000|seed=2661509157|refractionRadius=20.000000|specularAngle=45.000000|specularIntensity=0.800000|bevelSize=1.000000|chromaticAberration=0.500000|reflectionDistance=0.000000|refractionIntensity=0.800000" data-page-offset="-720.000000,237.000000" data-stack-counter-sizing="fixed" data-stack-positioning="auto" data-stack-mode="vertical" data-stack-primary-sizing="resize-to-fit-with-implicit-size" data-stack-counter-align-items="min" data-stack-spacing="16.000000" data-stack-vertical-padding="32.000000">
+                    <div style="position:absolute;top:8px;left:0;width:400px;height:426px;filter:blur(12px);background-color:rgba(12,33,45,0.0784);border-radius:14px"></div>
+                    <div style="position:absolute;top:0;left:0;width:400px;height:426px;background-color:#FFFFFF;border-radius:14px"></div>
+                    <div style="position:absolute;width:400px;height:426px;clip-path:url(#clip12)" id="3:4968__clip" data-name="__clip">
+                      <div class="layer91 layer100">
+                        <div style="position:relative;top:0;left:0;display:flex;flex-direction:column;align-items:flex-start;gap:16px;box-sizing:border-box;width:400px;height:426px;padding:32px">
+                          <div class="layer656 layer673" id="3:4969" data-name="t" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4969" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="t">
+                            <div class="svg1" data-pagx-text="登录" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Bold" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                              <span class="text119" data-pagx-text-part="1"></span>
+                              <span class="text120" data-pagx-text-part="1"></span>
+                            </div>
+                          </div>
+                          <div class="layer656 layer674" id="3:4970" data-name="s" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4970" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="s">
+                            <div class="svg1" data-pagx-text="双重验证：管理密码 + 任一家庭成员姓名" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Regular" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                              <span class="text121" data-pagx-text-part="1"></span>
+                              <span class="text122" data-pagx-text-part="1"></span>
+                              <span class="text123" data-pagx-text-part="1"></span>
+                              <span class="text124" data-pagx-text-part="1"></span>
+                              <span class="text125" data-pagx-text-part="1"></span>
+                              <span class="text126" data-pagx-text-part="1"></span>
+                              <span class="text127" data-pagx-text-part="1"></span>
+                              <span class="text128" data-pagx-text-part="1"></span>
+                              <span class="text129" data-pagx-text-part="1"></span>
+                              <span class="text130" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:2px;left:110.69px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:2px;left:117.35px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:2px;left:120.04px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:2px;left:132.04px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:2px;left:144.04px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:2px;left:156.04px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:2px;left:168.04px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:2px;left:180.04px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:2px;left:192.04px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                              <span style="position:absolute;top:2px;left:204.04px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:12px;line-height:1" data-pagx-text-part="1"></span>
+                            </div>
+                          </div>
+                          <div class="layer656 layer675" id="3:4971" data-name="f1" data-cocraft-height-size-type="hug" data-cocraft-width-size-type="fill" data-stack-child-align-self="stretch" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="f1" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4971" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-688.000000,347.000000" data-stack-counter-sizing="fixed" data-stack-positioning="auto" data-stack-mode="vertical" data-stack-primary-sizing="resize-to-fit-with-implicit-size" data-stack-counter-align-items="min" data-stack-spacing="6.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="0.000000">
+                            <div class="layer91 layer101">
+                              <div class="div0">
+                                <div class="layer1641" id="3:4971__layout" data-name="__layout">
+                                  <div class="layer656 layer676" id="3:4972" data-name="l" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4972" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="l">
+                                    <div class="svg1" data-pagx-text="管理密码" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Medium" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                      <span class="text141" data-pagx-text-part="1"></span>
+                                      <span class="text142" data-pagx-text-part="1"></span>
+                                      <span class="text143" data-pagx-text-part="1"></span>
+                                      <span class="text144" data-pagx-text-part="1"></span>
+                                    </div>
+                                  </div>
+                                  <div class="layer656 layer677" id="3:4973" data-name="input" data-cocraft-height-size-type="fixed" data-cocraft-width-size-type="fill" data-stack-child-align-self="stretch" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="input" data-node-type="4" data-stack-horizontal-padding="14.000000" data-node-id="3:4973" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-688.000000,370.000000" data-stack-counter-sizing="fixed" data-stack-positioning="auto" data-stack-mode="horizontal" data-stack-primary-sizing="fixed" data-stack-counter-align-items="center" data-stack-spacing="0.000000" data-stack-reverse-z-index="false" data-stack-padding-right="14.000000" data-stack-vertical-padding="0.000000">
+                                    <div class="layer1802"></div>
+                                    <div style="position:absolute;width:336px;height:42px;clip-path:url(#clip13)" id="3:4973__clip" data-name="__clip">
+                                      <div class="layer91 layer102">
+                                        <div class="layer3219">
+                                          <div class="layer656 layer678" id="3:4974" data-name="v" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4974" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="v">
+                                            <div class="svg1" data-pagx-text="••••••••" data-pagx-font-family="Inter" data-pagx-font-style="Regular" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                              <span class="text145" data-pagx-text-part="1"></span>
+                                              <span class="text146" data-pagx-text-part="1"></span>
+                                              <span class="text147" data-pagx-text-part="1"></span>
+                                              <span class="text148" data-pagx-text-part="1"></span>
+                                              <span class="text149" data-pagx-text-part="1"></span>
+                                              <span class="text150" data-pagx-text-part="1"></span>
+                                              <span class="text151" data-pagx-text-part="1"></span>
+                                              <span class="text152" data-pagx-text-part="1"></span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <svg class="svg3" width="342" height="48" viewBox="-3 -3 342 48">
+                                      <defs>
+                                        <clipPath id="sclip14">
+                                          <rect width="336" height="42" rx="8"/>
+                                        </clipPath>
+                                      </defs>
+                                      <g clip-path="url(#sclip14)">
+                                        <rect width="336" height="42" rx="8" ry="8" fill="none" stroke="#0E7490" stroke-width="3"/>
+                                      </g>
+                                    </svg>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="layer656 layer675" id="3:4975" data-name="f2" data-cocraft-height-size-type="hug" data-cocraft-width-size-type="fill" data-stack-child-align-self="stretch" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="f2" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4975" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-688.000000,428.000000" data-stack-counter-sizing="fixed" data-stack-positioning="auto" data-stack-mode="vertical" data-stack-primary-sizing="resize-to-fit-with-implicit-size" data-stack-counter-align-items="min" data-stack-spacing="6.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="0.000000">
+                            <div class="layer91 layer101">
+                              <div class="div0">
+                                <div class="layer1641" id="3:4975__layout" data-name="__layout">
+                                  <div class="layer656 layer679" id="3:4976" data-name="l" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4976" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="l">
+                                    <div class="svg1" data-pagx-text="成员姓名（任一成员完整姓名）" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Medium" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                      <span class="text141" data-pagx-text-part="1"></span>
+                                      <span class="text142" data-pagx-text-part="1"></span>
+                                      <span class="text143" data-pagx-text-part="1"></span>
+                                      <span class="text144" data-pagx-text-part="1"></span>
+                                      <span class="text153" data-pagx-text-part="1"></span>
+                                      <span class="text154" data-pagx-text-part="1"></span>
+                                      <span class="text155" data-pagx-text-part="1"></span>
+                                      <span class="text156" data-pagx-text-part="1"></span>
+                                      <span class="text157" data-pagx-text-part="1"></span>
+                                      <span class="text158" data-pagx-text-part="1"></span>
+                                      <span class="text159" data-pagx-text-part="1"></span>
+                                      <span class="text160" data-pagx-text-part="1"></span>
+                                      <span class="text161" data-pagx-text-part="1"></span>
+                                      <span class="text162" data-pagx-text-part="1"></span>
+                                    </div>
+                                  </div>
+                                  <div class="layer656 layer677" id="3:4977" data-name="input" data-cocraft-height-size-type="fixed" data-cocraft-width-size-type="fill" data-stack-child-align-self="stretch" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="input" data-node-type="4" data-stack-horizontal-padding="14.000000" data-node-id="3:4977" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-688.000000,451.000000" data-stack-counter-sizing="fixed" data-stack-positioning="auto" data-stack-mode="horizontal" data-stack-primary-sizing="fixed" data-stack-counter-align-items="center" data-stack-spacing="0.000000" data-stack-reverse-z-index="false" data-stack-padding-right="14.000000" data-stack-vertical-padding="0.000000">
+                                    <div class="layer1802"></div>
+                                    <div style="position:absolute;width:336px;height:42px;clip-path:url(#clip15)" id="3:4977__clip" data-name="__clip">
+                                      <div class="layer91 layer102">
+                                        <div class="layer3219">
+                                          <div class="layer656 layer680" id="3:4978" data-name="ph" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4978" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="ph">
+                                            <div class="svg1" data-pagx-text="如：郑建东" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Regular" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                              <span class="text163" data-pagx-text-part="1"></span>
+                                              <span class="text164" data-pagx-text-part="1"></span>
+                                              <span class="text165" data-pagx-text-part="1"></span>
+                                              <span class="text166" data-pagx-text-part="1"></span>
+                                              <span class="text167" data-pagx-text-part="1"></span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <svg class="svg4" width="340" height="46" viewBox="-2 -2 340 46">
+                                      <defs>
+                                        <clipPath id="sclip16">
+                                          <rect width="336" height="42" rx="8"/>
+                                        </clipPath>
+                                      </defs>
+                                      <g clip-path="url(#sclip16)">
+                                        <rect width="336" height="42" rx="8" ry="8" fill="none" stroke="#E0EBEA" stroke-width="2"/>
+                                      </g>
+                                    </svg>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="layer656 layer681" id="3:4979" data-name="err" data-cocraft-height-size-type="hug" data-cocraft-width-size-type="fill" data-stack-child-align-self="stretch" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="8.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="err" data-node-type="4" data-stack-horizontal-padding="10.000000" data-node-id="3:4979" data-stack-counter-spacing="infinity" data-stack-primary-align-items="min" data-page-offset="-688.000000,509.000000" data-stack-counter-sizing="resize-to-fit-with-implicit-size" data-stack-positioning="auto" data-stack-mode="horizontal" data-stack-primary-sizing="fixed" data-stack-counter-align-items="center" data-stack-spacing="8.000000" data-stack-reverse-z-index="false" data-stack-padding-right="10.000000" data-stack-vertical-padding="8.000000">
+                            <div style="position:absolute;top:0;left:0;width:336px;height:32px;background-color:#FFF7F7;border-radius:6px"></div>
+                            <div style="position:absolute;width:336px;height:32px;clip-path:url(#clip17)" id="3:4979__clip" data-name="__clip">
+                              <div class="layer91 layer103">
+                                <div style="position:relative;top:0;left:0;display:flex;flex-direction:row;align-items:center;gap:8px;box-sizing:border-box;width:336px;height:32px;padding:8px 10px">
+                                  <div class="layer656 layer682" id="3:4980" data-name="ei" data-cocraft-width-size-type="fixed" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-page-offset="-678.000000,518.000000" data-node-id="3:4980" data-cocraft-height-size-type="fixed" data-node-type="4" data-layer-name="ei">
+                                    <div class="layer91 layer104">
+                                      <div class="div0">
+                                        <div class="layer2164 layer2167" id="3:4981" data-name="Ellipse" data-node-id="3:4981" data-node-type="9" data-layer-name="Ellipse">
+                                          <div style="position:absolute;top:0;left:0;width:12.8px;height:12.8px;background-color:#EB5757;border-radius:50%"></div>
+                                        </div>
+                                        <div class="layer2164 layer2168" id="3:4982" data-name="Vector" data-node-id="3:4982" data-node-type="6" data-layer-name="Vector">
+                                          <svg class="svg5" width="1.5181" height="5.3181" viewBox="-0.759 -0.759 1.5181 5.3181">
+                                            <use href="#p18" fill="#FFFFFF"/>
+                                          </svg>
+                                        </div>
+                                        <div class="layer2164 layer2169" id="3:4983" data-name="Ellipse" data-node-id="3:4983" data-node-type="9" data-layer-name="Ellipse">
+                                          <div class="layer1805"></div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div class="layer656 layer683" id="3:4984" data-name="t" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4984" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="t">
+                                    <div class="svg1" data-pagx-text="密码或姓名错误，还可尝试 4 次" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Regular" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                      <span style="position:absolute;top:2px;left:0;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:11px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:22px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:33px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:44px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:55px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:66px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:77px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:88px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:99px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:110px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:121px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:132px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:134.46px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:140.57px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:143.03px;color:#9B2C2C;font-family:'pagx-font-f1';font-size:11px;line-height:1" data-pagx-text-part="1"></span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="layer656 layer684" id="3:4985" data-name="login" data-cocraft-height-size-type="fixed" data-cocraft-width-size-type="fill" data-stack-child-align-self="stretch" data-stack-child-primary-grow="0.000000" data-stack-borders-take-space="false" data-stack-padding-bottom="0.000000" data-stack-counter-align-content="auto" data-stack-wrap="no-wrap" data-layer-name="login" data-node-type="4" data-stack-horizontal-padding="0.000000" data-node-id="3:4985" data-stack-counter-spacing="infinity" data-stack-primary-align-items="center" data-page-offset="-688.000000,557.000000" data-stack-counter-sizing="fixed" data-stack-positioning="auto" data-stack-mode="horizontal" data-stack-primary-sizing="fixed" data-stack-counter-align-items="center" data-stack-spacing="0.000000" data-stack-reverse-z-index="false" data-stack-padding-right="0.000000" data-stack-vertical-padding="0.000000">
+                            <div style="position:absolute;top:0;left:0;width:336px;height:44px;background-color:#0E7490;border-radius:8px"></div>
+                            <div style="position:absolute;width:336px;height:44px;clip-path:url(#clip19)" id="3:4985__clip" data-name="__clip">
+                              <div class="layer91 layer105">
+                                <div class="flex0 flex1">
+                                  <div class="layer656 layer685" id="3:4986" data-name="l" data-cocraft-width-size-type="hug" data-text-auto-resize="width-and-height" data-stack-positioning="auto" data-stack-child-align-self="auto" data-stack-child-primary-grow="0.000000" data-node-id="3:4986" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="l">
+                                    <div class="svg1" data-pagx-text="登 录" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Medium" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                      <span class="text58" data-pagx-text-part="1"></span>
+                                      <span style="position:absolute;top:2px;left:17.15px;color:#FFFFFF;font-family:'pagx-font-f2';font-size:14px;line-height:1" data-pagx-text-part="1"></span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="layer656 layer686" id="3:4987" data-name="hint" data-cocraft-width-size-type="fill" data-text-auto-resize="height" data-stack-positioning="auto" data-stack-child-align-self="stretch" data-stack-child-primary-grow="0.000000" data-node-id="3:4987" data-cocraft-height-size-type="hug" data-node-type="13" data-layer-name="hint">
+                            <div class="layer3280 layer3281">
+                              <div class="svg1" data-pagx-text="忘记密码：服务器运行 node reset-password.js 重置" data-pagx-font-family="Noto Sans SC" data-pagx-font-style="Regular" data-pagx-faux-bold="0" data-pagx-faux-italic="0">
+                                <span style="position:absolute;top:1px;left:51.84px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:61.84px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:71.84px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:81.84px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:91.84px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:101.84px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:111.84px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:121.84px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:131.84px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:141.84px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:151.84px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:154.08px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:160.18px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:166.24px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:172.44px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:177.98px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:180.22px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:183.96px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:189.5px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:194.18px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:199.58px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:203.03px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:206.5px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:212.51px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:218.14px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:222.82px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:227.5px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:235.45px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:241.51px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:245.25px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:251.45px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:254.49px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:257.24px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:261.92px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:264.16px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                                <span style="position:absolute;top:1px;left:274.16px;color:#8CA3AC;font-family:'pagx-font-f1';font-size:10px;line-height:1" data-pagx-text-part="1"></span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <svg class="svg4" width="404" height="430" viewBox="-2 -2 404 430">
+                      <defs>
+                        <clipPath id="sclip20">
+                          <rect width="400" height="426" rx="14"/>
+                        </clipPath>
+                      </defs>
+                      <g clip-path="url(#sclip20)">
+                        <rect width="400" height="426" rx="14" ry="14" fill="none" stroke="#E0EBEA" stroke-width="2"/>
+                      </g>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+    <div id="hotlayer"></div>
+  </div></div>
+</div>
+<div id="pager"><button id="prev">◀ 上一页</button><select id="pageSel"></select><button id="next">下一页 ▶</button></div>
+<div id="anno"><h3>本页交互说明（1 处）</h3><ul id="annoList"></ul></div>
+<button id="annoBtn">交互说明 (I)</button>
+<div id="toast"></div>
+<div id="hint">滚轮缩放 · 拖动平移 · <kbd>←</kbd><kbd>→</kbd> 翻页 · <kbd>0</kbd> 复位 · <kbd>I</kbd> 交互说明<br>青色描边 = 可点击热区</div>
+<script>window.__PAGE__={"code": "P01", "name": "登录", "w": 1440.0, "h": 900.0};window.__HOT__=[{"node_id": "3:4969", "type": "nav", "target": "P02", "label": "登录 → P02 首页概览"}];const MANIFEST=[{"code": "P01", "name": "登录", "w": 1440.0, "h": 900.0}, {"code": "P02", "name": "首页概览", "w": 1440.0, "h": 900.0}, {"code": "P03", "name": "家庭成员", "w": 1440.0, "h": 900.0}, {"code": "P04", "name": "成员详情", "w": 1440.0, "h": 900.0}, {"code": "P05", "name": "添加资料-上传", "w": 1440.0, "h": 900.0}, {"code": "P06", "name": "报告核对", "w": 1440.0, "h": 900.0}, {"code": "P07", "name": "病历详情", "w": 1440.0, "h": 900.0}, {"code": "P08", "name": "病历档案列表", "w": 1440.0, "h": 900.0}, {"code": "P09", "name": "检查指标库", "w": 1440.0, "h": 900.0}, {"code": "P10", "name": "指标趋势", "w": 1440.0, "h": 900.0}, {"code": "P11", "name": "费用记录", "w": 1440.0, "h": 900.0}, {"code": "P12", "name": "保险文件", "w": 1440.0, "h": 900.0}, {"code": "P13", "name": "附件库", "w": 1440.0, "h": 900.0}, {"code": "P14", "name": "全局搜索结果", "w": 1440.0, "h": 900.0}, {"code": "P15", "name": "AI 问诊", "w": 1440.0, "h": 900.0}, {"code": "P16", "name": "复诊提醒", "w": 1440.0, "h": 900.0}, {"code": "P17", "name": "设置", "w": 1440.0, "h": 900.0}, {"code": "P18a", "name": "移动端-首页+快速拍照", "w": 900.0, "h": 960.0}, {"code": "P18b", "name": "移动端-档案与上传", "w": 900.0, "h": 960.0}, {"code": "P18c", "name": "移动端-详情与核对", "w": 900.0, "h": 960.0}, {"code": "P18d", "name": "移动端-搜索与趋势", "w": 900.0, "h": 960.0}, {"code": "P18e", "name": "移动端-问诊与提醒", "w": 900.0, "h": 960.0}, {"code": "P18f", "name": "移动端-成员与费用", "w": 900.0, "h": 960.0}, {"code": "P18g", "name": "移动端-保险与我的", "w": 900.0, "h": 960.0}, {"code": "P18h", "name": "移动端-成员与指标库", "w": 900.0, "h": 960.0}, {"code": "P18i", "name": "移动端-附件与登录", "w": 900.0, "h": 960.0}];</script>
+
+<script>
+const SCALE_STATE = { s: 1 };
+const fit = document.getElementById('fit');
+const stage = document.getElementById('stage');
+const PAGE = window.__PAGE__;
+const HOT = window.__HOT__;
+
+function layout() {
+  const vw = stage.clientWidth - 24, vh = stage.clientHeight - 56;
+  const s = Math.min(vw / PAGE.w, vh / PAGE.h, 1.4);
+  SCALE_STATE.s = s;
+  fit.style.transform = 'scale(' + s + ')';
+  document.getElementById('zoomLabel').textContent = Math.round(s * 100) + '%';
+  placeHotspots();
+}
+
+function placeHotspots() {
+  document.querySelectorAll('.hs').forEach(e => e.remove());
+  const layer = document.getElementById('hotlayer');
+  const root = fit.firstElementChild;           // the page frame div
+  const fr = root.getBoundingClientRect();
+  const s = fr.width / PAGE.w;                  // effective scale from live geometry
+  if (!s || !isFinite(s)) return;
+  layer.style.width = PAGE.w + 'px'; layer.style.height = PAGE.h + 'px';
+  for (const h of HOT) {
+    const el = document.getElementById(h.node_id);
+    if (!el) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const box = document.createElement('div');
+    box.className = 'hs';
+    box.style.left = ((r.left - fr.left) / s) + 'px';
+    box.style.top = ((r.top - fr.top) / s) + 'px';
+    box.style.width = (r.width / s) + 'px';
+    box.style.height = (r.height / s) + 'px';
+    box.title = h.label;
+    box.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (h.type === 'nav' && h.target) { location.href = h.target + '.html'; }
+      else { toast(h.label); flash(box); }
+    });
+    layer.appendChild(box);
+  }
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function flash(box) {
+  box.style.background = 'rgba(14,116,144,.25)';
+  setTimeout(() => box.style.background = '', 300);
+}
+
+// zoom & pan
+let userZoom = 1, pan = {x: 0, y: 0}, dragging = false, dragStart = null;
+function applyView() {
+  const s = SCALE_STATE.s * userZoom;
+  fit.style.transform = 'scale(' + s + ') translate(' + (pan.x / s) + 'px,' + (pan.y / s) + 'px)';
+  document.getElementById('zoomLabel').textContent = Math.round(s * 100) + '%';
+  window.__viewS = s;
+}
+stage.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  userZoom = Math.min(4, Math.max(0.3, userZoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+  applyView();
+}, { passive: false });
+stage.addEventListener('mousedown', (e) => {
+  if (e.target.classList.contains('hs')) return;
+  dragging = true; dragStart = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+  stage.style.cursor = 'grabbing';
+});
+window.addEventListener('mousemove', (e) => {
+  if (!dragging) return;
+  pan.x = e.clientX - dragStart.x; pan.y = e.clientY - dragStart.y; applyView();
+});
+window.addEventListener('mouseup', () => { dragging = false; stage.style.cursor = ''; });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(1);
+  if (e.key === 'ArrowLeft') go(-1);
+  if (e.key === '0') { userZoom = 1; pan = {x:0,y:0}; applyView(); }
+  if (e.key === 'i') document.getElementById('anno').classList.toggle('open');
+});
+
+// pager
+const idx = MANIFEST.findIndex(p => p.code === PAGE.code);
+function go(d) { const n = MANIFEST[(idx + d + MANIFEST.length) % MANIFEST.length]; location.href = n.code + '.html'; }
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+const sel = document.getElementById('pageSel');
+for (const p of MANIFEST) {
+  const o = document.createElement('option');
+  o.value = p.code; o.textContent = p.code + ' ' + p.name;
+  if (p.code === PAGE.code) o.selected = true;
+  sel.appendChild(o);
+}
+sel.onchange = () => { location.href = sel.value + '.html'; };
+
+// annotation drawer
+const anno = document.getElementById('anno');
+const list = document.getElementById('annoList');
+const items = HOT.map(h => '<li><b>' + (h.type === 'nav' ? '跳转' : h.type === 'toggle' ? '切换' : '交互') +
+  '</b> ' + h.label.replace(/</g, '&lt;') + '</li>').join('');
+list.innerHTML = items || '<li>本页无额外交互（导航热区见左侧边栏）</li>';
+document.getElementById('annoBtn').onclick = () => anno.classList.toggle('open');
+
+window.addEventListener('resize', layout);
+layout(); applyView();
+</script>
+
+</body>
+</html>
