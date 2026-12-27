@@ -141,6 +141,53 @@ function maskMessages(session, messages) {
   });
 }
 
+/**
+ * 深度回填：对对象 / 数组里的所有字符串做占位符还原（用于模型返回的 JSON 结构）。
+ * 不修改入参，返回新值。
+ * @param {ReturnType<typeof createSession>|null} session
+ * @param {*} value
+ */
+function unmaskDeep(session, value) {
+  if (!session || !session.enabled) return value;
+  if (typeof value === 'string') return unmaskText(session, value);
+  if (Array.isArray(value)) return value.map((v) => unmaskDeep(session, v));
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) out[k] = unmaskDeep(session, v);
+    return out;
+  }
+  return value;
+}
+
+/**
+ * 流式增量回填：占位符可能被切在两个 chunk 之间，因此保留「最后一个未闭合的 [」及其后内容，
+ * 其余部分立即回填输出；flush() 时把尾巴一次性回填。
+ * @param {ReturnType<typeof createSession>|null} session
+ * @returns {{push:(chunk:string)=>string, flush:()=>string}}
+ */
+function createStreamUnmasker(session) {
+  let buf = '';
+  return {
+    push(chunk) {
+      buf += String(chunk ?? '');
+      const lastOpen = buf.lastIndexOf('[');
+      if (lastOpen >= 0 && buf.indexOf(']', lastOpen) < 0) {
+        const head = buf.slice(0, lastOpen);
+        buf = buf.slice(lastOpen);
+        return head ? unmaskText(session, head) : '';
+      }
+      const out = buf ? unmaskText(session, buf) : '';
+      buf = '';
+      return out;
+    },
+    flush() {
+      const out = buf ? unmaskText(session, buf) : '';
+      buf = '';
+      return out;
+    },
+  };
+}
+
 module.exports = {
   PLACEHOLDERS,
   NO_RE,
@@ -152,4 +199,6 @@ module.exports = {
   maskText,
   unmaskText,
   maskMessages,
+  unmaskDeep,
+  createStreamUnmasker,
 };

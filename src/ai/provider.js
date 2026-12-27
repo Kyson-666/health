@@ -5,19 +5,30 @@
  * - base / key / 模型名一律来自 settings（ai_base / ai_key / ai_transcribe_model / ai_extract_model /
  *   ai_consult_model）；本文件**不含任何端点地址或密钥常量**，模型名默认值来自 v2 §6.5「默认建议」，
  *   运行时可被设置覆盖
- * - 超时取 config.AI_TIMEOUT（环境变量 AI_TIMEOUT）
+ * - 超时按用途取 config.aiTimeoutFor(purpose)（AI_TIMEOUT_<用途> > AI_TIMEOUT > 默认值）
+ * - 超时 / 5xx / 连接错误自动重试 1 次（退避 2s）；重试是幂等的（转录按 {file_id,page} 覆盖，
+ *   抽取 / 问诊在成功前不写任何业务表）
  * - 错误统一转中文：未配置 400；连接失败 / 超时 / 401 / 403 / 非 JSON / 空内容 → 502
  * - transport 可注入（setTransport(fn) 或 createProvider({ transport })），单测不打真实网络
  */
 const config = require('../config');
 const { HttpError } = require('../http');
 
-/** v2 §6.5 默认建议模型（只有模型名，端点与 Key 由用户运行时提供） */
+/**
+ * v2 §6.5 默认建议模型（只有模型名，端点与 Key 由用户运行时提供）。
+ * 实测（M2c）：抽取段 deepseek-flash 约 11.5s 且 span 为原文片段，GLM-5.3-Flash 波动大（曾 >120s 超时），
+ * 故抽取 / 问诊默认改用 deepseek-flash；转录段保持视觉实测最干净的 ling-3.1-flash。
+ * 均可被 PUT /api/ai/config 覆盖。
+ */
 const DEFAULT_MODELS = {
   transcribe_model: 'ling-3.1-flash',
-  extract_model: 'GLM-5.3-Flash',
-  consult_model: 'GLM-5.3-Flash',
+  extract_model: 'deepseek-flash',
+  consult_model: 'deepseek-flash',
 };
+
+/** 自动重试次数 / 退避（可被 setRetryDefaults 或入参覆盖） */
+const MAX_RETRIES = 1;
+const RETRY_DELAY_MS = 2000;
 
 const SETTING_KEYS = {
   base: 'ai_base',
@@ -26,6 +37,7 @@ const SETTING_KEYS = {
   extract_model: 'ai_extract_model',
   consult_model: 'ai_consult_model',
   desensitize: 'ai_desensitize',
+  send_images: 'ai_send_images',
 };
 
 const MODEL_PURPOSES = ['transcribe_model', 'extract_model', 'consult_model'];
@@ -44,6 +56,7 @@ function readConfig(db) {
     extract_model: DEFAULT_MODELS.extract_model,
     consult_model: DEFAULT_MODELS.consult_model,
     desensitize: true,
+    send_images: true,
   };
   if (!db) return cfg;
   const keys = Object.values(SETTING_KEYS);
@@ -57,6 +70,8 @@ function readConfig(db) {
     if (v) cfg[p] = v;
   }
   cfg.desensitize = String(raw[SETTING_KEYS.desensitize] ?? '1') !== '0';
+  // ai_send_images 默认开启；为 0 时禁止把页图发给模型（图片像素无法在服务端脱敏）
+  cfg.send_images = String(raw[SETTING_KEYS.send_images] ?? '1') !== '0';
   return cfg;
 }
 
@@ -76,13 +91,22 @@ function maskKey(key) {
 /* ------------------------------ transport ------------------------------ */
 
 /**
- * 默认 transport：零依赖 fetch。
+ * 默认 transport（非流式）：零依赖 fetch。
  * @param {{url:string, headers:object, body:string, signal:AbortSignal}} req
  * @returns {Promise<{status:number, text:string}>}
  */
 async function defaultTransport({ url, headers, body, signal }) {
   const res = await fetch(url, { method: 'POST', headers, body, signal });
   return { status: res.status, text: await res.text() };
+}
+
+/**
+ * 默认 transport（流式）：把响应体流原样交给调用方逐块解析。
+ * @returns {Promise<{status:number, stream:ReadableStream|null}>}
+ */
+async function defaultStreamTransport({ url, headers, body, signal }) {
+  const res = await fetch(url, { method: 'POST', headers, body, signal });
+  return { status: res.status, stream: res.body };
 }
 
 let injectedTransport = null;
@@ -93,8 +117,10 @@ function setTransport(fn) {
   return injectedTransport;
 }
 
-function getTransport() {
-  return injectedTransport || defaultTransport;
+/** @param {boolean} [stream] 是否流式（决定默认实现） */
+function getTransport(stream) {
+  if (injectedTransport) return injectedTransport;
+  return stream ? defaultStreamTransport : defaultTransport;
 }
 
 /* ------------------------------ 调用 ------------------------------ */
@@ -104,8 +130,99 @@ function fixedSampling(model) {
   return /^(kimi-k|gpt-5|o\d)/i.test(String(model || ''));
 }
 
+/** 解析 base / model / key（显式入参覆盖 settings），未配置抛 400 */
+function resolveCall(o) {
+  const cfg = readConfig(o.db);
+  const purpose = MODEL_PURPOSES.includes(o.purpose) ? o.purpose : 'transcribe_model';
+  const base = o.base !== undefined ? String(o.base || '').trim() : cfg.base;
+  const model = o.model !== undefined ? String(o.model || '').trim() : cfg[purpose];
+  const key = o.key !== undefined ? String(o.key || '').trim() : cfg.key;
+  if (!base || !model || !key) throw new HttpError(400, '尚未配置 AI 服务');
+  return { base, model, key, purpose };
+}
+
+/** 构造请求（url / headers / body / timeoutMs / transport） */
+function buildRequest(o, stream) {
+  const { base, model, key, purpose } = resolveCall(o);
+  const url = base.replace(/\/+$/, '') + '/chat/completions';
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` };
+  const body = JSON.stringify({
+    model,
+    messages: o.messages || [],
+    ...(stream ? { stream: true } : {}),
+    ...(fixedSampling(model) ? {} : { temperature: 0.1 }),
+  });
+  // 分用途超时：显式入参 > AI_TIMEOUT_<用途> > AI_TIMEOUT > 默认值
+  const timeoutMs = Number(o.timeoutMs) > 0 ? Number(o.timeoutMs) : config.aiTimeoutFor(purpose);
+  const transport = typeof o.transport === 'function' ? o.transport : getTransport(stream);
+  return { url, headers, body, timeoutMs, transport };
+}
+
+/** 带「可重试」标记的 HttpError */
+function aiError(status, msg, retryable) {
+  const e = new HttpError(status, msg);
+  e.retryable = !!retryable;
+  return e;
+}
+
+/** 是否可自动重试（仅超时 / 5xx / 连接错误） */
+function isRetryable(e) {
+  return !!(e && e.retryable === true);
+}
+
+/** 连接层错误 → 中文 502（超时 / 连接错误可重试；HttpError 原样透传） */
+function mapCallError(e) {
+  if (e instanceof HttpError) return e;
+  const name = String((e && e.name) || '');
+  const msg = String((e && e.message) || '');
+  if (name === 'AbortError' || /abort|timeout|timed out/i.test(msg)) {
+    return aiError(502, 'AI 服务请求超时（模型响应过慢），请稍后重试', true);
+  }
+  return aiError(502, `无法连接 AI 服务：${msg || '网络异常'}`, true);
+}
+
+/** HTTP 状态 → 中文 502；2xx 返回 null。5xx 可重试，4xx 不重试 */
+function mapStatusError(status, text) {
+  if (status === 401 || status === 403) return aiError(502, 'API Key 无效或无权限', false);
+  if (status < 200 || status >= 300) {
+    let data = null;
+    try { data = JSON.parse(String(text || '')); } catch { /* 非 JSON 响应 */ }
+    const detail = (data && data.error && (data.error.message || data.error)) || String(text || '').slice(0, 200) || `HTTP ${status}`;
+    return aiError(502, `AI 服务返回错误 ${status}：${detail}`, status >= 500);
+  }
+  return null;
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+let retryDefaults = { retries: MAX_RETRIES, delayMs: RETRY_DELAY_MS };
+
+/**
+ * 测试用：覆盖默认重试次数 / 退避（传 null / undefined 恢复默认）。
+ * @param {{retries?:number, delayMs?:number}|null} o
+ */
+function setRetryDefaults(o) {
+  if (!o) {
+    retryDefaults = { retries: MAX_RETRIES, delayMs: RETRY_DELAY_MS };
+  } else {
+    retryDefaults = {
+      retries: Number.isInteger(o.retries) && o.retries >= 0 ? o.retries : MAX_RETRIES,
+      delayMs: Number(o.delayMs) >= 0 ? Number(o.delayMs) : RETRY_DELAY_MS,
+    };
+  }
+  return retryDefaults;
+}
+
+function retryPlan(o) {
+  return {
+    retries: Number.isInteger(o.retries) && o.retries >= 0 ? o.retries : retryDefaults.retries,
+    delayMs: Number(o.retryDelayMs) >= 0 ? Number(o.retryDelayMs) : retryDefaults.delayMs,
+  };
+}
+
 /**
  * 调用 chat/completions，返回 message.content 原文。
+ * 超时 / 5xx / 连接错误自动重试 1 次（退避 2s）。
  * @param {object} o
  * @param {import('node:sqlite').DatabaseSync} [o.db] 读取 settings
  * @param {Array} o.messages OpenAI 消息数组
@@ -114,59 +231,194 @@ function fixedSampling(model) {
  * @param {string} [o.model] 覆盖设置中的模型
  * @param {string} [o.key] 覆盖设置中的 Key
  * @param {number} [o.timeoutMs]
+ * @param {number} [o.retries] 覆盖重试次数（默认 1）
+ * @param {number} [o.retryDelayMs] 覆盖退避（默认 2000）
  * @param {Function} [o.transport]
  * @returns {Promise<string>}
  */
 async function chat(o = {}) {
-  const cfg = readConfig(o.db);
-  const purpose = MODEL_PURPOSES.includes(o.purpose) ? o.purpose : 'transcribe_model';
-  const base = o.base !== undefined ? String(o.base || '').trim() : cfg.base;
-  const model = o.model !== undefined ? String(o.model || '').trim() : cfg[purpose];
-  const key = o.key !== undefined ? String(o.key || '').trim() : cfg.key;
-  if (!base || !model || !key) throw new HttpError(400, '尚未配置 AI 服务');
+  const req = buildRequest(o, false);
+  const plan = retryPlan(o);
+  let lastErr = null;
+  for (let attempt = 0; attempt <= plan.retries; attempt++) {
+    if (attempt > 0) {
+      if (!isRetryable(lastErr)) break;
+      await sleep(plan.delayMs);
+    }
+    try {
+      return await chatOnce(req);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
+}
 
-  const url = base.replace(/\/+$/, '') + '/chat/completions';
-  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` };
-  const body = JSON.stringify({
-    model,
-    messages: o.messages || [],
-    ...(fixedSampling(model) ? {} : { temperature: 0.1 }),
-  });
-
-  const timeoutMs = Number(o.timeoutMs) > 0 ? Number(o.timeoutMs) : config.AI_TIMEOUT;
-  const transport = typeof o.transport === 'function' ? o.transport : getTransport();
+/** 单次非流式调用（不重试） */
+async function chatOnce(req) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const timer = setTimeout(() => ctrl.abort(), req.timeoutMs);
 
   let resp;
   try {
-    resp = await transport({ url, headers, body, timeoutMs, signal: ctrl.signal });
+    resp = await req.transport({ url: req.url, headers: req.headers, body: req.body, timeoutMs: req.timeoutMs, signal: ctrl.signal });
   } catch (e) {
-    if (e instanceof HttpError) throw e;
-    const name = String((e && e.name) || '');
-    const msg = String((e && e.message) || '');
-    if (name === 'AbortError' || /abort|timeout|timed out/i.test(msg)) {
-      throw new HttpError(502, 'AI 服务请求超时（模型响应过慢），请稍后重试');
-    }
-    throw new HttpError(502, `无法连接 AI 服务：${msg || '网络异常'}`);
+    throw mapCallError(e);
   } finally {
     clearTimeout(timer);
   }
 
   const status = Number(resp && resp.status) || 0;
   const text = typeof (resp && resp.text) === 'string' ? resp.text : '';
+  const statusErr = mapStatusError(status, text);
+  if (statusErr) throw statusErr;
+
   let data = null;
   try { data = JSON.parse(text); } catch { /* 非 JSON 响应 */ }
-
-  if (status === 401 || status === 403) throw new HttpError(502, 'API Key 无效或无权限');
-  if (status < 200 || status >= 300) {
-    const detail = (data && data.error && (data.error.message || data.error)) || text.slice(0, 200) || `HTTP ${status}`;
-    throw new HttpError(502, `AI 服务返回错误 ${status}：${detail}`);
-  }
   if (!data) throw new HttpError(502, 'AI 服务返回的不是 JSON 响应');
   const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
   if (typeof content !== 'string' || !content.trim()) throw new HttpError(502, 'AI 服务未返回有效内容');
   return content;
+}
+
+/** 把 transport 返回的流统一成可 for-await 的对象 */
+function toChunks(stream) {
+  if (!stream) return null;
+  if (typeof stream === 'string') return [stream];
+  if (Array.isArray(stream)) return stream;
+  if (typeof stream[Symbol.asyncIterator] === 'function') return stream;
+  if (typeof stream.getReader === 'function') return stream;   // Web ReadableStream（Node 24 可异步迭代）
+  if (typeof stream.on === 'function') return stream;          // Node Readable
+  return null;
+}
+
+async function readAll(stream) {
+  const it = toChunks(stream);
+  if (!it) return '';
+  let out = '';
+  for await (const chunk of it) out += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+  return out;
+}
+
+/** 增量解析 SSE：只取 choices[0].delta.content（兼容整段 message.content） */
+function createSseParser(onDelta) {
+  let buf = '';
+  let full = '';
+  let sawData = false;
+  const handleLine = (rawLine) => {
+    const line = String(rawLine).replace(/\r$/, '');
+    if (!line.startsWith('data:')) return;
+    sawData = true;
+    const payload = line.slice(5).trim();
+    if (!payload || payload === '[DONE]') return;
+    let data = null;
+    try { data = JSON.parse(payload); } catch { return; }
+    const choice = data && data.choices && data.choices[0];
+    const delta = choice && ((choice.delta && choice.delta.content) || (choice.message && choice.message.content));
+    if (typeof delta === 'string' && delta) { full += delta; onDelta(delta); }
+  };
+  return {
+    push(text) {
+      buf += String(text || '');
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        handleLine(line);
+      }
+    },
+    finish() {
+      if (buf) { handleLine(buf); buf = ''; }
+      return { full, sawData };
+    },
+  };
+}
+
+/**
+ * 流式调用 chat/completions（stream: true），逐段回调 onDelta，返回完整文本。
+ * - 空闲超时：每收到一块数据重置定时器，超时 → 502
+ * - 代理不支持流式（整段 JSON）时自动回退
+ * - 超时 / 5xx / 连接错误自动重试 1 次（退避 2s）；**已输出过增量或客户端已断开时不重试**（避免重复输出）
+ * @param {object} o 同 chat，另有 onDelta(delta:string)、signal（外部中断）
+ * @returns {Promise<string>}
+ */
+async function chatStream(o = {}) {
+  const req = buildRequest(o, true);
+  const plan = retryPlan(o);
+  let emitted = false;
+  const onDelta = (d) => {
+    emitted = true;
+    if (typeof o.onDelta === 'function') o.onDelta(d);
+  };
+  let lastErr = null;
+  for (let attempt = 0; attempt <= plan.retries; attempt++) {
+    if (attempt > 0) {
+      const canRetry = isRetryable(lastErr) && !emitted && !(o.signal && o.signal.aborted);
+      if (!canRetry) break;
+      await sleep(plan.delayMs);
+    }
+    try {
+      return await streamOnce(req, o, onDelta);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
+}
+
+/** 单次流式调用（不重试） */
+async function streamOnce(req, o, onDelta) {
+  const ctrl = new AbortController();
+  if (o.signal) {
+    if (o.signal.aborted) ctrl.abort();
+    else o.signal.addEventListener('abort', () => ctrl.abort(), { once: true });
+  }
+  let timer = setTimeout(() => ctrl.abort(), req.timeoutMs);
+  const armIdle = () => { clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), req.timeoutMs); };
+  const parser = createSseParser(onDelta);
+  let rawText = '';
+
+  try {
+    const resp = await req.transport({
+      url: req.url, headers: req.headers, body: req.body, timeoutMs: req.timeoutMs, signal: ctrl.signal, stream: true,
+    });
+    const status = Number(resp && resp.status) || 0;
+    if (status === 401 || status === 403) throw aiError(502, 'API Key 无效或无权限', false);
+    if (status < 200 || status >= 300) {
+      const errText = typeof resp.text === 'string' ? resp.text : await readAll(resp.stream);
+      const statusErr = mapStatusError(status, errText);
+      if (statusErr) throw statusErr;
+    }
+    const it = toChunks(resp && resp.stream);
+    if (it) {
+      for await (const chunk of it) {
+        armIdle();
+        const s = typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        rawText += s;
+        parser.push(s);
+      }
+    } else if (typeof (resp && resp.text) === 'string') {
+      rawText = resp.text;
+      parser.push(resp.text);
+    }
+  } catch (e) {
+    throw mapCallError(e);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const { full, sawData } = parser.finish();
+  let text = full;
+  if (!sawData && rawText) {
+    // 非 SSE：部分代理忽略 stream 参数，整段 JSON 回退
+    try {
+      const data = JSON.parse(rawText);
+      const c = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (typeof c === 'string' && c) { text = c; onDelta(c); }
+    } catch { /* 落到下面统一报错 */ }
+  }
+  if (!String(text).trim()) throw new HttpError(502, 'AI 服务未返回有效内容');
+  return text;
 }
 
 /**
@@ -202,25 +454,33 @@ function extractJson(content) {
 function createProvider(o = {}) {
   const transport = typeof o.transport === 'function' ? o.transport : null;
   const timeoutMs = Number(o.timeoutMs) > 0 ? Number(o.timeoutMs) : undefined;
+  const withDefaults = (opts) => ({
+    ...opts,
+    transport: opts.transport || transport || undefined,
+    timeoutMs: opts.timeoutMs || timeoutMs,
+  });
   return {
-    chat: (opts = {}) => chat({
-      ...opts,
-      transport: opts.transport || transport || undefined,
-      timeoutMs: opts.timeoutMs || timeoutMs,
-    }),
+    chat: (opts = {}) => chat(withDefaults(opts)),
+    chatStream: (opts = {}) => chatStream(withDefaults(opts)),
   };
 }
 
 module.exports = {
   DEFAULT_MODELS,
   SETTING_KEYS,
+  MAX_RETRIES,
+  RETRY_DELAY_MS,
   readConfig,
   isConfigured,
   maskKey,
+  isRetryable,
+  setRetryDefaults,
   defaultTransport,
+  defaultStreamTransport,
   setTransport,
   getTransport,
   chat,
+  chatStream,
   extractJson,
   createProvider,
 };

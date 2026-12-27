@@ -18,7 +18,33 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const MAX_JSON = 1024 * 1024;                                              // JSON 请求体上限 1MB
 const MAX_UPLOAD = Number(process.env.MAX_UPLOAD || 200 * 1024 * 1024);    // 上传文件上限，默认 200MB
 const AI_MAX_BODY = Number(process.env.AI_MAX_BODY || 15 * 1024 * 1024);   // AI 请求体上限，默认 15MB
-const AI_TIMEOUT = Number(process.env.AI_TIMEOUT || 120000);               // AI 请求超时（ms）
+
+/** 读正数环境变量，非法 / 未设置时回落 */
+function numEnv(name, fallback) {
+  const v = Number(process.env[name]);
+  return Number.isFinite(v) && v > 0 ? v : fallback;
+}
+
+const AI_TIMEOUT = numEnv('AI_TIMEOUT', 120000);                           // AI 请求超时兜底（ms）
+/**
+ * 分用途超时（ms）：AI_TIMEOUT_<用途> > AI_TIMEOUT（兜底）> 各自默认值。
+ * 抽取段输入最长、最慢，默认给 300s；转录 / 问诊 180s。
+ */
+const AI_TIMEOUT_TRANSCRIBE = numEnv('AI_TIMEOUT_TRANSCRIBE', numEnv('AI_TIMEOUT', 180000));
+const AI_TIMEOUT_EXTRACT = numEnv('AI_TIMEOUT_EXTRACT', numEnv('AI_TIMEOUT', 300000));
+const AI_TIMEOUT_CONSULT = numEnv('AI_TIMEOUT_CONSULT', numEnv('AI_TIMEOUT', 180000));
+
+const AI_TIMEOUTS = {
+  transcribe_model: AI_TIMEOUT_TRANSCRIBE,
+  extract_model: AI_TIMEOUT_EXTRACT,
+  consult_model: AI_TIMEOUT_CONSULT,
+};
+
+/** 按用途取超时（未知用途回落到 AI_TIMEOUT） */
+function aiTimeoutFor(purpose) {
+  return AI_TIMEOUTS[purpose] || AI_TIMEOUT;
+}
+
 const SESSION_TTL_S = 7 * 24 * 60 * 60;                                    // 会话有效期 7 天
 const COOKIE_NAME = 'fhv_session';
 const SEARCH_LIMIT = 50;                                                   // 检索默认返回条数（含单字 LIKE 兜底）
@@ -49,6 +75,11 @@ module.exports = {
   MAX_UPLOAD,
   AI_MAX_BODY,
   AI_TIMEOUT,
+  AI_TIMEOUT_TRANSCRIBE,
+  AI_TIMEOUT_EXTRACT,
+  AI_TIMEOUT_CONSULT,
+  AI_TIMEOUTS,
+  aiTimeoutFor,
   SESSION_TTL_S,
   COOKIE_NAME,
   SEARCH_LIMIT,

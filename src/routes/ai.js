@@ -2,21 +2,34 @@
 /**
  * AI 识别任务路由（v2 §5.4 / §6.1）。
  *
- * 本轮（M2a）范围：AI 配置、连通性测试、任务创建 / 查询、页图提交转录、任务重试。
- * 抽取 / 归一 / span 校验 / commit 入库 / 问诊属于 M2b，本文件不提供对应路由。
+ * 范围（M2a + M2b）：AI 配置、连通性测试、任务创建 / 查询、页图提交转录、任务重试、
+ * 抽取 + 归一（写 draft）、核对入库（commit）、AI 问诊（会话 + SSE）。
  *
  * 密钥红线（v2 §10.8）：端点与 Key 只存 settings，本文件不写任何端点或密钥常量；
  * Key 读取后仅用于调用 provider，响应里只回打码值。
+ *
+ * 图片像素脱敏限制（重要）：服务端零依赖、无 OCR，页图里的姓名 / 证件号无法在服务端遮盖，
+ * 会原样发给视觉模型；文本部分（文件名等）仍按 v2 §6.4 脱敏。设置项 `ai_send_images=0`
+ * 可整体关闭图像通道（见 pages 路由），此时只能走文本型 PDF 快路径或手工录入。
  */
 const fs = require('fs');
 const path = require('path');
 const config = require('../config');
-const { HttpError, readJson, readJsonBig, toId } = require('../http');
+const { HttpError, readJson, readJsonBig, toId, cleanStr } = require('../http');
 const acl = require('../acl');
+const fts = require('../fts');
+const { writeAudit } = require('../audit');
 const provider = require('../ai/provider');
+const prompts = require('../ai/prompts');
 const desensitize = require('../ai/desensitize');
 const pdftext = require('../ai/pdftext');
 const transcribe = require('../ai/transcribe');
+const extract = require('../ai/extract');
+const normalize = require('../ai/normalize');
+const consult = require('../ai/consult');
+const { validateAmounts } = require('../util/amount');
+const { isValidDate } = require('../util/dates');
+const { num, int, bit, pickEnum, jsonStr } = require('./_util');
 
 const NOT_FOUND = '资源不存在';
 const STAGES = ['upload', 'transcribe', 'extract', 'normalize', 'ready'];
@@ -25,6 +38,8 @@ const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'];
 const MAX_PDF_BYTES = 64 * 1024 * 1024;
 /** 脱敏映射（内存）最多保留的 job 数，超出按最早创建淘汰 */
 const MAX_SESSIONS = 50;
+/** 问诊一次最多勾选的病历数 */
+const MAX_CONSULT_RECORDS = 20;
 
 const SETTING_FIELDS = {
   base: 'ai_base',
@@ -42,6 +57,14 @@ function parseJson(raw, fallback) {
     const v = JSON.parse(String(raw || ''));
     return v === null || v === undefined ? fallback : v;
   } catch { return fallback; }
+}
+
+function parseIdList(raw) {
+  try {
+    const a = JSON.parse(String(raw || '[]'));
+    if (!Array.isArray(a)) return [];
+    return [...new Set(a.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  } catch { return []; }
 }
 
 function classifyFile(row) {
@@ -167,6 +190,10 @@ function loadJob(db, user, rawId) {
   return job;
 }
 
+function memberNames(db) {
+  return db.prepare("SELECT name FROM members WHERE name != ''").all().map((r) => r.name);
+}
+
 /* ------------------------------ 脱敏 session（仅内存） ------------------------------ */
 
 const jobSessions = new Map();
@@ -179,8 +206,7 @@ function sessionFor(db, job, payload) {
     jobSessions.set(key, hit);
     return hit;
   }
-  const names = db.prepare("SELECT name FROM members WHERE name != ''").all().map((r) => r.name);
-  const session = desensitize.createSession({ names, enabled: payload.desensitize });
+  const session = desensitize.createSession({ names: memberNames(db), enabled: payload.desensitize });
   jobSessions.set(key, session);
   while (jobSessions.size > MAX_SESSIONS) {
     const oldest = jobSessions.keys().next().value;
@@ -215,6 +241,9 @@ function configView(db) {
     consult_model: cfg.consult_model,
     key_masked: provider.maskKey(cfg.key),
     desensitize: cfg.desensitize,
+    // 图像通道开关：同一设置项 ai_send_images 两种字段名都回，避免前端对接歧义
+    send_images: cfg.send_images,
+    ai_send_images: cfg.send_images,
   };
 }
 
@@ -245,13 +274,149 @@ function markFailed(db, jobId, err) {
   } catch { /* 状态写入失败不应掩盖原始错误 */ }
 }
 
+/* ------------------------------ commit 入参校验 ------------------------------ */
+
+function dateField(v, label) {
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  if (!isValidDate(s)) throw new HttpError(400, `${label}需为 YYYY-MM-DD 格式`);
+  return s;
+}
+
+function commitRecordInput(rec) {
+  const title = cleanStr(rec.title, 200);
+  if (!title) throw new HttpError(400, 'title 不能为空');
+  const category = String(rec.category ?? '').trim();
+  if (!config.CATEGORIES.includes(category)) throw new HttpError(400, 'category 取值非法');
+  return {
+    category,
+    title,
+    exam_item: cleanStr(rec.exam_item, 100),
+    visit_date: dateField(rec.visit_date, 'visit_date'),
+    hospital: cleanStr(rec.hospital, 100),
+    department: cleanStr(rec.department, 100),
+    doctor: cleanStr(rec.doctor, 50),
+    chief_complaint: cleanStr(rec.chief_complaint, 2000),
+    findings: cleanStr(rec.findings, 20000),
+    diagnosis: cleanStr(rec.diagnosis, 4000),
+    treatment: cleanStr(rec.treatment, 4000),
+    notes: cleanStr(rec.notes, 10000),
+    next_visit_date: dateField(rec.next_visit_date, 'next_visit_date'),
+  };
+}
+
+function commitItemsInput(db, rawItems) {
+  if (rawItems === undefined || rawItems === null) return [];
+  if (!Array.isArray(rawItems)) throw new HttpError(400, 'items 必须为数组');
+  return rawItems.map((raw, i) => {
+    const it = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+    if (!it) throw new HttpError(400, `items[${i}] 必须为对象`);
+    const indicatorRaw = cleanStr(it.indicator_raw, 200);
+    if (!indicatorRaw) throw new HttpError(400, `items[${i}].indicator_raw 不能为空`);
+
+    let indicatorId = null;
+    if (it.indicator_id !== undefined && it.indicator_id !== null && it.indicator_id !== '') {
+      indicatorId = toId(it.indicator_id);
+      if (!indicatorId || !db.prepare('SELECT 1 FROM indicators WHERE id = ?').get(indicatorId)) {
+        throw new HttpError(400, `items[${i}].indicator_id 非法或字典不存在`);
+      }
+    }
+
+    const confidence = num(it.confidence, `items[${i}].confidence`);
+    if (confidence !== null && (confidence < 0 || confidence > 1)) {
+      throw new HttpError(400, `items[${i}].confidence 需在 0~1 之间`);
+    }
+    const sourcePage = int(it.source_page, `items[${i}].source_page`);
+    if (sourcePage !== null && sourcePage < 0) throw new HttpError(400, `items[${i}].source_page 不能为负数`);
+
+    return {
+      indicator_raw: indicatorRaw,
+      indicator_id: indicatorId,
+      value_num: num(it.value_num, `items[${i}].value_num`),
+      value_text: cleanStr(it.value_text, 500),
+      unit: cleanStr(it.unit, 50),
+      ref_low: num(it.ref_low, `items[${i}].ref_low`),
+      ref_high: num(it.ref_high, `items[${i}].ref_high`),
+      ref_text: cleanStr(it.ref_text, 200),
+      flag: pickEnum(it.flag, normalize.FLAGS, `items[${i}].flag`, 'normal'),
+      abnormal_note: cleanStr(it.abnormal_note, 500),
+      report_date: dateField(it.report_date, `items[${i}].report_date`),
+      source_page: sourcePage,
+      source_span: jsonStr(it.source_span, `items[${i}].source_span`),
+      confidence,
+      // confirmed 只能是 0/1（缺省按未确认处理，未确认项不进趋势）
+      confirmed: bit(it.confirmed, 0, `items[${i}].confirmed`),
+    };
+  });
+}
+
+function commitCostInput(raw) {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new HttpError(400, 'cost 必须为对象或 null');
+  const amounts = validateAmounts({
+    amount_total: raw.amount_total,
+    amount_insurance: raw.amount_insurance,
+    amount_self: raw.amount_self,
+  });
+  if (!amounts.ok) throw new HttpError(400, amounts.error);
+  const categoryRaw = raw.category === undefined || raw.category === null || raw.category === '' ? '门诊' : raw.category;
+  return {
+    pay_date: dateField(raw.pay_date, 'cost.pay_date'),
+    hospital: cleanStr(raw.hospital, 100),
+    item: cleanStr(raw.item, 200),
+    category: pickEnum(categoryRaw, config.COST_CATEGORIES, 'cost.category', '门诊'),
+    amount_total: amounts.total,
+    amount_insurance: amounts.insurance,
+    amount_self: amounts.self,
+    pay_method: cleanStr(raw.pay_method, 50),
+    invoice_no: cleanStr(raw.invoice_no, 100),
+    note: cleanStr(raw.note, 1000),
+  };
+}
+
+function commitAttachIds(db, payload, raw) {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) throw new HttpError(400, 'attach_file_ids 必须为数组');
+  const allowed = new Set(payload.file_ids);
+  const out = [];
+  for (const v of raw) {
+    const id = toId(v);
+    if (!id) throw new HttpError(400, 'attach_file_ids 含非法 id');
+    if (!allowed.has(id)) throw new HttpError(400, `文件 ${id} 不属于该任务`);
+    if (!db.prepare('SELECT 1 FROM files WHERE id = ?').get(id)) throw new HttpError(400, `文件 ${id} 不存在`);
+    if (!out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+/* ------------------------------ 问诊入参校验 ------------------------------ */
+
+function resolveConsultRecords(db, user, memberId, raw) {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) throw new HttpError(400, 'record_ids 必须为数组');
+  const out = [];
+  for (const v of raw) {
+    const id = toId(v);
+    if (!id) throw new HttpError(400, 'record_ids 含非法 id');
+    const row = db.prepare('SELECT id, member_id FROM records WHERE id = ?').get(id);
+    if (!row || !acl.canRead(db, user, { member_id: row.member_id, record_id: row.id })) throw new HttpError(404, NOT_FOUND);
+    if (Number(row.member_id) !== memberId) throw new HttpError(400, '病历不属于该成员');
+    if (!out.includes(id)) out.push(id);
+  }
+  return out.slice(0, MAX_CONSULT_RECORDS);
+}
+
 /* ------------------------------ 路由 ------------------------------ */
 
 const routes = [
   {
     method: 'GET',
     path: '/api/ai/config',
-    handler: async (ctx) => configView(ctx.db),
+    handler: async (ctx) => {
+      // 会回显端点与打码 Key，仅 owner / admin 可读
+      acl.requireCap(ctx.user, 'manage_ai_indicators', '仅 owner / admin 可查看 AI 配置');
+      return configView(ctx.db);
+    },
   },
   {
     method: 'PUT',
@@ -272,6 +437,9 @@ const routes = [
       if (keyVal !== undefined) writes.push(['ai_key', keyVal]);
       if (isTruthyFlag(b.clear_key)) writes.push(['ai_key', '']);
       if (b.desensitize !== undefined) writes.push(['ai_desensitize', toBit(b.desensitize, 'desensitize')]);
+      // 图像通道开关：send_images / ai_send_images 任一字段名都接受
+      const sendImagesRaw = b.send_images !== undefined ? b.send_images : b.ai_send_images;
+      if (sendImagesRaw !== undefined) writes.push(['ai_send_images', toBit(sendImagesRaw, 'send_images')]);
       if (!writes.length) throw new HttpError(400, '没有可写入的配置项');
 
       ctx.db.exec('BEGIN');
@@ -384,6 +552,11 @@ const routes = [
       const job = loadJob(ctx.db, ctx.user, ctx.params.id);
       const b = await readJsonBig(ctx.req);
 
+      // 图像通道开关：图片像素无法在服务端脱敏，用户可整体关闭（见文件头注释）
+      if (!provider.readConfig(ctx.db).send_images) {
+        throw new HttpError(400, '已禁用发送原件图像，请使用文本型 PDF 快路径或手工录入');
+      }
+
       const fileId = toId(b.file_id);
       if (!fileId) throw new HttpError(400, 'file_id 非法');
       const payload = readPayload(job);
@@ -433,6 +606,171 @@ const routes = [
   },
   {
     method: 'POST',
+    path: '/api/ai/jobs/:id/extract',
+    handler: async (ctx) => {
+      const job = loadJob(ctx.db, ctx.user, ctx.params.id);
+      const draft = parseJson(job.draft, {});
+      if (draft && draft.committed) throw new HttpError(409, '该任务已入库，无法重新抽取');
+
+      const pages = extract.toPages(readTranscript(job));
+      if (!pages.length) throw new HttpError(400, '尚无转录文本，无法抽取');
+
+      const payload = readPayload(job);
+      const session = sessionFor(ctx.db, job, payload);
+      const dictionary = extract.loadDictionary(ctx.db);
+      const cfg = provider.readConfig(ctx.db);
+
+      ctx.db.prepare("UPDATE ai_jobs SET stage = 'extract', status = 'running', error = '', updated_at = datetime('now','localtime') WHERE id = ?")
+        .run(job.id);
+
+      let out;
+      try {
+        // 只发转录文本 + 字典，抽取段禁止看图（v2 §6.2）
+        out = await extract.extractAndNormalize({ db: ctx.db, pages, dictionary, session });
+      } catch (e) {
+        markFailed(ctx.db, job.id, e);
+        throw e;
+      }
+
+      ctx.db.prepare("UPDATE ai_jobs SET stage = 'normalize', updated_at = datetime('now','localtime') WHERE id = ?").run(job.id);
+
+      const newDraft = {
+        record: out.record,
+        items: out.items,
+        cost: out.cost,
+        stats: out.stats,
+        confidence: out.confidence,
+        model: cfg.extract_model,
+        pages: pages.map((p) => p.page),
+        // transcript 超 30000 字时提示词被截断：前端需提示「内容过长，仅抽取了前 N 字」
+        truncated: out.truncated === true,
+        original_chars: out.original_chars,
+        prompt_chars: out.prompt_chars,
+        extracted_at: new Date().toISOString(),
+        committed: false,
+      };
+      ctx.db.prepare("UPDATE ai_jobs SET draft = ?, stage = 'ready', status = 'done', error = '', updated_at = datetime('now','localtime') WHERE id = ?")
+        .run(JSON.stringify(newDraft), job.id);
+
+      return jobView(ctx.db, ctx.db.prepare('SELECT * FROM ai_jobs WHERE id = ?').get(job.id));
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/ai/jobs/:id/commit',
+    handler: async (ctx) => {
+      const job = loadJob(ctx.db, ctx.user, ctx.params.id);
+      const b = await readJson(ctx.req);
+      const draft = parseJson(job.draft, {});
+      if (draft && draft.committed) throw new HttpError(409, '该任务已入库，请勿重复提交');
+
+      const memberId = Number(job.member_id);
+      if (!memberId || !ctx.db.prepare('SELECT 1 FROM members WHERE id = ?').get(memberId)) {
+        throw new HttpError(400, '任务关联成员不存在');
+      }
+      // 入库是写操作：不可见 404，可见但只读 403
+      acl.requireWrite(ctx.db, ctx.user, { member_id: memberId });
+
+      const rec = b && b.record && typeof b.record === 'object' && !Array.isArray(b.record) ? b.record : null;
+      if (!rec) throw new HttpError(400, 'record 不能为空');
+      if (rec.member_id !== undefined && rec.member_id !== null && toId(rec.member_id) !== memberId) {
+        throw new HttpError(400, 'member_id 与任务成员不一致');
+      }
+
+      const payload = readPayload(job);
+      const record = commitRecordInput(rec);
+      const items = commitItemsInput(ctx.db, b.items);
+      const cost = commitCostInput(b.cost);
+      const attachIds = commitAttachIds(ctx.db, payload, b.attach_file_ids);
+      // ai_confidence 取 draft 置信度（未抽取 / 无指标时为 NULL，不写成 0）
+      const draftConfidence = draft && typeof draft === 'object' ? draft.confidence : undefined;
+      const aiConfidence = draftConfidence !== null && draftConfidence !== undefined && Number.isFinite(Number(draftConfidence))
+        ? Number(draftConfidence)
+        : null;
+
+      ctx.db.exec('BEGIN');
+      try {
+        const info = ctx.db.prepare(`INSERT INTO records(member_id, category, title, visit_date, hospital, doctor, chief_complaint,
+            findings, diagnosis, treatment, notes, next_visit_date, department, exam_item, source, ai_confidence, verified)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+          .run(memberId, record.category, record.title, record.visit_date, record.hospital, record.doctor, record.chief_complaint,
+            record.findings, record.diagnosis, record.treatment, record.notes, record.next_visit_date, record.department,
+            record.exam_item, 'ai', aiConfidence, 1);
+        const recordId = Number(info.lastInsertRowid);
+
+        const itemIds = [];
+        let confirmedCount = 0;
+        const insItem = ctx.db.prepare(`INSERT INTO lab_results(record_id, member_id, indicator_raw, indicator_id, value_num, value_text,
+            unit, ref_low, ref_high, ref_text, flag, abnormal_note, report_date, source_page, source_span, confidence, confirmed)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+        for (const it of items) {
+          const r = insItem.run(recordId, memberId, it.indicator_raw, it.indicator_id, it.value_num, it.value_text,
+            it.unit, it.ref_low, it.ref_high, it.ref_text, it.flag, it.abnormal_note, it.report_date,
+            it.source_page, it.source_span, it.confidence, it.confirmed);
+          const id = Number(r.lastInsertRowid);
+          itemIds.push(id);
+          if (it.confirmed === 1) confirmedCount++;
+          fts.syncDoc(ctx.db, 'indicator', id);
+        }
+
+        let costId = null;
+        if (cost) {
+          const r = ctx.db.prepare(`INSERT INTO costs(member_id, record_id, pay_date, hospital, item, category,
+              amount_total, amount_insurance, amount_self, pay_method, invoice_no, note)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`)
+            .run(memberId, recordId, cost.pay_date, cost.hospital, cost.item, cost.category,
+              cost.amount_total, cost.amount_insurance, cost.amount_self, cost.pay_method, cost.invoice_no, cost.note);
+          costId = Number(r.lastInsertRowid);
+          fts.syncDoc(ctx.db, 'cost', costId);
+        }
+
+        for (const fid of attachIds) {
+          ctx.db.prepare('UPDATE files SET record_id = ? WHERE id = ?').run(recordId, fid);
+          fts.syncDoc(ctx.db, 'file', fid);
+        }
+        fts.syncDoc(ctx.db, 'record', recordId);
+
+        writeAudit(ctx.db, {
+          user_id: ctx.user.id, action: 'verify', resource_type: 'record', resource_id: recordId, ip: ctx.ip,
+          detail: {
+            op: 'ai_commit', job_id: job.id, items: itemIds.length, confirmed: confirmedCount,
+            cost: costId ? 1 : 0, files: attachIds.length,
+          },
+        });
+
+        const newDraft = {
+          ...(draft && typeof draft === 'object' ? draft : {}),
+          committed: true,
+          record_id: recordId,
+          item_ids: itemIds,
+          cost_id: costId,
+          attached_file_ids: attachIds,
+          committed_by: ctx.user.id,
+          committed_at: new Date().toISOString(),
+        };
+        ctx.db.prepare("UPDATE ai_jobs SET draft = ?, stage = 'ready', status = 'done', error = '', updated_at = datetime('now','localtime') WHERE id = ?")
+          .run(JSON.stringify(newDraft), job.id);
+
+        ctx.db.exec('COMMIT');
+        ctx.status = 201;
+        return {
+          ok: true,
+          job_id: job.id,
+          record_id: recordId,
+          item_ids: itemIds,
+          confirmed_items: confirmedCount,
+          cost_id: costId,
+          attached_file_ids: attachIds,
+          ai_confidence: aiConfidence,
+        };
+      } catch (e) {
+        try { ctx.db.exec('ROLLBACK'); } catch { /* 已回滚 */ }
+        throw e;
+      }
+    },
+  },
+  {
+    method: 'POST',
     path: '/api/ai/jobs/:id/retry',
     handler: async (ctx) => {
       const job = loadJob(ctx.db, ctx.user, ctx.params.id);
@@ -452,6 +790,185 @@ const routes = [
         WHERE id = ?`)
         .run(status, nextStage, prog.pages_total, prog.pages_done, job.id);
       return jobView(ctx.db, ctx.db.prepare('SELECT * FROM ai_jobs WHERE id = ?').get(job.id));
+    },
+  },
+
+  /* ------------------------- AI 问诊（P15） ------------------------- */
+  {
+    method: 'POST',
+    path: '/api/ai/consult',
+    handler: async (ctx) => {
+      // 问诊会写 ai_chats / ai_messages，viewer 只读角色禁止提问
+      if (ctx.user.role === 'viewer') throw new HttpError(403, '当前账号为只读角色，无法发起 AI 问诊');
+      const b = await readJson(ctx.req);
+      if (typeof b.message !== 'string') throw new HttpError(400, 'message 必须为字符串');
+      const question = b.message.trim();
+      if (!question) throw new HttpError(400, 'message 不能为空');
+      if (question.length > consult.QUESTION_MAX) {
+        throw new HttpError(400, `message 过长（最多 ${consult.QUESTION_MAX} 字）`);
+      }
+
+      const cfg = provider.readConfig(ctx.db);
+      if (!provider.isConfigured(cfg)) throw new HttpError(400, '尚未配置 AI 服务');
+
+      let chat;
+      const chatId = toId(b.chat_id);
+      const created = !chatId;
+      if (chatId) {
+        chat = ctx.db.prepare('SELECT * FROM ai_chats WHERE id = ?').get(chatId);
+        if (!chat) throw new HttpError(404, NOT_FOUND);
+        acl.requireRead(ctx.db, ctx.user, { member_id: chat.member_id });
+      } else {
+        const memberId = toId(b.member_id);
+        if (!memberId) throw new HttpError(400, 'member_id 非法');
+        acl.requireRead(ctx.db, ctx.user, { member_id: memberId });
+        if (!ctx.db.prepare('SELECT 1 FROM members WHERE id = ?').get(memberId)) throw new HttpError(404, NOT_FOUND);
+        const recordIds = resolveConsultRecords(ctx.db, ctx.user, memberId, b.record_ids);
+        const info = ctx.db.prepare("INSERT INTO ai_chats(member_id, title, record_ids, kind) VALUES(?, ?, ?, 'chat')")
+          .run(memberId, question.slice(0, 30), JSON.stringify(recordIds));
+        chat = ctx.db.prepare('SELECT * FROM ai_chats WHERE id = ?').get(Number(info.lastInsertRowid));
+      }
+      // 本次新建的会话若最终没落任何消息（模型失败），不留在列表里
+      const dropEmptyChat = () => {
+        if (!created) return;
+        try { ctx.db.prepare('DELETE FROM ai_chats WHERE id = ?').run(chat.id); } catch { /* 忽略 */ }
+      };
+
+      const ctxInfo = consult.buildContext(ctx.db, { memberId: chat.member_id, recordIds: parseIdList(chat.record_ids) });
+      const history = consult.loadHistory(ctx.db, chat.id);
+      const messages = prompts.buildConsultMessages({ context: ctxInfo.text, history, question });
+      const session = desensitize.createSession({ names: memberNames(ctx.db), enabled: cfg.desensitize });
+      const masked = desensitize.maskMessages(session, messages);
+
+      const persist = (reply) => {
+        ctx.db.prepare('INSERT INTO ai_messages(chat_id, role, content) VALUES(?,?,?)').run(chat.id, 'user', question);
+        const ai = ctx.db.prepare('INSERT INTO ai_messages(chat_id, role, content) VALUES(?,?,?)').run(chat.id, 'assistant', reply);
+        ctx.db.prepare("UPDATE ai_chats SET updated_at = datetime('now','localtime') WHERE id = ?").run(chat.id);
+        return Number(ai.lastInsertRowid);
+      };
+
+      if (!isTruthyFlag(b.stream)) {
+        let raw;
+        let reply;
+        let messageId;
+        try {
+          raw = await provider.chat({ db: ctx.db, messages: masked, purpose: 'consult_model' });
+          reply = desensitize.unmaskText(session, raw);
+          messageId = persist(reply);
+        } catch (e) {
+          dropEmptyChat();
+          throw e;
+        }
+        return {
+          chat_id: chat.id,
+          reply,
+          message_id: messageId,
+          context_truncated: ctxInfo.truncated,
+          context_chars: ctxInfo.chars,
+        };
+      }
+
+      /* ---- SSE 流式 ---- */
+      const res = ctx.res;
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-store',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      const send = (obj) => {
+        if (res.writableEnded) return;
+        try { res.write(`data: ${JSON.stringify(obj)}\n\n`); } catch { /* 连接已断 */ }
+      };
+      send({ chat_id: chat.id, context_truncated: ctxInfo.truncated, context_chars: ctxInfo.chars });
+
+      let closed = false;
+      const ctrl = new AbortController();
+      res.on('close', () => { if (!res.writableEnded) { closed = true; ctrl.abort(); } });
+      const unmasker = desensitize.createStreamUnmasker(session);
+
+      let full = '';
+      try {
+        full = await provider.chatStream({
+          db: ctx.db,
+          messages: masked,
+          purpose: 'consult_model',
+          signal: ctrl.signal,
+          onDelta: (d) => {
+            const out = unmasker.push(d);
+            if (out && !closed) send({ delta: out });
+          },
+        });
+      } catch (e) {
+        send({ error: String((e && e.message) || 'AI 回答失败') });
+        dropEmptyChat();
+        try { res.end(); } catch { /* 忽略 */ }
+        return undefined;
+      }
+      const tail = unmasker.flush();
+      if (tail && !closed) send({ delta: tail });
+
+      const reply = desensitize.unmaskText(session, full);
+      try {
+        persist(reply);
+      } catch (e) {
+        send({ error: `回答保存失败：${String((e && e.message) || '')}` });
+        dropEmptyChat();
+        try { res.end(); } catch { /* 忽略 */ }
+        return undefined;
+      }
+      send({ done: true });
+      try { res.end(); } catch { /* 忽略 */ }
+      return undefined;
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/ai/chats',
+    handler: async (ctx) => {
+      const scope = acl.grantScope(ctx.user, 'c.member_id', null);
+      const where = [scope.sql];
+      const args = [...scope.args];
+      const memberId = toId(ctx.u.searchParams.get('member_id'));
+      if (memberId) { where.push('c.member_id = ?'); args.push(memberId); }
+      const rows = ctx.db.prepare(`SELECT c.*, m.name AS member_name,
+          (SELECT COUNT(*) FROM ai_messages x WHERE x.chat_id = c.id) AS message_count
+        FROM ai_chats c JOIN members m ON m.id = c.member_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY c.updated_at DESC, c.id DESC LIMIT 200`).all(...args);
+      return rows.map((c) => ({ ...c, record_ids: parseIdList(c.record_ids) }));
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/ai/chats/:id',
+    handler: async (ctx) => {
+      const id = toId(ctx.params.id);
+      const chat = id
+        ? ctx.db.prepare('SELECT c.*, m.name AS member_name FROM ai_chats c JOIN members m ON m.id = c.member_id WHERE c.id = ?').get(id)
+        : null;
+      if (!chat) throw new HttpError(404, NOT_FOUND);
+      acl.requireRead(ctx.db, ctx.user, { member_id: chat.member_id });
+      const ids = parseIdList(chat.record_ids);
+      const messages = ctx.db.prepare('SELECT id, role, content, created_at FROM ai_messages WHERE chat_id = ? ORDER BY id').all(id);
+      const records = ids.length
+        ? ctx.db.prepare(`SELECT id, title, visit_date, category FROM records WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids)
+        : [];
+      return { chat: { ...chat, record_ids: ids }, messages, records };
+    },
+  },
+  {
+    method: 'DELETE',
+    path: '/api/ai/chats/:id',
+    handler: async (ctx) => {
+      const id = toId(ctx.params.id);
+      const chat = id ? ctx.db.prepare('SELECT * FROM ai_chats WHERE id = ?').get(id) : null;
+      if (!chat) throw new HttpError(404, NOT_FOUND);
+      acl.requireWrite(ctx.db, ctx.user, { member_id: chat.member_id });   // 不可见 404 / 只读 403
+      const count = Number(ctx.db.prepare('SELECT COUNT(*) AS c FROM ai_messages WHERE chat_id = ?').get(id).c);
+      ctx.db.prepare('DELETE FROM ai_chats WHERE id = ?').run(id);        // ai_messages 由外键级联删除
+      return { ok: true, deleted_messages: count };
     },
   },
 ];
