@@ -1,7 +1,9 @@
 docs/
 prototypes/
 test/
+tools/
 .git/
+.github/
 data/
 node_modules/
 *.md

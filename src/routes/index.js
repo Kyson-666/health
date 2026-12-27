@@ -2,8 +2,8 @@
 /**
  * 路由装配入口：统一鉴权闸门 + 滑动续期 + 参数路由匹配 + 统一错误体。
  *
- * - 免登录：`/api/health`、`/api/auth/status`、`/api/auth/setup`、`/api/auth/login`
- *   （M1c 的 `/api/public/*` 后续在此登记为 public）
+ * - 免登录：`/api/health`、`/api/auth/status`、`/api/auth/setup`、`/api/auth/login`、`/api/public/*`
+ *   （公开分享接口在各自路由上标记 `public: true`，只认分享 Cookie，不接受登录会话 Cookie 冒充）
  * - 其余接口一律要求有效会话，否则 401 `{error}`；账号被禁用 / 会话过期同样 401
  * - 已登录请求滑动续期：刷新 sessions.expires_at 与 last_seen_at，并重发 Cookie
  * - handler 返回值 → JSON（`ctx.status` 可覆盖状态码）；返回 undefined 视为「响应已自行写出」
@@ -29,6 +29,8 @@ const MODULES = [
   require('./dashboard'),
   require('./backup'),
   require('./settings'),
+  require('./shares'),
+  require('./public'),
 ];
 
 /** 库内业务表清单（排除 sqlite_ 内部表与 docs_fts 影子表） */
