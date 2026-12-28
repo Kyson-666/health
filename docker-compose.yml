@@ -1,0 +1,43 @@
+# 家庭健康档案系统（Family Health Vault）— Docker Compose 部署
+#
+# 用法：
+#   docker compose up -d          # 启动（自动拉取镜像）
+#   docker compose logs -f        # 看日志
+#   docker compose down           # 停止（数据保留在 ./data）
+#   浏览器访问 http://<主机IP>:3000
+#
+# 说明：
+#   1. 镜像为 GHCR 公开镜像，无需登录即可拉取；Docker Hub 版尚未配置双推 secret，
+#      待配置后可切 kyson666/health。
+#   2. 容器内以 node 用户（uid=1000）运行。群晖 / Linux 宿主机若挂载目录报权限错误，
+#      执行一次：sudo chown -R 1000:1000 ./data
+#   3. AI 端点与密钥不在这里配置——登录后在「设置 → AI 配置」填写（存于库内 settings 表），
+#      未配置时 AI 接口返回 400，其余功能正常。
+#   4. 升级：改 image 的 tag 后执行 docker compose pull && docker compose up -d。
+
+name: family-health-vault
+
+services:
+  health:
+    image: ghcr.io/kyson-666/health:v0.2.0
+    container_name: family-health-vault
+    restart: unless-stopped
+    ports:
+      - "${FHV_PORT:-3000}:3000"
+    volumes:
+      # 数据库 archive.db + 原件 uploads/ 全部落在 ./data，备份该目录即全量备份
+      - ./data:/app/data
+    environment:
+      DATA_DIR: /app/data
+      PORT: "3000"
+      # 上传原件上限（字节），默认 200MB，按需调整
+      # MAX_UPLOAD: "209715200"
+      # AI 请求超时（毫秒）：总兜底 / 转录 / 抽取 / 问诊
+      # AI_TIMEOUT: "180000"
+      # AI_TIMEOUT_EXTRACT: "300000"
+    # 镜像内已带 HEALTHCHECK（探测 /api/auth/status），无需重复声明
+    # 如需限制资源，取消注释：
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 512M
