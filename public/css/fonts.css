@@ -1,0 +1,17 @@
+/*
+ * 原型字体子集（10 个 woff2，原样拷自 prototypes/export/pages/assets/fonts/）。
+ * family 名与原型完全一致（pagx-font-f0 … pagx-font-f9），供需要逐字复刻原型排版的场景直接引用；
+ * 业务页面统一使用 tokens.css 里的 FHV Sans / FHV Num 别名族（同文件、同样 src）。
+ * 实测映射：f0=Noto Sans SC Bold  f1=Noto Sans SC Regular  f2=Noto Sans SC Medium
+ *          f3/f7=Inter Regular    f4/f5=Inter Bold        f6/f8=Inter Medium   f9=原型未用（仍声明）
+ */
+@font-face { font-family: 'pagx-font-f0'; src: url('/fonts/font_f0.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'pagx-font-f1'; src: url('/fonts/font_f1.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'pagx-font-f2'; src: url('/fonts/font_f2.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'pagx-font-f3'; src: url('/fonts/font_f3.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'pagx-font-f4'; src: url('/fonts/font_f4.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'pagx-font-f5'; src: url('/fonts/font_f5.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'pagx-font-f6'; src: url('/fonts/font_f6.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'pagx-font-f7'; src: url('/fonts/font_f7.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'pagx-font-f8'; src: url('/fonts/font_f8.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'pagx-font-f9'; src: url('/fonts/font_f9.woff2') format('woff2'); font-display: block; }

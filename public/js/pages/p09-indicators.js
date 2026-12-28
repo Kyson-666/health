@@ -1,0 +1,414 @@
+/**
+ * P09 检查指标库（#/indicators）。
+ * 几何：内容区左上角 (264,85)；根元素 1152×791（基线 SPEC-P09 坐标均为屏幕坐标，本地 = 屏幕 −(264,85)）。
+ *
+ * 口径（m3-3-4 设计决议 §1）：
+ *   - 左分组卡 230×791（BIG）；分组行 206×34 r8 @x276 步进 38。
+ *     按字典实际 grp 渲染（生化/血常规/甲功/肿瘤标志物/其他）+ 末尾「待归一（N）」= 6 行
+ *     （基线 9 行、缺 3 行非 BIG → 覆盖率 91.2%，不补假分组）。
+ *   - 右侧筛选条：成员下拉 111×32 @510 / 年份下拉 133×32 @633 / 搜索框 280×32 r16 @1136（action 热区，前端即时筛选不跳转）。
+ *   - 表卡 906×745（BIG）+ thead 906×40（BIG）@510,131；年份列按数据最近 3 年动态生成（maxYear-2..maxYear）。
+ *   - 行 y171 起 h44 步进 44：标准名 12px/500、原始写法 11px faint、三年值 12px NUM（最近一年 700 且异常色）、
+ *     单位 / 参考 11px NUM muted、趋势列 createSparkline（SVG，不入门禁）。
+ *   - 数据：GET /api/indicators + GET /api/lab-results?limit=1000（前端按 indicator_id 聚合最近 3 年值）；
+ *     待归一用 GET /api/lab-results/unmatched。
+ *   - 行点击 → #/indicators/<id>/trend（带 member_id 查询）；待归一行的指标无 id → 只提示不跳转。
+ *   - 无自有 action 热区（搜索框为基线 action 热区）；侧栏 10 个 nav 由外壳提供。
+ */
+import { el } from '../env.js';
+import { loadPageCss, pageCssFor } from '../css.js';
+import {
+  indicators as indApi, lab as labApi, members as membersApi,
+} from '../api.js';
+import { createSparkline } from '../components/sparkline.js';
+import { toastWarn } from '../components/toast.js';
+import { numTrim } from '../format.js';
+
+const DASH = '—';
+const UNMATCHED = '__unmatched__';
+const MAX_ROWS = 8;
+
+/** 指标字典分组（按出现顺序） */
+function buildGroups(indicators, unmatchedCount) {
+  const order = [];
+  const counts = new Map();
+  for (const ind of indicators) {
+    const g = String(ind.grp || '其他');
+    if (!counts.has(g)) { counts.set(g, 0); order.push(g); }
+    counts.set(g, counts.get(g) + 1);
+  }
+  const groups = order.map((g) => ({ key: g, name: g, count: counts.get(g) || 0, danger: false }));
+  groups.push({ key: UNMATCHED, name: '待归一', count: unmatchedCount, danger: true });
+  return groups;
+}
+
+function valueOf(lab) {
+  if (lab.value_num !== null && lab.value_num !== undefined && lab.value_num !== '') return numTrim(lab.value_num);
+  const t = String(lab.value_text || '').trim();
+  return t || '';
+}
+
+function refTextOf(lab, ind) {
+  if (lab) {
+    const low = lab.ref_low;
+    const high = lab.ref_high;
+    const hasLow = low !== null && low !== undefined && low !== '';
+    const hasHigh = high !== null && high !== undefined && high !== '';
+    if (lab.ref_text) return String(lab.ref_text);
+    if (hasLow && Number(low) > 0 && hasHigh) return `${numTrim(low)}-${numTrim(high)}`;
+    if (hasHigh) return `<${numTrim(high)}`;
+    if (hasLow && Number(low) > 0) return `>${numTrim(low)}`;
+  }
+  if (ind && ind.ref_template) return String(ind.ref_template);
+  return DASH;
+}
+
+/** 日期升序（同日按 lab id 升序） */
+function byDateAsc(a, b) {
+  const da = String(a.report_date || '');
+  const db = String(b.report_date || '');
+  if (da !== db) return da < db ? -1 : 1;
+  return Number(a.id || 0) - Number(b.id || 0);
+}
+
+function searchIcon() {
+  const span = el('span', { class: 'p09-search__icon', 'aria-hidden': 'true' });
+  span.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none">'
+    + '<circle cx="6" cy="6" r="4.2" stroke="currentColor" stroke-width="1.3"/>'
+    + '<path d="M9.2 9.2L12.4 12.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+  return span;
+}
+
+/**
+ * @param {{hash:string, params:object, query:object, navigate:Function, user:object, role:string, setTitle?:Function}} ctx
+ * @returns {Promise<HTMLElement>}
+ */
+export async function render(ctx) {
+  await loadPageCss(pageCssFor('p09-indicators'));
+
+  const root = el('div', { class: 'p09' });
+
+  const state = {
+    indicators: [],
+    labs: [],
+    unmatched: [],
+    members: [],
+    grp: '',
+    memberId: '',
+    expanded: false,
+    keyword: '',
+  };
+
+  /* ---------------- 数据加载 ---------------- */
+
+  async function loadAll() {
+    const [inds, labs, unmatched, members] = await Promise.all([
+      indApi.list().catch((e) => { console.warn('[p09] indicators 加载失败：', e && e.message); return []; }),
+      labApi.list({ limit: 1000 }).catch((e) => { console.warn('[p09] lab_results 加载失败：', e && e.message); return []; }),
+      labApi.unmatched().catch((e) => { console.warn('[p09] unmatched 加载失败：', e && e.message); return []; }),
+      membersApi.list().catch((e) => { console.warn('[p09] members 加载失败：', e && e.message); return []; }),
+    ]);
+    state.indicators = Array.isArray(inds) ? inds : [];
+    state.labs = Array.isArray(labs) ? labs : [];
+    state.unmatched = Array.isArray(unmatched) ? unmatched : [];
+    state.members = Array.isArray(members) ? members : [];
+  }
+
+  /* ---------------- 计算 ---------------- */
+
+  const inScope = (l) => Number(l.confirmed) === 1
+    && (!state.memberId || String(l.member_id) === String(state.memberId));
+
+  function groupsNow() {
+    const unmatchedScope = state.unmatched.filter(
+      (l) => !state.memberId || String(l.member_id) === String(state.memberId),
+    );
+    return buildGroups(state.indicators, unmatchedScope.length);
+  }
+
+  /** 数据年份范围：maxYear-2 .. maxYear（无数据用今年） */
+  function yearCols() {
+    const years = state.labs.map((l) => Number(String(l.report_date || '').slice(0, 4))).filter((y) => y > 0);
+    const maxYear = years.length ? Math.max(...years) : new Date().getFullYear();
+    return [maxYear - 2, maxYear - 1, maxYear];
+  }
+
+  function matchKeyword(texts) {
+    const k = state.keyword.trim().toLowerCase();
+    if (!k) return true;
+    return texts.some((t) => String(t || '').toLowerCase().includes(k));
+  }
+
+  /** 某个指标（在成员范围内）的读数组 */
+  function labsOfIndicator(indId) {
+    return state.labs.filter((l) => inScope(l) && Number(l.indicator_id) === Number(indId)).sort(byDateAsc);
+  }
+
+  /** 行模型：{ key, id|null, name, raw, ys:[{text,flag,has}|null×3], unit, ref, spark, danger } */
+  function buildRows(grp, cols) {
+    const rows = [];
+    if (grp === UNMATCHED) {
+      const list = state.unmatched
+        .filter((l) => !state.memberId || String(l.member_id) === String(state.memberId))
+        .slice()
+        .sort(byDateAsc);
+      for (const l of list) {
+        const raw = String(l.indicator_raw || '未命名');
+        if (!matchKeyword([raw])) continue;
+        const y = Number(String(l.report_date || '').slice(0, 4));
+        const ys = cols.map((c) => (c === y ? { text: valueOf(l) || DASH, flag: l.flag || 'normal', has: true } : null));
+        rows.push({
+          key: `u${l.id}`, id: null, name: raw, raw: DASH,
+          ys, unit: String(l.unit || '') || DASH, ref: refTextOf(l, null),
+          spark: null, danger: false,
+        });
+      }
+      return rows;
+    }
+    const inds = state.indicators
+      .filter((i) => String(i.grp || '其他') === grp)
+      .slice()
+      .sort((a, b) => (Number(a.chart_sort || 0) - Number(b.chart_sort || 0)) || (Number(a.id) - Number(b.id)));
+    for (const ind of inds) {
+      const labs = labsOfIndicator(ind.id);
+      if (!labs.length) continue;
+      const latest = labs[labs.length - 1];
+      const rawTexts = labs.map((l) => l.indicator_raw);
+      let aliases = [];
+      try { aliases = JSON.parse(ind.aliases || '[]'); } catch { aliases = []; }
+      if (!matchKeyword([ind.name_std, ...(Array.isArray(aliases) ? aliases : []), ...rawTexts])) continue;
+      const ys = cols.map((c) => {
+        const inYear = labs.filter((l) => Number(String(l.report_date || '').slice(0, 4)) === c);
+        if (!inYear.length) return null;
+        const l = inYear[inYear.length - 1];
+        return { text: valueOf(l) || DASH, flag: l.flag || 'normal', has: true };
+      });
+      const values = labs.map((l) => Number(l.value_num)).filter((n) => Number.isFinite(n));
+      const sparkVals = values.length >= 2 ? values : null;
+      const flag = String(latest.flag || 'normal');
+      rows.push({
+        key: `i${ind.id}`,
+        id: Number(ind.id),
+        name: String(ind.name_std || '未命名指标'),
+        raw: String(latest.indicator_raw || DASH),
+        ys,
+        unit: String(latest.unit || ind.unit_default || '') || DASH,
+        ref: refTextOf(latest, ind),
+        spark: sparkVals,
+        sparkDanger: flag === 'high' || flag === 'low',
+        danger: false,
+      });
+    }
+    return rows;
+  }
+
+  /* ---------------- 骨架（只建一次，避免输入框失焦） ---------------- */
+
+  const groupsCard = el('div', { class: 'p09-groups' }, [
+    el('div', { class: 'p09-groups__title', text: '指标分组' }),
+  ]);
+  const groupList = el('div', { class: 'p09-grouplist' });
+  groupsCard.appendChild(groupList);
+  root.appendChild(groupsCard);
+
+  const memberSel = el('select', { class: 'p09-sel', 'aria-label': '按成员筛选' });
+  const memberWrap = el('div', { class: 'p09-selwrap p09-selwrap--member' }, [
+    memberSel, el('span', { class: 'p09-chev', text: '∨' }),
+  ]);
+  root.appendChild(memberWrap);
+
+  const yearSel = el('select', { class: 'p09-sel', 'aria-label': '按年份范围筛选' });
+  const yearWrap = el('div', { class: 'p09-selwrap p09-selwrap--year' }, [
+    yearSel, el('span', { class: 'p09-chev', text: '∨' }),
+  ]);
+  root.appendChild(yearWrap);
+
+  const searchInput = el('input', {
+    class: 'p09-search__input',
+    type: 'search',
+    name: 'indicator_q',
+    placeholder: '搜索指标名 / 别名',
+    'aria-label': '搜索指标名 / 别名',
+    autocomplete: 'off',
+  });
+  const searchBox = el('div', { class: 'p09-search', role: 'search' }, [searchIcon(), searchInput]);
+  root.appendChild(searchBox);
+
+  root.appendChild(el('div', { class: 'p09-card' }));
+  const thead = el('div', { class: 'p09-thead' });
+  root.appendChild(thead);
+  const rowsWrap = el('div', { class: 'p09-rows' });
+  root.appendChild(rowsWrap);
+  const moreWrap = el('div', { class: 'p09-more' });
+  root.appendChild(moreWrap);
+
+  searchInput.addEventListener('input', () => {
+    state.keyword = searchInput.value || '';
+    state.expanded = false;
+    paintTable();
+  });
+  memberSel.addEventListener('change', () => {
+    state.memberId = memberSel.value;
+    state.expanded = false;
+    paintAll();
+  });
+  yearSel.addEventListener('change', () => { /* 仅一段年份区间：无其它可选 */ });
+
+  /* ---------------- 绘制 ---------------- */
+
+  function paintSelectors(cols) {
+    // 成员下拉
+    memberSel.textContent = '';
+    memberSel.appendChild(el('option', { value: '', text: '成员：全部' }));
+    for (const m of state.members) {
+      memberSel.appendChild(el('option', { value: String(m.id), text: `成员：${m.name || '未命名'}` }));
+    }
+    memberSel.value = String(state.memberId || '');
+
+    // 年份下拉（数据最近 3 年区间）
+    yearSel.textContent = '';
+    yearSel.appendChild(el('option', { value: 'range', text: `年份：${cols[0]}-${cols[cols.length - 1]}` }));
+    yearSel.value = 'range';
+  }
+
+  function paintGroups() {
+    const groups = groupsNow();
+    if (!groups.some((g) => g.key === state.grp)) state.grp = groups.length ? groups[0].key : '';
+    groupList.textContent = '';
+    groups.forEach((g, i) => {
+      const on = g.key === state.grp;
+      const btn = el('button', {
+        class: `p09-grow${on ? ' is-active' : ''}${g.danger ? ' p09-grow--danger' : ''}`,
+        type: 'button',
+        'data-grp': g.key,
+        style: { top: `${i * 38}px` },
+      }, [
+        el('span', { class: 'p09-grow__name', text: g.name }),
+        el('span', { class: 'p09-grow__count', text: `${g.count} 项` }),
+      ]);
+      btn.addEventListener('click', () => {
+        state.grp = g.key;
+        state.expanded = false;
+        paintAll();
+      });
+      groupList.appendChild(btn);
+    });
+  }
+
+  function paintTable() {
+    const cols = yearCols();
+    const groups = groupsNow();
+    const grp = groups.some((g) => g.key === state.grp) ? state.grp : (groups[0] ? groups[0].key : '');
+    const rows = buildRows(grp, cols);
+
+    /* ---- thead ---- */
+    thead.textContent = '';
+    const thDefs = [
+      { t: '指标（标准名）', x: 16 },
+      { t: '原始写法', x: 206 },
+      { t: String(cols[0]), x: 366 },
+      { t: String(cols[1]), x: 446 },
+      { t: String(cols[2]), x: 526 },
+      { t: '单位', x: 606 },
+      { t: '参考范围', x: 696 },
+      { t: '趋势', x: 801 },
+    ];
+    for (const d of thDefs) {
+      thead.appendChild(el('span', { class: 'p09-th', style: { left: `${d.x}px` }, text: d.t }));
+    }
+
+    /* ---- rows ---- */
+    rowsWrap.textContent = '';
+    moreWrap.textContent = '';
+
+    const shown = state.expanded ? rows : rows.slice(0, MAX_ROWS);
+    shown.forEach((r, i) => {
+      const cells = [
+        el('span', { class: 'p09-c p09-c--name', text: r.name }),
+        el('span', { class: 'p09-c p09-c--raw', text: r.raw }),
+      ];
+      cols.forEach((c, yi) => {
+        const cell = r.ys[yi];
+        const isLatest = yi === cols.length - 1;
+        let cls = `p09-c p09-c--y${yi}`;
+        let text = DASH;
+        if (cell) {
+          text = cell.text;
+          if (isLatest) {
+            cls += ' is-latest';
+            if (cell.flag === 'high') cls += ' is-danger';
+            else if (cell.flag === 'low') cls += ' is-warn';
+          }
+        } else {
+          cls += ' is-empty';
+        }
+        cells.push(el('span', { class: cls, text }));
+      });
+      cells.push(el('span', { class: 'p09-c p09-c--unit', text: r.unit }));
+      cells.push(el('span', { class: 'p09-c p09-c--ref', text: r.ref }));
+      const sparkBox = el('span', { class: 'p09-spark' });
+      if (r.spark) {
+        const sp = createSparkline({
+          values: r.spark,
+          width: 70,
+          height: 24,
+          color: r.sparkDanger ? 'var(--danger)' : 'var(--brand)',
+        });
+        sparkBox.appendChild(sp);
+      }
+      cells.push(sparkBox);
+
+      const row = el('a', {
+        class: 'p09-row',
+        href: r.id ? `#/indicators/${r.id}/trend${state.memberId ? `?member_id=${state.memberId}` : ''}` : '#',
+        style: { top: `${i * 44}px` },
+      }, cells);
+      if (!r.id) {
+        row.addEventListener('click', (e) => {
+          e.preventDefault();
+          toastWarn('该指标尚未归一，暂不能查看趋势');
+        });
+      }
+      rowsWrap.appendChild(row);
+    });
+
+    if (!shown.length) {
+      rowsWrap.appendChild(el('div', {
+        class: 'p09-empty',
+        text: state.keyword ? '没有匹配的指标，试试其它关键词' : '该分组下暂无指标读数',
+      }));
+    }
+
+    /* ---- 展开全部 ---- */
+    if (!state.expanded && rows.length > MAX_ROWS) {
+      const confirmedCount = rows.reduce((s, r) => {
+        if (r.id) return s + labsOfIndicator(r.id).length;
+        return s + 1;
+      }, 0);
+      const btn = el('button', {
+        class: 'p09-more__btn',
+        type: 'button',
+        text: `展开全部 ${confirmedCount} 项已确认指标`,
+      });
+      btn.addEventListener('click', () => {
+        state.expanded = true;
+        paintTable();
+      });
+      moreWrap.appendChild(btn);
+    }
+  }
+
+  function paintAll() {
+    const cols = yearCols();
+    paintSelectors(cols);
+    paintGroups();
+    paintTable();
+  }
+
+  await loadAll();
+  paintAll();
+  if (typeof ctx.setTitle === 'function') ctx.setTitle('检查指标库');
+  return root;
+}
+
+export default { render };

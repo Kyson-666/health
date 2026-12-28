@@ -1,0 +1,358 @@
+/*
+ * P12 保险文件（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
+ * 到期提醒条 [264,85,1152,50] r8 danger-bg + 「+ 录入保单」82×30 r6 policy @1318,95；
+ * 保单卡 364×146 r10 @x264/644/1024，y149/311（步进 380/162）；
+ * 卡内：shield 26×26 @+16,+17；名称 13px/700 @+52,+13；状态 chip @右 +16, +19；
+ * 副标题 10px NUM @+52,+32；5 列 g2 y+56；附件行 332×34 r6 bg-head @+16,+98。
+ */
+
+.p12 {
+  position: relative;
+  width: 1152px;
+  height: 791px;
+}
+
+/* ---------------- 到期提醒条 ---------------- */
+
+.p12-alert {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1152px;
+  height: 50px;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  border: 1px solid #F3C6C6;
+}
+
+.p12-warnicon {
+  position: absolute;
+  left: 15px;
+  top: 16px;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+}
+
+.p12-alert__text {
+  position: absolute;
+  left: 41px;
+  top: 15px;
+  height: 17px;
+  line-height: 17px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--danger-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 1000px;
+}
+
+.p12-add {
+  position: absolute;
+  left: 1053px;
+  top: 9px;
+  width: 82px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--policy);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p12-add:hover { background: #4338CA; }
+
+/* ---------------- 保单网格 ---------------- */
+
+.p12-grid {
+  position: absolute;
+  left: 0;
+  top: 64px;
+  width: 1152px;
+  height: 727px;
+}
+
+.p12-card {
+  position: absolute;
+  width: 364px;
+  height: 146px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.p12-card:hover { border-color: var(--brand); }
+
+.p12-shield {
+  position: absolute;
+  left: 15px;
+  top: 16px;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+}
+
+.p12-name {
+  position: absolute;
+  left: 51px;
+  top: 12px;
+  width: 200px;
+  height: 19px;
+  line-height: 19px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p12-chip {
+  position: absolute;
+  right: 15px;
+  top: 18px;
+  height: 22px;
+  padding: 0;
+  border-radius: 11px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 22px;
+  color: #fff;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.p12-chip--danger { background: var(--danger); }
+.p12-chip--warn { background: var(--warn-text); }
+.p12-chip--branddark { background: var(--brand-dark); }
+
+.p12-sub {
+  position: absolute;
+  left: 51px;
+  top: 31px;
+  width: 240px;
+  height: 14px;
+  line-height: 14px;
+  font-family: var(--font-num);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 5 列：险种 / 保额 / 保障期 / 到期 / 保费 */
+.p12-g2 {
+  position: absolute;
+  left: 15px;
+  top: 55px;
+  width: 332px;
+  height: 32px;
+}
+
+.p12-gc {
+  position: absolute;
+  top: 0;
+  width: 66px;
+  height: 32px;
+}
+
+.p12-gc__label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 14px;
+  line-height: 14px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p12-gc__value {
+  position: absolute;
+  left: 0;
+  top: 15px;
+  width: 63px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 附件行 332×34 r6 bg-head */
+.p12-frow {
+  position: absolute;
+  left: 15px;
+  top: 97px;
+  width: 332px;
+  height: 34px;
+  border-radius: 6px;
+  background: var(--bg-head);
+}
+
+.p12-fileicon {
+  position: absolute;
+  left: 10px;
+  top: 9px;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+}
+
+.p12-frow__name {
+  position: absolute;
+  left: 34px;
+  top: 0;
+  width: 196px;
+  height: 34px;
+  line-height: 34px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p12-frow__name.is-empty { color: var(--text-faint); }
+
+.p12-frow__act {
+  position: absolute;
+  top: 0;
+  height: 34px;
+  line-height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--brand);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.p12-frow__prev { left: 248px; font-weight: 400; }
+.p12-frow__dl { left: 278px; font-weight: 500; }
+
+.p12-frow__act:hover { text-decoration: underline; }
+
+.p12-empty {
+  position: absolute;
+  left: 0;
+  top: 20px;
+  width: 1152px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+/* ---------------- 弹窗：附件预览 ---------------- */
+
+.p12-pv {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 120px;
+}
+
+.p12-pv__msg {
+  font-size: 12px;
+  color: var(--text-faint);
+  padding: 24px 0;
+}
+
+.p12-pv__img {
+  max-width: 100%;
+  border-radius: 6px;
+}
+
+.p12-pv__canvas {
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.p12-pv__download {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 6px;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* ---------------- 弹窗：保单详情 ---------------- */
+
+.p12-detail { display: flex; flex-direction: column; gap: 12px; }
+
+.p12-detail__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+
+.p12-detail__item { display: flex; flex-direction: column; gap: 2px; }
+
+.p12-detail__k {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+.p12-detail__v {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.p12-detail__block { display: flex; flex-direction: column; gap: 4px; }
+
+.p12-detail__text {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.p12-detail__file {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+/* ---------------- 弹窗：录入保单表单 ---------------- */
+
+.p12-form { display: flex; flex-direction: column; gap: 12px; }
+.p12-form__row { display: flex; gap: 12px; }
+.p12-form__row > .fh-field { flex: 1 1 0; min-width: 0; }

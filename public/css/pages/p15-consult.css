@@ -1,0 +1,298 @@
+/*
+ * P15 AI 问诊（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
+ * 左会话卡 280×791 @(0,0)；右对话卡 856×791 @(296,0)；
+ * 上下文条 816×40 @右卡 padding box (19,15) + 3 chip 53/157/104×24 @x75/136/301,y8；
+ * 输入条 766×44 r22 bg-subtle @(19,307) + 发送圆钮 40×40 @(795,309)。
+ */
+
+.p15 {
+  position: relative;
+  width: 1152px;
+  height: 791px;
+}
+
+/* ---------------- 左：会话列表 ---------------- */
+
+.p15-left {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 280px;
+  height: 791px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p15-new {
+  position: absolute;
+  left: 13px;
+  top: 13px;
+  width: 252px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p15-new:hover { background: #0B6479; }
+
+.p15-sess {
+  position: absolute;
+  left: 13px;
+  width: 252px;
+  height: 53px;
+  padding: 0;
+  border: 1px solid #EEF4F3;
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.p15-sess:hover { border-color: var(--border-strong); }
+
+.p15-sess.is-active {
+  background: var(--bg-chip);
+  border-color: var(--brand-soft);
+}
+
+.p15-sess__t {
+  position: absolute;
+  left: 11px;
+  top: 11px;
+  width: 228px;
+  height: 17px;
+  line-height: 17px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p15-sess__d {
+  position: absolute;
+  left: 11px;
+  top: 29px;
+  width: 228px;
+  height: 14px;
+  line-height: 14px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p15-nosess {
+  position: absolute;
+  left: 0;
+  top: 420px;
+  width: 278px;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+/* ---------------- 右：对话区 ---------------- */
+
+.p15-right {
+  position: absolute;
+  left: 296px;
+  top: 0;
+  width: 856px;
+  height: 791px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p15-ctx {
+  position: absolute;
+  left: 19px;
+  top: 15px;
+  width: 816px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--bg-head);
+}
+
+.p15-ctx__l {
+  position: absolute;
+  left: 12px;
+  top: 13px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p15-ctx__chip {
+  position: absolute;
+  top: 8px;
+  height: 24px;
+  line-height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--bg-chip);
+  color: var(--brand);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
+.p15-ctx__chip--1 { left: 75px; width: 53px; }
+.p15-ctx__chip--2 { left: 136px; width: 157px; }
+.p15-ctx__chip--3 { left: 301px; width: 104px; }
+
+.p15-ctx__more {
+  position: absolute;
+  right: 12px;
+  top: 13px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+/* ---------------- 消息流 ---------------- */
+
+.p15-msgs {
+  position: absolute;
+  left: 19px;
+  top: 55px;
+  width: 816px;
+  height: 232px;
+  padding-top: 14px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.p15-empty {
+  padding-top: 44px;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.p15-msg { display: flex; }
+
+.p15-msg--user { justify-content: flex-end; }
+
+.p15-msg--ai { align-items: flex-start; gap: 10px; }
+
+.p15-avatar {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--bg-chip);
+}
+
+.p15-bubble {
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.p15-bubble--user {
+  max-width: 520px;
+  padding: 10px 14px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.p15-bubble--ai {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 19px;
+}
+
+.p15-bubble--ai.is-error {
+  background: var(--danger-bg);
+  border-color: #F3C6C6;
+  color: var(--danger-text);
+}
+
+/* ---------------- 输入条 + 发送 ---------------- */
+
+.p15-inputbar {
+  position: absolute;
+  left: 19px;
+  top: 307px;
+  width: 766px;
+  height: 44px;
+  border-radius: 22px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+}
+
+.p15-input {
+  position: absolute;
+  left: 14px;
+  top: 0;
+  width: 736px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.p15-input::placeholder { color: var(--text-faint); }
+
+.p15-send {
+  position: absolute;
+  left: 795px;
+  top: 309px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.p15-send:hover { background: #0B6479; }

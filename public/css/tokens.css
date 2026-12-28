@@ -1,0 +1,111 @@
+/*
+ * 设计 token（v2 §7.2）。数值与设计文档一致；字号只用 9/10/11/12/13/14/15/16/17/18/20/22/26/30，
+ * 圆角只用 1/2/4/6/8/10/12/14/17/36。
+ *
+ * 字体族：把原型 10 个子集按「同 family + font-weight」归并成 FHV Sans / FHV Num 两套别名族，
+ * 避免手写 6 套 family；fonts.css 里仍保留 pagx-font-fN 原名以兼容逐字复刻场景。
+ */
+@font-face { font-family: 'FHV Sans'; src: url('/fonts/font_f1.woff2') format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'FHV Sans'; src: url('/fonts/font_f2.woff2') format('woff2'); font-weight: 500; font-display: block; }
+@font-face { font-family: 'FHV Sans'; src: url('/fonts/font_f0.woff2') format('woff2'); font-weight: 700; font-display: block; }
+@font-face { font-family: 'FHV Num'; src: url('/fonts/font_f3.woff2') format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'FHV Num'; src: url('/fonts/font_f6.woff2') format('woff2'); font-weight: 500; font-display: block; }
+@font-face { font-family: 'FHV Num'; src: url('/fonts/font_f4.woff2') format('woff2'); font-weight: 700; font-display: block; }
+@font-face { font-family: 'FHV Num B'; src: url('/fonts/font_f7.woff2') format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'FHV Num C'; src: url('/fonts/font_f8.woff2') format('woff2'); font-weight: 500; font-display: block; }
+@font-face { font-family: 'FHV Num D'; src: url('/fonts/font_f5.woff2') format('woff2'); font-weight: 700; font-display: block; }
+
+:root {
+  /* ---------- 颜色（v2 §7.2） ---------- */
+  --bg-canvas: #F5F9FA;
+  --bg-sidebar: #EDF4F5;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F8FAFA;
+  --bg-chip: #E6F2F4;
+  --bg-field: #F1F6F7;          /* 搜索框 / 进度条轨道 / 次级输入 */
+  --bg-head: #F8FCFB;           /* 表头 */
+  --border: #E0EBEA;
+  --border-strong: #D5E0E0;
+  --text-primary: #0F1F2E;
+  --text-secondary: #33505E;
+  --text-muted: #5C7480;
+  --text-faint: #8CA3AC;
+  --text-on-brand: #FFFFFF;
+  --text-on-brand-soft: #BFE3E8;
+  --brand: #0E7490;
+  --brand-dark: #2C7A7B;
+  --brand-soft: #BFE3E8;
+  --danger: #EB5757;
+  --danger-bg: #FFF7F7;
+  --danger-text: #9B2C2C;
+  --warn: #F59E0B;
+  --warn-bg: #FFF9F0;
+  --warn-text: #B7791F;
+  --warn-deep: #92610A;
+  --ok: #16A34A;
+  --policy: #4F46E5;
+  --policy-bg: #EEF4FF;
+  --shadow-card: rgba(12, 33, 45, 0.08);
+  --shadow-float: rgba(12, 33, 45, 0.16);
+
+  /* ---------- 字体 ---------- */
+  --font-ui: 'FHV Sans', 'pagx-font-f1', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-num: 'FHV Num', 'FHV Num B', 'FHV Num C', 'FHV Num D', 'Inter', system-ui, sans-serif;
+
+  /* ---------- 字号（仅这 14 档） ---------- */
+  --fs-9: 9px;
+  --fs-10: 10px;
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-15: 15px;
+  --fs-16: 16px;
+  --fs-17: 17px;
+  --fs-18: 18px;
+  --fs-20: 20px;
+  --fs-22: 22px;
+  --fs-26: 26px;
+  --fs-30: 30px;
+
+  /* ---------- 圆角（仅这 10 档） ---------- */
+  --r-1: 1px;
+  --r-2: 2px;
+  --r-4: 4px;
+  --r-6: 6px;
+  --r-8: 8px;
+  --r-10: 10px;
+  --r-12: 12px;
+  --r-14: 14px;
+  --r-17: 17px;
+  --r-36: 36px;
+
+  /* ---------- 布局常量（桌面 1440×900） ---------- */
+  --sidebar-w: 240px;
+  --sidebar-pad-x: 12px;
+  --sidebar-pad-top: 16px;
+  --sidebar-gap: 8px;
+  --nav-h: 34px;
+  --nav-r: 17px;
+  --topbar-h: 64px;
+  --topbar-pad-x: 24px;
+  --topbar-gap: 16px;
+  --content-pad-x: 24px;
+  --content-pad-top: 20px;
+  --content-pad-bottom: 24px;
+  --gap: 16px;
+  --card-border-w: 1px;
+
+  /* ---------- 移动端（基准 390×844） ---------- */
+  --m-statusbar-h: 44px;
+  --m-tabbar-h: 72px;
+  --m-tabbar-item-w: 60px;
+  --m-tabbar-item-h: 44px;
+  --m-tabbar-fab-w: 60px;
+  --m-tabbar-fab-h: 46px;
+  --m-breakpoint: 900px;
+
+  /* ---------- 动效 ---------- */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur: 160ms;
+}

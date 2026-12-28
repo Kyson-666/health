@@ -1,0 +1,292 @@
+/*
+ * P18c-1 移动端病历详情（m-record，无 tabbar）。top = 基线 y − 44。
+ */
+
+.m-record {
+  position: relative;
+  width: 390px;
+  color: var(--text-primary);
+}
+
+.mrd-back {
+  position: absolute;
+  left: 12px;
+  top: 4px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--fs-18);
+  line-height: 28px;
+  text-align: center;
+  cursor: pointer;
+}
+.mrd-title {
+  position: absolute;
+  left: 48px;
+  top: 8px;
+  right: 14px;
+  height: 22px;
+  line-height: 22px;
+  font-size: var(--fs-16);
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 页头卡 362×40 r10 白底 @14,88 ---------- */
+.mrd-head {
+  position: absolute;
+  left: 14px;
+  top: 44px;
+  width: 362px;
+  height: 40px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+}
+.mrd-head__sub {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+  right: 62px;
+  font-size: var(--fs-11);
+  font-weight: 400;
+  color: var(--text-muted);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mrd-head__cat {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: var(--r-4);
+  background: var(--brand);
+  color: #fff;
+  font-size: var(--fs-10);
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* ---------- 白卡 ---------- */
+.mrd-card {
+  position: absolute;
+  left: 14px;
+  width: 362px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+}
+.mrd-card--dx { top: 94px; height: 114px; }
+.mrd-card--abn { top: 218px; height: 165px; }
+.mrd-card--file { top: 393px; height: 51px; }
+
+.mrd-card__t {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.mrd-card__more {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  font-size: var(--fs-11);
+  font-weight: 400;
+  color: var(--brand);
+  line-height: 1.2;
+}
+
+/* 结论行：card-rel 35 + i*18 */
+.mrd-dx {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 35px;
+  height: 18px;
+  font-size: var(--fs-11);
+  font-weight: 400;
+  color: var(--text-secondary);
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 异常指标行：card-rel 40 + i*32 */
+.mrd-arow {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  height: 22px;
+}
+.mrd-arow__n {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 116px;
+  font-size: var(--fs-11);
+  font-weight: 400;
+  color: var(--text-secondary);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mrd-arow__v {
+  position: absolute;
+  left: 120px;
+  top: 2px;
+  font-family: var(--font-num);
+  font-size: var(--fs-12);
+  font-weight: 700;
+  color: var(--danger);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.mrd-arow__v.is-normal { color: var(--text-primary); }
+.mrd-arow__r {
+  position: absolute;
+  right: 0;
+  top: 4px;
+  max-width: 110px;
+  font-size: var(--fs-10);
+  font-weight: 400;
+  color: var(--text-faint);
+  line-height: 1.2;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mrd-empty {
+  position: absolute;
+  left: 12px;
+  top: 40px;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+}
+
+/* ---------- 操作卡：原件 ---------- */
+.mrd-fileico {
+  position: absolute;
+  left: 12px;
+  top: 13px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-6);
+  background: var(--bg-chip);
+}
+.mrd-file__n {
+  position: absolute;
+  left: 48px;
+  top: 11px;
+  right: 60px;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mrd-file__s {
+  position: absolute;
+  left: 48px;
+  top: 27px;
+  right: 60px;
+  font-size: var(--fs-10);
+  font-weight: 400;
+  color: var(--brand-dark);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mrd-dl {
+  position: absolute;
+  left: 322px;
+  top: 404.5px;
+  width: 42px;
+  height: 28px;
+  border-radius: var(--r-8);
+  background: var(--brand);
+  color: #fff;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 28px;
+  text-align: center;
+  display: block;
+}
+
+/* ---------- 底部两按钮 ---------- */
+.mrd-btn {
+  position: absolute;
+  top: 454px;
+  width: 176px;
+  height: 42px;
+  border: 0;
+  padding: 0;
+  border-radius: var(--r-10);
+  font-size: var(--fs-13);
+  line-height: 42px;
+  text-align: center;
+  cursor: pointer;
+}
+.mrd-btn--ai {
+  left: 14px;
+  background: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+.mrd-btn--edit {
+  left: 200px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+/* ---------- 流内块：原文摘录（基线无此块，位于 y>540 空白区） ---------- */
+.mrd-flow {
+  width: 390px;
+  padding-top: 512px;
+}
+.mrd-raw {
+  margin: 0 14px;
+  padding: 12px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+}
+.mrd-raw__t {
+  font-size: var(--fs-12);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.mrd-raw__b {
+  margin-top: 8px;
+  font-size: var(--fs-11);
+  font-weight: 400;
+  color: var(--text-secondary);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mrd-error {
+  position: absolute;
+  left: 14px;
+  top: 60px;
+  width: 362px;
+}

@@ -1,0 +1,140 @@
+/*
+ * P18e-2 移动端提醒中心（m-reminders，无 tabbar）。
+ * top 值 = 基线绝对坐标 − 44（.m-scroll 起点在 44px 状态栏之下）。
+ */
+
+.m-reminders {
+  position: relative;
+  width: 390px;
+  height: 800px;
+  color: var(--text-primary);
+}
+
+/* ---------- 页头 ---------- */
+.mr-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 390px;
+  height: 32px;
+}
+.mr-head__t {
+  position: absolute;
+  left: 16px;
+  top: 5px;
+  font-size: var(--fs-17);
+  font-weight: 700;
+  line-height: 22px;
+  color: var(--text-primary);
+}
+
+/* ---------- 三张分段卡 ---------- */
+.mr-card {
+  position: absolute;
+  left: 14px;
+  width: 362px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+}
+.mr-card--red { top: 44px; height: 164px; background: var(--danger-bg); }
+.mr-card--orange { top: 218px; height: 205px; background: var(--warn-bg); }
+.mr-card--done { top: 433px; height: 129px; }
+
+.mr-card__h {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  height: 14px;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.mr-card__h--red { color: var(--danger-text); }
+.mr-card__h--orange { color: var(--warn-deep); }
+.mr-card__h--done { color: var(--text-muted); }
+
+/* ---------- 行 334×33 r8 白底（卡内 left 14，top 37 + i*41） ---------- */
+.mr-row {
+  position: absolute;
+  left: 14px;
+  width: 334px;
+  height: 33px;
+  border-radius: var(--r-8);
+  background: var(--bg-card);
+  cursor: pointer;
+}
+.mr-card > .mr-row:nth-child(2) { top: 37px; }
+.mr-card > .mr-row:nth-child(3) { top: 78px; }
+.mr-card > .mr-row:nth-child(4) { top: 119px; }
+.mr-card > .mr-row:nth-child(5) { top: 160px; }
+
+.mr-row__t {
+  position: absolute;
+  left: 10px;
+  right: 84px;
+  top: 9px;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  line-height: 15px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mr-row__d {
+  position: absolute;
+  top: 10px;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 12px;
+  white-space: nowrap;
+}
+.mr-row__d.is-danger { right: 46px; color: var(--danger); }
+.mr-row__d.is-warn { right: 17px; color: var(--warn-text); font-family: var(--font-num); }
+.mr-row__ai {
+  position: absolute;
+  right: 13px;
+  top: 8px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+/* ---------- 已完成卡：4 行 11px faint（卡内 left 14，top 40 + i*24） ---------- */
+.mr-done {
+  position: absolute;
+  left: 14px;
+  width: 334px;
+  font-size: var(--fs-11);
+  line-height: 12px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mr-card--done > .mr-done:nth-child(2) { top: 40px; }
+.mr-card--done > .mr-done:nth-child(3) { top: 64px; }
+.mr-card--done > .mr-done:nth-child(4) { top: 88px; }
+.mr-card--done > .mr-done:nth-child(5) { top: 112px; }
+
+.mr-none {
+  position: absolute;
+  left: 14px;
+  top: 40px;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+}
+
+.mr-error {
+  position: absolute;
+  left: 14px;
+  top: 56px;
+  width: 362px;
+}

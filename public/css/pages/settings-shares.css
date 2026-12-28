@@ -1,0 +1,194 @@
+/*
+ * 分享管理（#/settings/shares）—— 无像素基线，自由版式（风格与 P17 一致）。
+ */
+
+.ss {
+  position: relative;
+  width: 1152px;
+  min-height: 600px;
+  padding-bottom: 24px;
+}
+
+.ss-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  height: 34px;
+  margin-bottom: 14px;
+}
+
+.ss-title {
+  font-family: var(--font-ui);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.ss-sub {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.ss-head__sp { flex: 1 1 auto; }
+
+.ss-link {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--brand);
+  white-space: nowrap;
+}
+
+.ss-link:hover { text-decoration: underline; }
+
+.ss-toolbar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+
+.ss-new {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ss-new:hover { background: #0B6479; }
+
+.ss-card {
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.ss-res { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+.ss-tag {
+  flex: 0 0 auto;
+  height: 20px;
+  line-height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--bg-chip);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ss-tag--record { background: var(--brand); color: #fff; }
+.ss-tag--file { background: var(--brand-dark); color: #fff; }
+.ss-tag--policy { background: var(--policy); color: #fff; }
+
+.ss-resn {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 320px;
+}
+
+.ss-num {
+  font-family: var(--font-num);
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ss-note {
+  display: inline-block;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--text-faint);
+  vertical-align: middle;
+}
+
+.ss-status {
+  display: inline-block;
+  height: 20px;
+  line-height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ss-status--active { background: var(--bg-chip); color: var(--brand-dark); }
+.ss-status--expired { background: var(--warn-bg); color: var(--warn-text); }
+.ss-status--revoked { background: var(--danger-bg); color: var(--danger-text); }
+.ss-status--limit { background: var(--bg-field); color: var(--text-muted); }
+
+.ss-acts { display: flex; gap: 8px; }
+
+.ss-act {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--brand);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ss-act:hover { text-decoration: underline; }
+.ss-act:disabled { color: var(--text-faint); cursor: default; text-decoration: none; }
+.ss-act--danger { color: var(--danger-text); }
+
+/* ---------------- 弹窗 ---------------- */
+
+.ss-form { display: flex; flex-direction: column; gap: 12px; }
+
+.ss-form__row { display: flex; gap: 12px; }
+.ss-form__row > .fh-field { flex: 1 1 0; min-width: 0; }
+
+.ss-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  margin-top: 19px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.ss-cb { width: 16px; height: 16px; accent-color: var(--brand); }
+
+.ss-warn {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--danger-text);
+  background: var(--danger-bg);
+  border: 1px solid #F3C6C6;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.ss-linkrow { display: flex; gap: 8px; align-items: center; }
+
+.ss-linkin { flex: 1 1 auto; min-width: 0; font-family: var(--font-num); font-size: 12px; }
+
+.ss-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-muted);
+}

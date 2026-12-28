@@ -1,0 +1,451 @@
+/*
+ * P17 设置（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
+ * 左 AI 卡 796×314 @(0,0) + 字典卡 796×463 @(0,328)；
+ * 右三卡 340 宽 @x812：备份 h181 @y0、安全 h155 @y195、关于 h427 @y364（bg-head）。
+ * 全部子元素坐标为「相对卡片 padding box」的基线值 −1px 描边补偿。
+ */
+
+.p17 {
+  position: relative;
+  width: 1152px;
+  height: 791px;
+}
+
+/* ---------------- 卡片骨架 ---------------- */
+
+.p17-ai,
+.p17-dict,
+.p17-backup,
+.p17-sec,
+.p17-about {
+  position: absolute;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p17-ai { left: 0; top: 0; width: 796px; height: 314px; }
+.p17-dict { left: 0; top: 328px; width: 796px; height: 463px; }
+.p17-backup { left: 812px; top: 0; width: 340px; height: 181px; }
+.p17-sec { left: 812px; top: 195px; width: 340px; height: 155px; }
+.p17-about { left: 812px; top: 364px; width: 340px; height: 427px; background: var(--bg-head); }
+
+/* 卡片标题（13px/700） */
+.p17-head {
+  position: absolute;
+  left: 15px;
+  top: 13px;
+  width: 764px;
+  height: 26px;
+}
+
+.p17-head--dict { height: 28px; }
+
+.p17-head__t {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  height: 19px;
+  line-height: 19px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p17-cardt {
+  position: absolute;
+  left: 15px;
+  top: 14px;
+  height: 19px;
+  line-height: 19px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* ---------------- AI 服务配置 ---------------- */
+
+.p17-test {
+  position: absolute;
+  left: 654px;
+  top: 0;
+  width: 110px;
+  height: 26px;
+  padding: 0 0 0 9px;
+  text-align: left;
+  border: 0;
+  border-radius: 6px;
+  background: var(--bg-chip);
+  color: var(--brand-dark);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p17-test:hover { background: var(--brand-soft); }
+.p17-test:disabled { opacity: 0.7; cursor: default; }
+
+.p17-fld {
+  position: absolute;
+  left: 15px;
+  width: 764px;
+  height: 32px;
+}
+
+.p17-fld__l {
+  position: absolute;
+  left: 0;
+  top: 7.5px;
+  height: 17px;
+  line-height: 17px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p17-input {
+  position: absolute;
+  left: 142px;
+  top: 0;
+  width: 622px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-primary);
+  outline: 0;
+}
+
+.p17-input:focus { border-color: var(--brand); background: #fff; }
+.p17-input[readonly] { color: var(--text-primary); }
+
+/* 脱敏开关行 764×40 r8 bg-head */
+.p17-priv {
+  position: absolute;
+  left: 15px;
+  top: 259px;
+  width: 764px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--bg-head);
+}
+
+.p17-toggle {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--border-strong);
+  cursor: pointer;
+}
+
+.p17-toggle.is-on { background: var(--brand); }
+
+.p17-knob {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 120ms var(--ease);
+}
+
+.p17-toggle.is-on .p17-knob { left: 18px; }
+
+.p17-priv__t {
+  position: absolute;
+  left: 58px;
+  top: 13px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--brand-dark);
+  white-space: nowrap;
+}
+
+/* ---------------- 指标字典 ---------------- */
+
+.p17-add {
+  position: absolute;
+  left: 691px;
+  top: 0;
+  width: 73px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p17-add:hover { background: #0B6479; }
+
+.p17-thead {
+  position: absolute;
+  left: 15px;
+  top: 51px;
+  width: 764px;
+  height: 30px;
+  background: var(--bg-head);
+  border-radius: 0;
+}
+
+.p17-th {
+  position: absolute;
+  top: 8px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p17-rows {
+  position: absolute;
+  left: 15px;
+  top: 91px;
+  width: 764px;
+  height: 368px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.p17-tr {
+  position: relative;
+  height: 34px;
+  border-bottom: 1px solid #EEF4F3;
+}
+
+.p17-td {
+  position: absolute;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+}
+
+.p17-td--name {
+  left: 10px;
+  top: 10.5px;
+  width: 140px;
+  height: 17px;
+  line-height: 17px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.p17-td--alias {
+  left: 162px;
+  top: 11px;
+  width: 260px;
+  height: 16px;
+  line-height: 16px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.p17-td--unit {
+  left: 434px;
+  top: 10.5px;
+  width: 80px;
+  height: 13px;
+  line-height: 13px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.p17-td--grp {
+  left: 526px;
+  top: 11px;
+  width: 90px;
+  height: 16px;
+  line-height: 16px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.p17-td--act {
+  left: 628px;
+  top: 0;
+  width: 130px;
+  height: 34px;
+  line-height: 34px;
+}
+
+.p17-act {
+  padding: 0;
+  margin-right: 8px;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+.p17-act:hover { text-decoration: underline; }
+.p17-act--del:hover { color: var(--danger); }
+
+.p17-empty {
+  padding: 32px 0;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+/* ---------------- 备份与导出 ---------------- */
+
+.p17-backup__btn {
+  position: absolute;
+  left: 15px;
+  top: 42px;
+  width: 308px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p17-backup__btn:hover { background: #0B6479; }
+.p17-backup__btn:disabled { opacity: 0.7; cursor: default; }
+
+.p17-note {
+  position: absolute;
+  left: 15px;
+  width: 308px;
+  height: 17px;
+  line-height: 17px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p17-exp {
+  position: absolute;
+  left: 15px;
+  width: 308px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--brand);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p17-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+.p17-link:hover { text-decoration: underline; }
+
+.p17-sep { margin: 0 4px; }
+
+/* ---------------- 安全 ---------------- */
+
+.p17-secrow {
+  position: absolute;
+  left: 15px;
+  width: 308px;
+  height: 17px;
+}
+
+.p17-secrow__k {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  height: 17px;
+  line-height: 17px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p17-secrow__v {
+  position: absolute;
+  right: 11px;
+  top: 0.5px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--brand-dark);
+  white-space: nowrap;
+}
+
+.p17-secrow__v--link { text-decoration: none; cursor: pointer; }
+.p17-secrow__v--link:hover { text-decoration: underline; }
+
+/* ---------------- 关于 ---------------- */
+
+.p17-warn {
+  position: absolute;
+  left: 15px;
+  width: 308px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 14px;
+  color: var(--warn-text);
+}
+
+/* ---------------- 弹窗表单 ---------------- */
+
+.p17-form { display: flex; flex-direction: column; gap: 12px; }
+.p17-form__row { display: flex; gap: 12px; }
+.p17-form__row > .fh-field { flex: 1 1 0; min-width: 0; }

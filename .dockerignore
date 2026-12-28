@@ -7,3 +7,5 @@ tools/
 data/
 node_modules/
 *.md
+data-demo*/
+.verify-tmp/

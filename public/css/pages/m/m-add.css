@@ -1,0 +1,306 @@
+/*
+ * P18b-2 移动端上传（m-add，无 tabbar）。top = 基线 y − 44。
+ */
+
+.m-add {
+  position: relative;
+  width: 390px;
+  height: 800px;
+  color: var(--text-primary);
+}
+
+.mad-back {
+  position: absolute;
+  left: 12px;
+  top: 4px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--fs-18);
+  line-height: 28px;
+  text-align: center;
+  cursor: pointer;
+}
+.mad-title {
+  position: absolute;
+  left: 48px;
+  top: 8px;
+  height: 24px;
+  line-height: 24px;
+  font-size: var(--fs-17);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* 右上 chip 67×24 r12 bg-chip @307,56 */
+.mad-count {
+  position: absolute;
+  left: 307px;
+  top: 12px;
+  width: 67px;
+  height: 24px;
+  border-radius: var(--r-12);
+  background: var(--bg-chip);
+  color: var(--brand);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 24px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.mad-label {
+  position: absolute;
+  left: 16px;
+  top: 54px;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-secondary);
+  line-height: 1.2;
+}
+
+/* 4 个成员 chip 60×30 r15 @16/84/152/220,125 */
+.mad-member {
+  position: absolute;
+  top: 81px;
+  width: 60px;
+  height: 30px;
+  border: 0;
+  padding: 0;
+  border-radius: var(--r-14);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  line-height: 30px;
+  text-align: center;
+  cursor: pointer;
+}
+.mad-member.is-active {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+
+/* 拖拽卡 358×180 r14 @16,167 */
+.mad-drop {
+  position: absolute;
+  left: 16px;
+  top: 123px;
+  width: 358px;
+  height: 180px;
+  border-radius: var(--r-14);
+  background: var(--bg-card);
+  box-sizing: border-box;
+}
+.mad-drop.is-over { box-shadow: inset 0 0 0 2px var(--brand-soft); }
+.mad-drop__ico {
+  position: absolute;
+  left: 161px;
+  top: 18px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-10);
+  background: var(--bg-chip);
+}
+.mad-drop__tip {
+  position: absolute;
+  left: 0;
+  top: 62px;
+  width: 358px;
+  text-align: center;
+  font-size: var(--fs-12);
+  color: var(--text-secondary);
+  line-height: 1.2;
+}
+.mad-drop__hint {
+  position: absolute;
+  left: 0;
+  top: 132px;
+  width: 358px;
+  text-align: center;
+  font-size: var(--fs-10);
+  color: var(--text-faint);
+  line-height: 1.2;
+}
+
+/* 3 个模式 chip @94/156/218,256 → top 212 */
+.mad-mode {
+  position: absolute;
+  top: 212px;
+  height: 32px;
+  border: 0;
+  padding: 0;
+  border-radius: 16px;
+  background: var(--bg-field);
+  color: var(--text-secondary);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  line-height: 32px;
+  text-align: center;
+  cursor: pointer;
+}
+.mad-mode.is-active {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+.mad-mode--cam { left: 94px; width: 52px; }
+.mad-mode--alb { left: 156px; width: 52px; }
+.mad-mode--pdf { left: 218px; width: 78px; }
+
+/* 两张方式卡 358×52 r12 @16,359 / 16,419 */
+.mad-opt {
+  position: absolute;
+  left: 16px;
+  width: 358px;
+  height: 52px;
+  border: 0;
+  padding: 0;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+  text-align: left;
+  cursor: pointer;
+}
+.mad-opt__radio {
+  position: absolute;
+  left: 14px;
+  top: 18px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  box-sizing: border-box;
+}
+.mad-opt.is-active .mad-opt__radio {
+  border: 5px solid var(--brand);
+}
+.mad-opt__t {
+  position: absolute;
+  left: 40px;
+  top: 12px;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.mad-opt.is-active .mad-opt__t {
+  font-weight: 700;
+  color: var(--brand);
+}
+.mad-opt__d {
+  position: absolute;
+  left: 40px;
+  top: 29px;
+  font-size: var(--fs-10);
+  font-weight: 400;
+  color: var(--text-faint);
+  line-height: 1.2;
+}
+.mad-opt--ai { top: 315px; }
+.mad-opt--manual { top: 375px; }
+.mad-opt--ai .mad-opt__d { color: var(--text-muted); }
+
+/* 进度卡 358×47 r12 bg-head @16,483 */
+.mad-prog {
+  position: absolute;
+  left: 16px;
+  top: 439px;
+  width: 358px;
+  height: 47px;
+  border-radius: var(--r-12);
+  background: var(--bg-head);
+}
+.mad-prog__t {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.mad-prog__s {
+  position: absolute;
+  right: 12px;
+  top: 13px;
+  max-width: 220px;
+  font-size: var(--fs-10);
+  font-weight: 400;
+  color: var(--text-muted);
+  line-height: 1.2;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 轨道 334×5 r2.5 @28,515 + 填充 200×5 brand */
+.mad-track {
+  position: absolute;
+  left: 28px;
+  top: 471px;
+  width: 334px;
+  height: 5px;
+  border-radius: 2.5px;
+  background: var(--border);
+  overflow: hidden;
+}
+.mad-fill {
+  display: block;
+  width: 200px;
+  height: 5px;
+  border-radius: 2.5px;
+  background: var(--brand);
+}
+
+/* 上传按钮 358×46 r12 brand @16,542 */
+.mad-submit {
+  position: absolute;
+  left: 16px;
+  top: 498px;
+  width: 358px;
+  height: 46px;
+  border: 0;
+  padding: 0;
+  border-radius: var(--r-12);
+  background: var(--brand);
+  color: #fff;
+  font-size: var(--fs-14);
+  font-weight: 500;
+  line-height: 46px;
+  text-align: center;
+  cursor: pointer;
+}
+.mad-submit:disabled { opacity: 0.6; }
+
+/* 队列明细（非门禁区，动态高度） */
+.mad-queue {
+  position: absolute;
+  left: 16px;
+  top: 558px;
+  width: 358px;
+}
+
+.mad-file {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mad-error {
+  position: absolute;
+  left: 16px;
+  top: 120px;
+  width: 358px;
+}

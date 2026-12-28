@@ -6,6 +6,7 @@
  *   绝不改写 / 转码 / 重命名；边写边算 SHA-256 存 files.sha256
  * - 一条 record 可挂多个附件（files.record_id 一对多），上传时校验 record 属于该 member
  * - GET /api/files：member_id / record_id / doc_kind 过滤，返回 missing / sha256 / page_count
+ * - GET /api/files/zip?ids=：按 id 列表流式打包（zip 内文件名取 original_name，重名追加 (2)/(3)）
  * - GET /api/file/:id：Range、inline/attachment（?download=1 强制附件）、SVG 收紧 CSP
  * - DELETE /api/files/:id：必须 ?confirm=true，仅 owner/admin，写审计 file_delete
  */
@@ -17,6 +18,8 @@ const { HttpError, readJson, cleanStr, toId } = require('../http');
 const acl = require('../acl');
 const fts = require('../fts');
 const { writeAudit } = require('../audit');
+const { ZipStreamWriter } = require('../util/zip');
+const { today } = require('../util/dates');
 const { int, pickEnum } = require('./_util');
 
 const MIME = {
@@ -50,6 +53,23 @@ function withMissing(row) {
   return { ...row, missing };
 }
 
+const MAX_ZIP_FILES = 200;   // GET /api/files/zip 单次打包上限
+
+/** zip 条目名：basename + 替换路径分隔符防穿越；重名追加 " (2)" / " (3)"（保留扩展名） */
+function zipEntryName(originalName, used) {
+  const safe = path.basename(String(originalName || '').replace(/[\\/]+/g, '_')).trim() || '未命名文件';
+  const ext = path.extname(safe);
+  const stem = ext ? safe.slice(0, -ext.length) : safe;
+  let name = safe;
+  let n = 1;
+  while (used.has(name)) {
+    n += 1;
+    name = `${stem} (${n})${ext}`;
+  }
+  used.add(name);
+  return name;
+}
+
 const routes = [
   {
     method: 'GET',
@@ -71,6 +91,56 @@ const routes = [
         WHERE ${where.join(' AND ')}
         ORDER BY f.id DESC LIMIT ?`).all(...args);
       return rows.map(withMissing);
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/files/zip',
+    handler: async (ctx) => {
+      // 静态段优先于 /api/files/:id（src/routes/index.js 的 literals 计数），此处不会被 :id 抢占
+      const raw = ctx.u.searchParams.get('ids');
+      if (raw === null || String(raw).trim() === '') throw new HttpError(400, 'ids 不能为空');
+      const ids = [];
+      const seen = new Set();
+      for (const part of String(raw).split(',')) {
+        const id = toId(part.trim());
+        if (!id) throw new HttpError(400, 'ids 含非法 id');
+        if (seen.has(id)) continue;                         // 去重保序
+        seen.add(id);
+        ids.push(id);
+      }
+      if (!ids.length) throw new HttpError(400, 'ids 不能为空');
+      if (ids.length > MAX_ZIP_FILES) throw new HttpError(400, `一次最多打包 ${MAX_ZIP_FILES} 个文件`);
+
+      // 全部校验通过后才写响应头（避免写了一半再抛错）
+      const plan = [];
+      const usedNames = new Set();
+      for (const id of ids) {
+        const row = getFile(ctx.db, id);
+        // 不存在与不可见统一 404，禁止用状态码 / 文案泄露存在性
+        if (!row) throw new HttpError(404, '资源不存在');
+        if (!acl.canRead(ctx.db, ctx.user, { member_id: row.member_id, record_id: row.record_id })) {
+          throw new HttpError(404, '资源不存在');
+        }
+        const fp = filePath(row);
+        try { fs.statSync(fp); } catch { throw new HttpError(404, `文件已丢失：${row.original_name}`); }
+        plan.push({ fp, name: zipEntryName(row.original_name, usedNames) });
+      }
+
+      ctx.res.writeHead(200, {
+        'Content-Type': 'application/zip',
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`附件打包-${today()}.zip`)}`,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      const writer = new ZipStreamWriter(ctx.res);
+      for (const it of plan) await writer.addFile(it.name, it.fp);
+      await writer.end();
+      writeAudit(ctx.db, {
+        user_id: ctx.user.id, action: 'backup', resource_type: 'file_zip', resource_id: null, ip: ctx.ip,
+        detail: { kind: 'zip', files: plan.length, ids },
+      });
+      return undefined;   // 响应已由 zip 流写完
     },
   },
   {

@@ -1,0 +1,344 @@
+/*
+ * P10 指标趋势（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
+ * 成员 chip 64×30 r15 @264/338/412…（步进 74）；两个下拉 75×30 @1213 / 118×30 @1298；
+ * 图表卡 [264,129,1152,400]，图表容器 [284,172,1112,341]，参考带 [342.53,217.47,1014.45,90.92]（DOM div）；
+ * 来源卡 [264,543,1152,333]，来源行 1120×38 步进 46。
+ */
+
+.p10 {
+  position: relative;
+  width: 1152px;
+  height: 791px;
+}
+
+/* ---------------- 成员 chip 行 + 两个下拉 ---------------- */
+
+.p10-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1152px;
+  height: 30px;
+}
+
+.p10-mc {
+  position: absolute;
+  top: 0;
+  width: 64px;
+  height: 30px;
+  padding: 0;
+  border-radius: 15px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p10-mc:hover { border-color: var(--brand); }
+
+.p10-mc.is-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+
+.p10-selwrap {
+  position: absolute;
+  top: 0;
+  height: 30px;
+}
+
+.p10-selwrap--range { left: 949px; width: 75px; }
+.p10-selwrap--cmp { left: 1034px; width: 118px; }
+
+.p10-sel {
+  width: 100%;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  padding: 0 18px 0 9px;
+  appearance: none;
+  -webkit-appearance: none;
+  outline: 0;
+  cursor: pointer;
+}
+
+.p10-chev {
+  position: absolute;
+  right: 8px;
+  top: 7px;
+  height: 16px;
+  line-height: 16px;
+  font-size: 12px;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+/* ---------------- 图表卡 ---------------- */
+
+.p10-card {
+  position: absolute;
+  left: 0;
+  top: 44px;
+  width: 1152px;
+  height: 400px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p10-card__title {
+  position: absolute;
+  left: 19px;
+  top: 14px;
+  height: 19px;
+  line-height: 19px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p10-card__unit {
+  position: absolute;
+  left: 1069px;
+  top: 16px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p10-cmp {
+  position: absolute;
+  right: 120px;
+  top: 18px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p10-hint {
+  position: absolute;
+  right: 13px;
+  top: 109px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p10-hint.is-danger { color: var(--danger); }
+
+/* 图表容器 [284,172,1112,341]；color 供 SVG 轴文字继承（dump 采 color，不采 fill） */
+.p10-chart {
+  position: absolute;
+  left: 19px;
+  top: 42px;
+  width: 1112px;
+  height: 341px;
+  color: var(--text-muted);
+}
+
+/* 参考带（BIG 门禁块）：DOM div + background-color */
+.p10-band {
+  position: absolute;
+  left: 58.53px;
+  top: 45.47px;
+  width: 1014.45px;
+  height: 90.92px;
+  background: #F0FAF9;
+}
+
+.p10-band__label {
+  position: absolute;
+  left: 5.87px;
+  top: 5.7px;
+  height: 12px;
+  line-height: 12px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--brand-dark);
+  white-space: nowrap;
+}
+
+.p10-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/* 轴文字：基线 x 轴日期 12px muted NUM；y 轴刻度同用该类（基线 11px faint，取 12px muted 保 12px|muted 样式） */
+.p10-line .fh-chart__axis {
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 400;
+  fill: var(--text-muted);
+}
+
+.p10-vlabel {
+  position: absolute;
+  width: 60px;
+  height: 16px;
+  line-height: 16px;
+  text-align: center;
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.p10-vlabel.is-danger { color: var(--danger); }
+.p10-vlabel.is-warn { color: var(--warn-text); }
+
+.p10-empty {
+  position: absolute;
+  left: 0;
+  top: 140px;
+  width: 1112px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+/* ---------------- 来源卡 ---------------- */
+
+.p10-sources {
+  position: absolute;
+  left: 0;
+  top: 458px;
+  width: 1152px;
+  height: 333px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p10-sources__title {
+  position: absolute;
+  left: 15px;
+  top: 12px;
+  height: 19px;
+  line-height: 19px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p10-srcs {
+  position: absolute;
+  left: 15px;
+  top: 40px;
+  width: 1120px;
+}
+
+.p10-sr {
+  position: absolute;
+  left: 0;
+  width: 1120px;
+  height: 38px;
+  border: 1px solid #EEF4F3;
+}
+
+.p10-sr__date {
+  position: absolute;
+  left: 3px;
+  top: 0;
+  height: 36px;
+  line-height: 36px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p10-sr__val {
+  position: absolute;
+  left: 107px;
+  top: 0;
+  height: 36px;
+  line-height: 36px;
+  font-family: var(--font-num);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand);
+  white-space: nowrap;
+}
+
+.p10-sr__val.is-danger { color: var(--danger); }
+.p10-sr__val.is-warn { color: var(--warn-text); }
+
+.p10-sr__file {
+  position: absolute;
+  left: 231px;
+  top: 0;
+  width: 600px;
+  height: 36px;
+  line-height: 36px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p10-sr__hospital {
+  position: absolute;
+  left: 851px;
+  top: 0;
+  width: 160px;
+  height: 36px;
+  line-height: 36px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p10-sr__open {
+  position: absolute;
+  left: 1025px;
+  top: 0;
+  height: 36px;
+  line-height: 36px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--brand);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.p10-sr__open:hover { text-decoration: underline; }

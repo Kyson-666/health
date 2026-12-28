@@ -1,0 +1,353 @@
+/*
+ * P09 检查指标库（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
+ * 左分组卡 [264,85,230,791] + 分组行 206×34 r8 @x276 步进 38；
+ * 筛选条 y85：成员 111×32 @510 / 年份 133×32 @633 / 搜索 280×32 r16 @1136；
+ * 表卡 [510,131,906,745] + thead [510,131,906,40]；行 h44 步进 44 @y171；趋势 sparkline 70×24 @x1311。
+ */
+
+.p09 {
+  position: relative;
+  width: 1152px;
+  height: 791px;
+}
+
+/* ---------------- 左分组卡 ---------------- */
+
+.p09-groups {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 230px;
+  height: 791px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p09-groups__title {
+  position: absolute;
+  left: 11px;
+  top: 12px;
+  height: 19px;
+  line-height: 19px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p09-grouplist {
+  position: absolute;
+  left: -1px;
+  top: 36px;
+  width: 230px;
+  height: 720px;
+}
+
+.p09-grow {
+  position: absolute;
+  left: 12px;
+  width: 206px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.p09-grow:hover { border-color: var(--brand); }
+
+.p09-grow.is-active {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.p09-grow__name {
+  position: absolute;
+  left: 12px;
+  top: 0;
+  height: 32px;
+  line-height: 32px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.p09-grow.is-active .p09-grow__name {
+  color: #fff;
+  font-weight: 500;
+}
+
+.p09-grow--danger .p09-grow__name { color: var(--danger); }
+.p09-grow--danger.is-active .p09-grow__name { color: #fff; }
+
+.p09-grow__count {
+  position: absolute;
+  right: 23px;
+  top: 0;
+  height: 32px;
+  line-height: 32px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p09-grow.is-active .p09-grow__count { color: var(--text-on-brand-soft); }
+
+/* ---------------- 成员 / 年份 下拉 ---------------- */
+
+.p09-selwrap {
+  position: absolute;
+  top: 0;
+  height: 32px;
+}
+
+.p09-selwrap--member { left: 246px; width: 111px; }
+.p09-selwrap--year { left: 369px; width: 133px; }
+
+.p09-sel {
+  width: 100%;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  padding: 0 20px 0 10px;
+  appearance: none;
+  -webkit-appearance: none;
+  outline: 0;
+  cursor: pointer;
+}
+
+.p09-chev {
+  position: absolute;
+  right: 9px;
+  top: 8px;
+  height: 16px;
+  line-height: 16px;
+  font-size: 12px;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+/* ---------------- 搜索框（action 热区：前端即时筛选） ---------------- */
+
+.p09-search {
+  position: absolute;
+  left: 872px;
+  top: 0;
+  width: 280px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--bg-field);
+}
+
+.p09-search__icon {
+  position: absolute;
+  left: 14px;
+  top: 9px;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  color: var(--text-faint);
+}
+
+.p09-search__input {
+  position: absolute;
+  left: 36px;
+  top: 0;
+  width: 234px;
+  height: 32px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-primary);
+}
+
+.p09-search__input::placeholder { color: var(--text-faint); }
+
+/* ---------------- 表卡 + 表头 ---------------- */
+
+.p09-card {
+  position: absolute;
+  left: 246px;
+  top: 46px;
+  width: 906px;
+  height: 745px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p09-thead {
+  position: absolute;
+  left: 246px;
+  top: 46px;
+  width: 906px;
+  height: 40px;
+  background: var(--bg-head);
+}
+
+.p09-th {
+  position: absolute;
+  top: 12px;
+  height: 16px;
+  line-height: 16px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ---------------- 行（h44 步进 44） ---------------- */
+
+.p09-rows {
+  position: absolute;
+  left: 246px;
+  top: 86px;
+  width: 906px;
+  height: 352px;
+}
+
+.p09-row {
+  position: absolute;
+  left: 0;
+  width: 906px;
+  height: 44px;
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.p09-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 906px;
+  height: 1px;
+  background: #EEF4F3;
+}
+
+.p09-row:hover { background: var(--bg-field); }
+
+.p09-c {
+  position: absolute;
+  top: 0;
+  height: 44px;
+  line-height: 44px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p09-c--name {
+  left: 16px;
+  width: 185px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.p09-c--raw {
+  left: 206px;
+  width: 155px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+.p09-c--y0 { left: 366px; width: 70px; }
+.p09-c--y1 { left: 446px; width: 70px; }
+.p09-c--y2 { left: 526px; width: 70px; }
+
+.p09-c--y0, .p09-c--y1, .p09-c--y2 {
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-primary);
+}
+
+.p09-c--y0.is-empty, .p09-c--y1.is-empty, .p09-c--y2.is-empty { color: var(--text-faint); }
+
+.p09-c--y2.is-latest { font-weight: 700; }
+.p09-c--y2.is-latest.is-danger { color: var(--danger); }
+.p09-c--y2.is-latest.is-warn { color: var(--warn-text); }
+
+.p09-c--unit {
+  left: 606px;
+  width: 85px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.p09-c--ref {
+  left: 696px;
+  width: 95px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.p09-spark {
+  position: absolute;
+  left: 801px;
+  top: 10px;
+  width: 70px;
+  height: 24px;
+}
+
+.p09-empty {
+  position: absolute;
+  left: 0;
+  top: 24px;
+  width: 906px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+/* ---------------- 展开全部 ---------------- */
+
+.p09-more {
+  position: absolute;
+  left: 246px;
+  top: 438px;
+  width: 906px;
+  height: 45px;
+}
+
+.p09-more__btn {
+  display: block;
+  margin: 0 auto;
+  height: 45px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+.p09-more__btn:hover { text-decoration: underline; }

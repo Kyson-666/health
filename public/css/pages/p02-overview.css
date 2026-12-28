@@ -1,0 +1,509 @@
+/*
+ * P02 首页概览（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
+ * 卡片外框尺寸/位置按基线写死（BIG 门禁块），卡内行数随真实数据变化但行高/列宽不变。
+ */
+
+.p02 {
+  position: relative;
+  width: 1152px;
+  height: 791px;
+}
+
+/* ---------------- 提醒条 [264,85,1152,39] ---------------- */
+
+.p02-alert {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1152px;
+  height: 39px;
+  padding: 0;
+  border: 1px solid #F3C6C6;
+  border-radius: var(--r-8);
+  background: var(--danger-bg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.p02-alert__icon {
+  position: absolute;
+  left: 15px;
+  top: 10.5px;
+  width: 16px;
+  height: 16px;
+  color: var(--danger);
+  display: inline-flex;
+}
+
+.p02-alert__text {
+  position: absolute;
+  left: 41px;
+  top: 11px;
+  height: 19px;
+  line-height: 19px;
+  font-size: var(--fs-13);
+  color: var(--danger-text);
+  white-space: nowrap;
+}
+
+.p02-alert__link {
+  position: absolute;
+  right: 19px;
+  top: 11px;
+  height: 19px;
+  line-height: 19px;
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--danger);
+  white-space: nowrap;
+}
+
+/* ---------------- KPI 行 [264,140,1152,105] ---------------- */
+
+.p02-kpis {
+  position: absolute;
+  left: 0;
+  top: 55px;
+  width: 1152px;
+  height: 105px;
+  display: flex;
+  gap: 16px;
+}
+
+.p02-kpi {
+  flex: 0 0 276px;
+  width: 276px;
+  height: 105px;
+  padding: 0;
+  text-align: left;
+  font-family: var(--font-ui);
+}
+
+/* ---------------- 左卡：最近上传的报告 [264,261,716,615] ---------------- */
+
+.p02-recent {
+  position: absolute;
+  left: 0;
+  top: 176px;
+  width: 716px;
+  height: 615px;
+  border-radius: var(--r-8);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p02-card-head {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  width: 684px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.p02-costs .p02-card-head { width: 388px; }
+
+.p02-card-title {
+  font-size: var(--fs-14);
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p02-card-more {
+  font-size: var(--fs-12);
+  line-height: 17px;
+  color: var(--brand);
+  white-space: nowrap;
+}
+
+.p02-reclist {
+  position: absolute;
+  left: 15px;
+  top: 45px;
+  width: 684px;
+}
+
+.p02-rec {
+  position: relative;
+  height: 44px;
+}
+
+.p02-rec + .p02-rec { margin-top: 10px; }
+
+.p02-rec__ico {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 28px;
+  height: 28px;
+}
+
+.p02-rec__ico-box {
+  position: absolute;
+  left: 5px;
+  top: 3px;
+  width: 18px;
+  height: 22px;
+  border-radius: 3px;
+  background: var(--bg-chip);
+}
+
+.p02-rec__title {
+  position: absolute;
+  left: 38px;
+  top: 4px;
+  max-width: 480px;
+  height: 19px;
+  line-height: 19px;
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p02-rec__meta {
+  position: absolute;
+  left: 38px;
+  top: 25px;
+  height: 16px;
+  line-height: 16px;
+  font-size: var(--fs-11);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p02-rec__chip {
+  position: absolute;
+  right: 73px;
+  top: 11px;
+  padding: 0 10px;
+}
+
+.p02-rec__date {
+  position: absolute;
+  right: 0;
+  top: 15px;
+  width: 63px;
+  height: 13px;
+  line-height: 13px;
+  text-align: right;
+  font-family: var(--font-num);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p02-recent-foot {
+  position: absolute;
+  left: 15px;
+  top: 369px;
+  width: 684px;
+  height: 32px;
+}
+
+.p02-viewall {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 138px;
+  height: 32px;
+  border-radius: var(--r-6);
+  background: var(--bg-chip);
+  color: var(--brand);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.p02-recent-hint {
+  position: absolute;
+  right: 26px;
+  top: 10px;
+  height: 16px;
+  line-height: 16px;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p02-empty {
+  padding: 24px 0;
+  text-align: center;
+  font-size: var(--fs-12);
+  color: var(--text-faint);
+}
+
+/* ---------------- 右卡：近 6 个月费用 [996,261,420,615] ---------------- */
+
+.p02-costs {
+  position: absolute;
+  left: 732px;
+  top: 176px;
+  width: 420px;
+  height: 615px;
+  border-radius: var(--r-8);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p02-costs__unit {
+  margin-right: 11px;
+  font-size: var(--fs-11);
+  line-height: 16px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p02-costs__chart {
+  position: absolute;
+  left: 15px;
+  top: 43px;
+  width: 388px;
+  height: 200px;
+}
+
+.p02-legend {
+  position: absolute;
+  left: 15px;
+  top: 251px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.p02-legend__item {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+}
+
+.p02-legend__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+
+.p02-legend__dot--a { background: var(--brand); }
+.p02-legend__dot--b { background: var(--brand-soft); }
+
+.p02-legend__t {
+  font-size: var(--fs-11);
+  line-height: 16px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* 内嵌「本月费用构成」卡 [1012,537,388,127] */
+
+.p02-comp {
+  position: absolute;
+  left: 15px;
+  top: 275px;
+  width: 388px;
+  height: 127px;
+  border-radius: var(--r-8);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p02-comp__title {
+  position: absolute;
+  left: 13px;
+  top: 13px;
+  height: 19px;
+  line-height: 19px;
+  font-size: var(--fs-13);
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p02-comp__total {
+  position: absolute;
+  right: 21px;
+  top: 12px;
+  height: 19px;
+  line-height: 19px;
+  font-family: var(--font-num);
+  font-size: var(--fs-13);
+  font-weight: 700;
+  color: var(--brand);
+  white-space: nowrap;
+}
+
+.p02-comp__empty {
+  position: absolute;
+  left: 13px;
+  top: 44px;
+  font-size: var(--fs-12);
+  color: var(--text-faint);
+}
+
+.p02-cr {
+  position: absolute;
+  left: 0;
+  width: 386px;
+  height: 20px;
+}
+
+.p02-cr--1 { top: 38px; }
+.p02-cr--2 { top: 66px; }
+.p02-cr--3 { top: 94px; }
+
+.p02-cr__name {
+  position: absolute;
+  left: 13px;
+  top: 2px;
+  height: 17px;
+  line-height: 17px;
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p02-cr__amt {
+  position: absolute;
+  right: 21px;
+  top: 1px;
+  height: 17px;
+  line-height: 17px;
+  font-family: var(--font-num);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-primary);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.p02-cr__track {
+  position: absolute;
+  left: 91px;
+  top: 6px;
+  width: 218px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg-field);
+}
+
+.p02-cr__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.p02-fill--a { background: var(--brand); }
+.p02-fill--b { background: var(--brand-dark); }
+.p02-fill--c { background: var(--brand-soft); }
+
+.p02-tip {
+  position: absolute;
+  left: 15px;
+  top: 410px;
+  width: 388px;
+  height: 16px;
+}
+
+.p02-tip__icon {
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 14px;
+  height: 14px;
+  color: var(--text-faint);
+  display: inline-flex;
+}
+
+.p02-tip__text {
+  position: absolute;
+  left: 22px;
+  top: 0;
+  height: 16px;
+  line-height: 16px;
+  font-size: var(--fs-11);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ---------------- 弹窗（挂 document.body，不影响页面几何） ---------------- */
+
+.p02-mlist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.p02-mrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-8);
+  background: var(--bg-card);
+  cursor: pointer;
+}
+
+.p02-mrow:hover { background: var(--bg-field); }
+
+.p02-mdot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+
+.p02-mdot.is-red { background: var(--danger); }
+.p02-mdot.is-orange { background: var(--warn); }
+
+.p02-mmain {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.p02-mtitle {
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p02-mmeta {
+  font-size: var(--fs-11);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p02-mgo {
+  flex: 0 0 auto;
+  font-size: var(--fs-11);
+  color: var(--brand);
+  white-space: nowrap;
+}
+
+.p02-mempty {
+  padding: 16px 0;
+  text-align: center;
+  font-size: var(--fs-12);
+  color: var(--text-faint);
+}

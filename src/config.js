@@ -51,8 +51,8 @@ const SEARCH_LIMIT = 50;                                                   // �
 
 const APP_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
-/* 枚举常量（v2 §3.3：上游 8 类 + 保险文件） */
-const CATEGORIES = ['就诊记录', '检查报告', '诊断分析', '用药记录', '手术记录', '疫苗接种', '体检报告', '其他', '保险文件'];
+/* 枚举常量（v2 §3.3：上游 8 类 + 化验 + 保险文件） */
+const CATEGORIES = ['就诊记录', '检查报告', '化验', '诊断分析', '用药记录', '手术记录', '疫苗接种', '体检报告', '其他', '保险文件'];
 const DOC_KINDS = ['报告', '保单', '发票', '影像', '病历截图', '其他'];
 const COST_CATEGORIES = ['门诊', '住院', '检查', '药品', '疫苗', '体检', '器械', '其他'];
 const POLICY_TYPES = ['医疗险', '重疾险', '意外险', '寿险', '惠民保', '其他'];

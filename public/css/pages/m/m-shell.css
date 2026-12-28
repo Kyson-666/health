@@ -1,0 +1,89 @@
+/*
+ * 移动外壳（≤900px）：状态栏 44 占位 / 内容滚动区 / tabbar 三套几何变体（决议 §6）。
+ * 基础容器样式在 layout.css 的媒体查询里（.m-statusbar / .m-tabbar），这里只补变体与内容区。
+ */
+
+.m-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--bg-canvas);
+}
+
+/*
+ * 内容滚动区：横向内边距由各移动页面 CSS 自控（基线有 x=14 宽 362 与 x=16 宽 358 两种），
+ * 这里不加横向 padding，避免 362+32 撑出横向溢出；整屏高度锁 100vh，内部纵向滚动，
+ * 使整屏块恒为 [0,0,390,844]（基线 BIG 门禁块）。
+ */
+.m-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: auto;
+  padding: 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.m-title {
+  padding: 4px 0 10px;
+  font-size: var(--fs-17);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.m-hint {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: var(--r-8);
+  background: var(--warn-bg);
+  color: var(--warn-deep);
+  font-size: var(--fs-12);
+  line-height: 1.5;
+}
+
+.m-tabbar__item > span,
+.m-tabbar__fab > span {
+  font-size: inherit;
+  line-height: 1.2;
+}
+
+@media (max-width: 900px) {
+  /* overview 变体：item 60×44 r8 白底 @y782，FAB 60×46 r23 @165,781 —— 即 layout.css 默认值 */
+  .m-tabbar--overview .m-tabbar__item {
+    background: var(--bg-card);
+  }
+
+  /* records 变体：item 无底、文案 10px；FAB 48×48 圆形 @y780 */
+  .m-tabbar--records .m-tabbar__item {
+    flex: 0 0 60px;
+    width: 60px;
+    font-size: var(--fs-10);
+    background: transparent;
+  }
+  .m-tabbar--records .m-tabbar__fab {
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    margin-top: -2px;
+    border-radius: 50%;
+  }
+
+  /* settings 变体：item 无底、文案 11px；FAB 44×44 圆形 @y782 */
+  .m-tabbar--settings .m-tabbar__item {
+    flex: 0 0 56px;
+    width: 56px;
+    font-size: var(--fs-11);
+    background: transparent;
+  }
+  .m-tabbar--settings .m-tabbar__fab {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    margin-top: 0;
+    border-radius: 50%;
+  }
+}

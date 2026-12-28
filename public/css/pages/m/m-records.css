@@ -1,0 +1,124 @@
+/*
+ * P18b-1 移动端档案列表（m-records，tabbar records 变体由 m-shell 提供）。
+ * top 值 = 基线绝对坐标 − 44（.m-scroll 起点在状态栏之下）。
+ */
+
+.m-records {
+  position: relative;
+  width: 390px;
+  color: var(--text-primary);
+}
+
+.mrt-title {
+  position: absolute;
+  left: 20px;
+  top: 8px;
+  height: 24px;
+  line-height: 24px;
+  font-size: var(--fs-20);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* ---------- 6 个分类 chip 48×28 r14 @16..296,92 ---------- */
+.mrt-chip {
+  position: absolute;
+  top: 48px;
+  width: 48px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  border-radius: var(--r-14);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  line-height: 28px;
+  text-align: center;
+  cursor: pointer;
+}
+.mrt-chip.is-active {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+
+/* ---------- 行卡 358×58 r12 白底 @16,130 + i*68 ---------- */
+.mrt-row {
+  position: absolute;
+  left: 16px;
+  width: 358px;
+  height: 58px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+  display: block;
+}
+.mrt-row__t {
+  position: absolute;
+  left: 12px;
+  top: 13px;
+  right: 76px;
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mrt-row__m {
+  position: absolute;
+  left: 12px;
+  top: 34px;
+  right: 76px;
+  font-size: var(--fs-10);
+  font-weight: 400;
+  color: var(--text-faint);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mrt-row__cat {
+  position: absolute;
+  right: 12px;
+  top: 14px;
+  height: 16px;
+  min-width: 30px;
+  padding: 0 6px;
+  border-radius: var(--r-4);
+  color: #fff;
+  font-size: var(--fs-10);
+  font-weight: 500;
+  line-height: 16px;
+  text-align: center;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.mrt-row__abn {
+  position: absolute;
+  right: 12px;
+  top: 35px;
+  font-size: var(--fs-10);
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--text-faint);
+}
+.mrt-row__abn.is-danger { color: var(--danger); }
+
+.mrt-empty {
+  position: absolute;
+  left: 16px;
+  top: 120px;
+  width: 358px;
+  padding: 28px 0;
+  text-align: center;
+  font-size: var(--fs-12);
+  color: var(--text-faint);
+}
+.mrt-error {
+  position: absolute;
+  left: 16px;
+  top: 90px;
+  width: 358px;
+}

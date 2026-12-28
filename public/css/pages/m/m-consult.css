@@ -1,0 +1,242 @@
+/*
+ * P18e-1 移动端 AI 问诊（m-consult，无 tabbar）。
+ * top 值 = 基线绝对坐标 − 44（.m-scroll 起点在 44px 状态栏之下）。
+ */
+
+.m-consult {
+  position: relative;
+  width: 390px;
+  height: 800px;
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+/* ---------- 页头（AI 问诊 + 新建） ---------- */
+.mc-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 390px;
+  height: 32px;
+}
+.mc-head__t {
+  position: absolute;
+  left: 16px;
+  top: 5px;
+  font-size: var(--fs-17);
+  font-weight: 700;
+  line-height: 22px;
+  color: var(--text-primary);
+}
+.mc-new {
+  position: absolute;
+  right: 30px;
+  top: 8px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-size: var(--fs-13);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+/* ---------- 上下文条 [0,88,390,32] r10 bg-chip ---------- */
+.mc-ctx {
+  position: absolute;
+  left: 0;
+  top: 44px;
+  width: 390px;
+  height: 32px;
+  border-radius: var(--r-10);
+  background: var(--bg-chip);
+}
+.mc-ctx__t {
+  position: absolute;
+  left: 12px;
+  top: 9px;
+  width: 322px;
+  font-size: var(--fs-11);
+  line-height: 14px;
+  color: var(--brand);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-ctx__chg {
+  position: absolute;
+  right: 12px;
+  top: 9px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+/* ---------- 消息区（底部对齐） ---------- */
+.mc-msgs {
+  position: absolute;
+  left: 14px;
+  top: 76px;
+  width: 362px;
+  height: 590px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+  overflow: hidden;
+}
+.mc-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.mc-msg--user { justify-content: flex-end; }
+.mc-av {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-8);
+  background: var(--bg-chip);
+  color: var(--brand);
+  font-size: var(--fs-10);
+  font-weight: 700;
+  line-height: 26px;
+  text-align: center;
+}
+.mc-bubble {
+  border-radius: var(--r-12);
+  padding: 8px 12px;
+  word-break: break-word;
+}
+.mc-bubble--user {
+  max-width: 280px;
+  background: var(--brand);
+  color: #fff;
+  font-size: var(--fs-12);
+  line-height: 1.4;
+}
+.mc-bubble--ai {
+  max-width: 296px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--fs-11);
+  line-height: 1.5;
+}
+.mc-bubble--ai.is-error { color: var(--danger); }
+.mc-empty {
+  font-size: var(--fs-12);
+  color: var(--text-faint);
+  text-align: center;
+  padding-bottom: 260px;
+}
+
+/* ---------- AI 输入中气泡 [48.5,716.5,69,33] r12 白底（基线门禁块）
+   仅在发送进行中由 m-consult.js 渲染，初始加载不显示 ---------- */
+.mc-typing {
+  position: absolute;
+  left: 48.5px;
+  top: 672.5px;
+  width: 69px;
+  height: 33px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+}
+.mc-typing__d {
+  position: absolute;
+  top: 13.5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.mc-typing__d--1 { left: 20.5px; background: var(--text-faint); }
+.mc-typing__d--2 { left: 31.5px; background: var(--text-muted); }
+.mc-typing__d--3 { left: 42.5px; background: var(--brand-soft); }
+
+/* ---------- 输入条 [14,766,312,44] r22 白底 ---------- */
+.mc-composer {
+  position: absolute;
+  left: 14px;
+  top: 722px;
+  width: 312px;
+  height: 44px;
+  border-radius: 22px;
+  background: var(--bg-card);
+}
+.mc-input {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 312px;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+  color: var(--text-primary);
+  outline: none;
+}
+.mc-input::placeholder {
+  color: var(--text-faint);
+}
+.mc-input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* ---------- 发送圆钮 [336,768,40,40] brand ---------- */
+.mc-send {
+  position: absolute;
+  left: 336px;
+  top: 724px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.mc-send__ico { display: flex; }
+
+/* ---------- 免责声明 [14,816,362,14] ---------- */
+.mc-dis {
+  position: absolute;
+  left: 14px;
+  top: 772px;
+  width: 362px;
+  height: 14px;
+  font-size: var(--fs-10);
+  line-height: 14px;
+  color: var(--text-faint);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ---------- 会话选择弹窗（挂在 body，不影响页面几何） ---------- */
+.mc-picker { display: flex; flex-direction: column; gap: 8px; }
+.mc-picker__row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-8);
+  background: var(--bg-card);
+  text-align: left;
+  cursor: pointer;
+}
+.mc-picker__row.is-active {
+  background: var(--bg-chip);
+  border-color: var(--brand-soft);
+}
+.mc-picker__t { font-size: var(--fs-12); font-weight: 500; color: var(--text-primary); }
+.mc-picker__m { font-size: var(--fs-10); color: var(--text-faint); }

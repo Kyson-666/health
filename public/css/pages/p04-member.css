@@ -1,0 +1,521 @@
+/*
+ * P04 成员详情（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
+ * 时间轴行高：有异常行 76 / 无异常行 58（行高随数据变化，列宽与卡片外框固定）。
+ */
+
+.p04 {
+  position: relative;
+  width: 1152px;
+  height: 791px;
+}
+
+/* ---------------- 头卡 [264,85,1152,88] ---------------- */
+
+.p04-hero {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1152px;
+  height: 88px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p04-hero__avatar {
+  position: absolute;
+  left: 19px;
+  top: 15px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.p04-hero__name {
+  position: absolute;
+  left: 91px;
+  top: 20px;
+  height: 26px;
+  line-height: 26px;
+  font-size: var(--fs-18);
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p04-hero__tag {
+  position: absolute;
+  left: 155px;
+  top: 25px;
+  height: 17px;
+  line-height: 17px;
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p04-hero__hist {
+  position: absolute;
+  left: 91px;
+  top: 50px;
+  max-width: 776px;
+  height: 17px;
+  line-height: 17px;
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p04-btn {
+  position: absolute;
+  top: 26px;
+  width: 76px;
+  height: 34px;
+  border-radius: var(--r-8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-12);
+  white-space: nowrap;
+  cursor: pointer;
+  border: 0;
+  font-family: var(--font-ui);
+}
+
+.p04-btn--trend { left: 883px; background: var(--brand); color: #fff; font-weight: 500; }
+.p04-btn--prep { left: 969px; background: var(--bg-chip); color: var(--brand); font-weight: 500; }
+.p04-btn--edit { left: 1055px; background: var(--bg-card); border: 1px solid var(--border-strong); color: var(--text-secondary); font-weight: 400; }
+.p04-btn--edit:hover { background: var(--bg-field); }
+
+/* ---------------- 左卡：健康时间轴 [264,189,756,687] ---------------- */
+
+.p04-timeline-card {
+  position: absolute;
+  left: 0;
+  top: 104px;
+  width: 756px;
+  height: 687px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p04-lhead {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  width: 724px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.p04-lhead__title {
+  flex: 0 0 auto;
+  font-size: var(--fs-14);
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p04-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.p04-tab {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-17);
+  background: var(--bg-field);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: var(--fs-11);
+  font-weight: 400;
+  line-height: 26px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p04-tab.is-active {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+
+.p04-tl {
+  position: absolute;
+  left: 15px;
+  top: 53px;
+  width: 724px;
+}
+
+.p04-ev {
+  position: relative;
+  display: block;
+  height: 58px;
+}
+
+.p04-ev--ab { height: 76px; }
+
+.p04-ev__date {
+  position: absolute;
+  left: 0;
+  top: 10px;
+  height: 13px;
+  line-height: 13px;
+  font-family: var(--font-num);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p04-ev__ecol {
+  position: absolute;
+  left: 90px;
+  top: 10px;
+  width: 634px;
+}
+
+.p04-ev__er {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 20px;
+}
+
+.p04-ev__title {
+  font-size: var(--fs-13);
+  font-weight: 500;
+  line-height: 19px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p04-ev__chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--r-10);
+  font-size: var(--fs-10);
+  font-weight: 500;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.p04-ev__sub {
+  position: absolute;
+  left: 0;
+  top: 22px;
+  height: 16px;
+  line-height: 16px;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p04-ev__ab {
+  position: absolute;
+  left: 0;
+  top: 40px;
+  height: 16px;
+  line-height: 16px;
+  font-size: var(--fs-11);
+  color: var(--danger);
+  white-space: nowrap;
+}
+
+.p04-empty {
+  padding: 24px 0;
+  text-align: center;
+  font-size: var(--fs-12);
+  color: var(--text-faint);
+}
+
+/* ---------------- 右列卡片公共头 ---------------- */
+
+.p04-cardhead {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  width: 348px;
+  height: 19px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.p04-cost .p04-cardhead,
+.p04-policy .p04-cardhead { top: 13px; }
+
+.p04-cardhead__t {
+  font-size: var(--fs-13);
+  font-weight: 700;
+  line-height: 19px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p04-cardhead__m {
+  margin-right: 4px;
+  font-size: var(--fs-11);
+  line-height: 16px;
+  color: var(--brand);
+  white-space: nowrap;
+}
+
+/* ---------------- 关键指标（近 3 次）[1036,189,380,215] ---------------- */
+
+.p04-ind {
+  position: absolute;
+  left: 772px;
+  top: 104px;
+  width: 380px;
+  height: 215px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p04-ind__row {
+  position: absolute;
+  left: 15px;
+  width: 348px;
+  height: 32px;
+}
+
+.p04-ind__row--1 { top: 41px; }
+.p04-ind__row--2 { top: 83px; }
+.p04-ind__row--3 { top: 125px; }
+.p04-ind__row--4 { top: 167px; }
+
+.p04-ind__name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 17px;
+  line-height: 17px;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p04-ind__hist {
+  position: absolute;
+  left: 0;
+  top: 18px;
+  height: 14px;
+  line-height: 14px;
+  font-size: var(--fs-10);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p04-ind__val {
+  position: absolute;
+  right: 8px;
+  top: 0;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-num);
+  font-size: var(--fs-13);
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.p04-ind__val.is-abnormal { color: var(--danger); }
+
+.p04-ind__ref {
+  position: absolute;
+  right: 8px;
+  top: 17px;
+  height: 14px;
+  line-height: 14px;
+  font-size: var(--fs-10);
+  color: var(--text-faint);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.p04-empty--ind { position: absolute; left: 15px; top: 60px; width: 348px; }
+
+/* ---------------- 当年费用 [1036,420,380,95] ---------------- */
+
+.p04-cost {
+  position: absolute;
+  left: 772px;
+  top: 335px;
+  width: 380px;
+  height: 95px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p04-cost__col {
+  position: absolute;
+  top: 40px;
+  width: 116px;
+  height: 40px;
+}
+
+.p04-cost__col--1 { left: 15px; }
+.p04-cost__col--2 { left: 131px; }
+.p04-cost__col--3 { left: 247px; }
+
+.p04-cost__v {
+  display: block;
+  height: 22px;
+  line-height: 22px;
+  font-family: var(--font-num);
+  font-size: var(--fs-18);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.p04-cost__v--1 { color: var(--text-primary); }
+.p04-cost__v--2 { color: var(--brand-dark); }
+.p04-cost__v--3 { color: var(--warn-text); }
+
+.p04-cost__l {
+  display: block;
+  margin-top: 4px;
+  height: 16px;
+  line-height: 16px;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+/* ---------------- 保险文件 [1036,531,380,345]（卡高固定 345） ---------------- */
+
+.p04-policy {
+  position: absolute;
+  left: 772px;
+  top: 446px;
+  width: 380px;
+  height: 345px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p04-pol {
+  position: absolute;
+  left: 15px;
+  width: 348px;
+  height: 32px;
+}
+
+.p04-pol--1 { top: 42px; }
+.p04-pol--2 { top: 84px; }
+.p04-pol--3 { top: 126px; }
+
+.p04-pol__ico {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+  display: inline-flex;
+}
+
+.p04-pol__name {
+  position: absolute;
+  left: 45px;
+  top: 0;
+  max-width: 215px;
+  height: 17px;
+  line-height: 17px;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p04-pol__amt {
+  position: absolute;
+  right: 12px;
+  top: 9px;
+  height: 13px;
+  line-height: 13px;
+  font-family: var(--font-num);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  color: var(--text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.p04-pol__date {
+  position: absolute;
+  left: 45px;
+  top: 18px;
+  height: 14px;
+  line-height: 14px;
+  font-size: var(--fs-10);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p04-pol__date.is-danger { color: var(--danger); }
+
+.p04-empty--pol { position: absolute; left: 15px; top: 60px; width: 348px; }
+
+.p04-polfoot {
+  position: absolute;
+  left: 15px;
+  top: 168px;
+  width: 348px;
+  height: 30px;
+}
+
+.p04-polfoot__btn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 144px;
+  height: 30px;
+  padding: 0 0 0 12px;
+  border: 0;
+  border-radius: var(--r-6);
+  background: var(--policy-bg);
+  color: var(--policy);
+  font-family: var(--font-ui);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p04-polfoot__note {
+  position: absolute;
+  left: 152px;
+  top: 0;
+  height: 30px;
+  line-height: 30px;
+  font-size: var(--fs-10);
+  color: var(--text-faint);
+  white-space: nowrap;
+}

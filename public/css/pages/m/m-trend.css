@@ -1,0 +1,272 @@
+/*
+ * P18d-2 移动端指标趋势（m-trend，无 tabbar）。top = 基线 y − 44。
+ *
+ * 参考带 [36.1,203.36,317.8,74.13] bg #F0FAF9 是基线 BIG 门禁块 → 用 DOM div 绝对定位（不用 SVG fill）；
+ * 折线由 createLineChart 绘制（refLow/refHigh 传 null），其绘图区左右边界与参考带严格对齐：
+ *   chart 宽 362、padding.left = padding.right = 22.1 → plot 宽 317.8，起点 x = 14 + 22.1 = 36.1。
+ */
+
+.m-trend {
+  position: relative;
+  width: 390px;
+  height: 800px;
+  color: var(--text-primary);
+}
+
+.mtr-back {
+  position: absolute;
+  left: 12px;
+  top: 4px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--fs-18);
+  line-height: 28px;
+  text-align: center;
+  cursor: pointer;
+}
+.mtr-title {
+  position: absolute;
+  left: 48px;
+  top: 8px;
+  right: 14px;
+  height: 22px;
+  line-height: 22px;
+  font-size: var(--fs-16);
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 成员 chip 57×28 r14 @14/79/144,88 */
+.mtr-chip {
+  position: absolute;
+  top: 44px;
+  width: 57px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  border-radius: var(--r-14);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--fs-11);
+  font-weight: 400;
+  line-height: 28px;
+  text-align: center;
+  cursor: pointer;
+}
+.mtr-chip.is-active {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+
+/* 右上区间按钮 67×28 r8 @309,88 */
+.mtr-range {
+  position: absolute;
+  left: 309px;
+  top: 44px;
+  width: 67px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  border-radius: var(--r-8);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--fs-11);
+  font-weight: 400;
+  line-height: 28px;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* 图表卡 362×280 r12 白底 @14,126 */
+.mtr-card {
+  position: absolute;
+  left: 14px;
+  width: 362px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+}
+.mtr-card--chart { top: 82px; height: 280px; }
+.mtr-card--src { top: 372px; height: 414px; }
+
+.mtr-card__t {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  right: 14px;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 折线图容器（card-rel 0,40 → viewport 14,166；绘图区 182..360，参考带 203..277 落在其中） */
+.mtr-chartbox {
+  position: absolute;
+  left: 0;
+  top: 40px;
+  width: 362px;
+  height: 220px;
+}
+
+/* 数据区间（card-rel 14,30，10px primary） */
+.mtr-sub {
+  position: absolute;
+  left: 14px;
+  top: 30px;
+  font-family: var(--font-num);
+  font-size: var(--fs-10);
+  font-weight: 400;
+  color: var(--text-primary);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* 参考带（DOM div，BIG 门禁块）。
+   挂在 .mtr-chartbox 内（chartbox 视口左上 = (14,166)），故这里写 chartbox 相对坐标：
+   left 22.1 / top 37.36 → 视口 [36.1, 203.36, 317.8, 74.13]。
+   DOM 顺序在折线 SVG 之前 → 折线画在参考带之上（带不遮线）。 */
+.mtr-band {
+  position: absolute;
+  left: 22.1px;
+  top: 37.36px;
+  width: 317.8px;
+  height: 74.13px;
+  border-radius: 0;
+  background: #F0FAF9;
+}
+.mtr-band__t {
+  position: absolute;
+  left: 4.1px;
+  top: 4.1px;
+  font-size: var(--fs-9);
+  font-weight: 400;
+  color: var(--brand-dark);
+  line-height: 1.2;
+}
+
+/* 点位数值标签（10px NUM 700，位置由图表几何推算） */
+.mtr-pt {
+  position: absolute;
+  width: 60px;
+  margin-left: -30px;
+  text-align: center;
+  font-family: var(--font-num);
+  font-size: var(--fs-10);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.mtr-pt.is-high { color: var(--danger); }
+.mtr-pt.is-low { color: var(--brand-dark); }
+
+/* 横轴标签（9px faint） */
+.mtr-xlabs {
+  position: absolute;
+  left: 36.1px;
+  top: 238px;
+  width: 317.8px;
+  height: 14px;
+}
+.mtr-xlab {
+  position: absolute;
+  top: 0;
+  font-family: var(--font-num);
+  font-size: var(--fs-9);
+  font-weight: 400;
+  color: var(--text-faint);
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* 来源行：card-rel (14, 38.5 + i*24) */
+.mtr-srow {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  height: 20px;
+}
+.mtr-srow__d {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 56px;
+  font-family: var(--font-num);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.mtr-srow__v {
+  position: absolute;
+  left: 60px;
+  top: 1px;
+  width: 60px;
+  font-family: var(--font-num);
+  font-size: var(--fs-12);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.mtr-srow__v.is-high { color: var(--danger); }
+.mtr-srow__v.is-low { color: var(--warn); }
+.mtr-srow__s {
+  position: absolute;
+  left: 110px;
+  right: 40px;
+  top: 2px;
+  font-size: var(--fs-11);
+  font-weight: 400;
+  color: var(--text-secondary);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mtr-srow__o {
+  position: absolute;
+  right: 0;
+  top: 2px;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  color: var(--brand);
+  line-height: 1.2;
+}
+.mtr-note {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  font-size: var(--fs-11);
+  font-weight: 400;
+  color: var(--text-faint);
+  line-height: 1.5;
+}
+.mtr-empty {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 120px;
+  text-align: center;
+  font-size: var(--fs-12);
+  color: var(--text-faint);
+}
+.mtr-error {
+  position: absolute;
+  left: 14px;
+  top: 60px;
+  width: 362px;
+}

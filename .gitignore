@@ -1,4 +1,8 @@
 data/
+data-demo/
+data-demo-b/
+data-demo-c/
+.verify-tmp/
 node_modules/
 *.db
 *.db-wal
@@ -6,3 +10,4 @@ node_modules/
 .env
 prototypes/export/ardot-html/
 prototypes/export/ardot-html-export.zip
+tools/m3/out/

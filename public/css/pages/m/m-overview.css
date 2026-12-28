@@ -1,0 +1,317 @@
+/*
+ * P18a-1 移动端首页（m-overview，tabbar overview 变体由 m-shell 提供）。
+ *
+ * 坐标约定：`public/css/pages/m/m-shell.css` 的 .m-scroll 起点 = 状态栏 44px，
+ * 因此本文件所有 top 值 = 基线绝对坐标 − 44（基线 y 88 → top 44）。
+ * 根元素 390×800（= 844 − 44），不产生纵向滚动，整屏块由 .m-shell 承担 [0,0,390,844]。
+ */
+
+.m-overview {
+  position: relative;
+  width: 390px;
+  height: 800px;
+  color: var(--text-primary);
+}
+
+.m-overview__ico {
+  overflow: hidden;
+  text-indent: -9999px;
+}
+
+/* ---------- 头像 34×34 圆 brand @336,48 ---------- */
+.mo-avatar {
+  position: absolute;
+  left: 336px;
+  top: 4px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-size: var(--fs-14);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- 问候 20px @20,53.5 ---------- */
+.mo-greet {
+  position: absolute;
+  left: 20px;
+  top: 8px;
+  height: 24px;
+  line-height: 24px;
+  font-size: var(--fs-20);
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* ---------- 提醒条 358×37 r10 danger-bg @16,94 ---------- */
+.mo-alert {
+  position: absolute;
+  left: 16px;
+  top: 50px;
+  width: 358px;
+  height: 37px;
+  border: 0;
+  padding: 0;
+  border-radius: var(--r-10);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.mo-alert__dot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.mo-alert__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 4 个快捷卡 @y143 h74 ---------- */
+.mo-quick {
+  position: absolute;
+  top: 99px;
+  height: 74px;
+  border: 0;
+  padding: 0;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+  font-size: var(--fs-11);
+  font-weight: 400;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.mo-quick--main {
+  left: 16px;
+  width: 150px;
+  background: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+.mo-quick--2 { left: 176px; width: 74px; }
+.mo-quick--3 { left: 260px; width: 74px; }
+.mo-quick--4 { left: 344px; width: 74px; }
+
+.mo-quick__ico {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-6);
+  background: var(--bg-chip);
+}
+.mo-quick--main .mo-quick__ico {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* ---------- 两白卡 ---------- */
+.mo-card {
+  position: absolute;
+  left: 16px;
+  width: 358px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+}
+.mo-card--pending { top: 185px; height: 187px; }
+.mo-card--cost { top: 384px; height: 344px; }
+
+.mo-card__title {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  font-size: var(--fs-13);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.mo-card__more {
+  position: absolute;
+  top: 13px;
+  right: 14px;
+  font-size: var(--fs-11);
+  font-weight: 400;
+  color: var(--brand);
+  line-height: 1.2;
+}
+
+/* 待核对行：card-rel 40 + i*48 */
+.mo-prow {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  height: 44px;
+  display: block;
+}
+.mo-prow__t {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  right: 60px;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mo-prow__m {
+  position: absolute;
+  left: 0;
+  top: 22px;
+  right: 60px;
+  font-size: var(--fs-10);
+  font-weight: 400;
+  color: var(--text-faint);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mo-prow__go {
+  position: absolute;
+  right: 0;
+  top: 13px;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  color: var(--brand);
+  line-height: 1.2;
+}
+.mo-empty {
+  position: absolute;
+  left: 14px;
+  top: 46px;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+}
+
+/* 费用卡：柱图 */
+.mo-unit {
+  position: absolute;
+  top: 15px;
+  right: 14px;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+  line-height: 1.2;
+}
+.mo-bar {
+  position: absolute;
+  width: 24px;
+  border-radius: var(--r-4) var(--r-4) 0 0;
+  background: var(--brand-soft);
+}
+.mo-bar--cur { background: var(--brand); }
+.mo-barlab {
+  position: absolute;
+  top: 152px;
+  width: 40px;
+  text-align: center;
+  font-family: var(--font-num);
+  font-size: var(--fs-9);
+  color: var(--text-faint);
+  line-height: 1.2;
+}
+
+/* 费用卡：本月构成 */
+.mo-comp-title {
+  position: absolute;
+  top: 176px;
+  left: 14px;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.mo-comp-total {
+  position: absolute;
+  top: 176px;
+  right: 14px;
+  font-family: var(--font-num);
+  font-size: var(--fs-12);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.mo-crow {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  height: 28px;
+}
+.mo-crow__n {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: var(--fs-11);
+  color: var(--text-secondary);
+  line-height: 1.2;
+}
+.mo-crow__a {
+  position: absolute;
+  right: 0;
+  top: 0;
+  font-family: var(--font-num);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.mo-crow__track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 18px;
+  height: 6px;
+  border-radius: var(--r-4);
+  background: var(--bg-field);
+  overflow: hidden;
+}
+.mo-crow__fill {
+  display: block;
+  height: 6px;
+  border-radius: var(--r-4);
+  background: var(--brand);
+}
+.mo-crow__fill--b { background: var(--brand-dark); }
+.mo-crow__fill--c { background: var(--brand-soft); }
+
+.mo-tip {
+  position: absolute;
+  top: 306px;
+  left: 14px;
+  right: 14px;
+  font-size: var(--fs-10);
+  color: var(--text-faint);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 错误态 */
+.mo-error {
+  position: absolute;
+  left: 16px;
+  top: 60px;
+  width: 358px;
+}

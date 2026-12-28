@@ -1,0 +1,510 @@
+/*
+ * P11 费用记录（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
+ * 4 KPI 卡 276×91 r8 @x264/556/848/1140 y85；chip 行 y193 h28 r14；记一笔 94×30 @946,192；
+ * 表卡 [264,234,776,642] + thead [264,234,776,38]；行 h44 步进 44 @y272；
+ * 右上月度堆叠卡 [1056,192,360,340]（图表容器 1072,233,328,280）；右下占比卡 [1056,546,360,330]。
+ */
+
+.p11 {
+  position: relative;
+  width: 1152px;
+  height: 791px;
+}
+
+/* ---------------- 4 KPI 卡 ---------------- */
+
+.p11-kpis {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1152px;
+  height: 91px;
+}
+
+.p11-kpi {
+  position: absolute;
+  top: 0;
+  width: 276px;
+  height: 91px;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p11-kpi__label {
+  position: absolute;
+  left: 15px;
+  top: 11px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p11-kpi__value {
+  position: absolute;
+  left: 15px;
+  top: 30px;
+  height: 26px;
+  line-height: 26px;
+  font-family: var(--font-num);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p11-kpi__value.is-brand-dark { color: var(--brand-dark); }
+.p11-kpi__value.is-policy { color: var(--policy); }
+.p11-kpi__value.is-warn { color: var(--warn-text); }
+
+.p11-kpi__sub {
+  position: absolute;
+  left: 15px;
+  top: 63px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+/* ---------------- 筛选 chip + 记一笔 ---------------- */
+
+.p11-chips {
+  position: absolute;
+  left: 0;
+  top: 108px;
+  width: 776px;
+  height: 28px;
+}
+
+.p11-chip {
+  position: absolute;
+  top: 0;
+  height: 28px;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p11-chip:hover { border-color: var(--brand); }
+
+.p11-chip.is-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+
+.p11-add {
+  position: absolute;
+  left: 682px;
+  top: 107px;
+  width: 94px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p11-add:hover { background: #0B6479; }
+
+/* ---------------- 表卡 + 表头 ---------------- */
+
+.p11-card {
+  position: absolute;
+  left: 0;
+  top: 149px;
+  width: 776px;
+  height: 642px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p11-thead {
+  position: absolute;
+  left: 0;
+  top: 149px;
+  width: 776px;
+  height: 38px;
+  background: var(--bg-head);
+}
+
+.p11-th {
+  position: absolute;
+  top: 11px;
+  height: 16px;
+  line-height: 16px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ---------------- 行（h44 步进 44） ---------------- */
+
+.p11-rows {
+  position: absolute;
+  left: 0;
+  top: 187px;
+  width: 776px;
+  height: 528px;
+}
+
+.p11-row {
+  position: absolute;
+  left: 0;
+  width: 776px;
+  height: 44px;
+  display: block;
+}
+
+.p11-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 776px;
+  height: 1px;
+  background: #EEF4F3;
+}
+
+.p11-row:hover { background: var(--bg-field); }
+
+.p11-c {
+  position: absolute;
+  top: 0;
+  height: 44px;
+  line-height: 44px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p11-c--date {
+  left: 16px;
+  width: 90px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.p11-c--item {
+  left: 114px;
+  width: 245px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.p11-c--member {
+  left: 366px;
+  width: 80px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.p11-c--cat {
+  left: 448px;
+  width: 80px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.p11-c--total {
+  left: 540px;
+  width: 80px;
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.p11-c--ins {
+  left: 632px;
+  width: 80px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--brand-dark);
+}
+
+.p11-c--self {
+  left: 724px;
+  width: 80px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--warn-text);
+}
+
+/* 「关联报告」列：基线与决议 §3 落位 x1080（表卡右缘 1040 之外），由右栏卡覆盖 */
+.p11-c--link {
+  left: 816px;
+  width: 180px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.p11-c--link.is-empty { color: var(--text-faint); }
+
+.p11-empty {
+  position: absolute;
+  left: 0;
+  top: 24px;
+  width: 776px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+/* ---------------- 分页（表卡底部） ---------------- */
+
+.p11-pager {
+  position: absolute;
+  left: 16px;
+  top: 726px;
+  width: 744px;
+  height: 28px;
+}
+
+.p11-info {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 28px;
+  line-height: 28px;
+  font-size: 11px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p11-pg {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.p11-pg .fh-pager__btn {
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.p11-pg .fh-pager__btn.is-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+
+.p11-pg .fh-pager__btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ---------------- 右上：月度堆叠卡 ---------------- */
+
+.p11-month {
+  position: absolute;
+  left: 792px;
+  top: 107px;
+  width: 360px;
+  height: 340px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p11-month__title {
+  position: absolute;
+  left: 15px;
+  top: 12px;
+  height: 19px;
+  line-height: 19px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p11-mchart {
+  position: absolute;
+  left: 15px;
+  top: 40px;
+  width: 328px;
+  height: 280px;
+}
+
+/* createStackBarChart 的月标签内联 font-size 为 11px（--fs-11），基线实测 10px */
+.p11-mchart .fh-chart__label { font-size: 10px !important; }
+
+.p11-legend {
+  position: absolute;
+  top: 258px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.p11-legend__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.p11-legend__text {
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ---------------- 右下：类别占比卡 ---------------- */
+
+.p11-ratio {
+  position: absolute;
+  left: 792px;
+  top: 461px;
+  width: 360px;
+  height: 330px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p11-ratio__title {
+  position: absolute;
+  left: 15px;
+  top: 12px;
+  height: 19px;
+  line-height: 19px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p11-rrow {
+  position: absolute;
+  left: 15px;
+  width: 328px;
+  height: 22px;
+}
+
+.p11-rrow__name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 22px;
+  line-height: 22px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p11-rrow__amount {
+  position: absolute;
+  right: 24px;
+  top: 0;
+  height: 22px;
+  line-height: 22px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p11-rrow__track {
+  position: absolute;
+  left: 68px;
+  top: 7px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg-field);
+  display: block;
+  overflow: hidden;
+}
+
+.p11-rrow__fill {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.p11-tip {
+  position: absolute;
+  left: 15px;
+  top: 234px;
+  width: 328px;
+  height: 32px;
+  padding: 0 0 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--bg-head);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--brand-dark);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p11-tip:hover { background: var(--bg-field); }
+
+/* ---------------- 记一笔弹窗表单 ---------------- */
+
+.p11-form { display: flex; flex-direction: column; gap: 12px; }
+.p11-form__row { display: flex; gap: 12px; }
+.p11-form__row > .fh-field { flex: 1 1 0; min-width: 0; }

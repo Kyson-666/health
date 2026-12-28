@@ -1,0 +1,364 @@
+/**
+ * P18c-2 移动端核对（#/verify/:jobId，无 tabbar）。
+ *
+ * 几何：右上「全部确认」64×28 r8 warn @310,52；页头 362×36 r10 @14,88 + 3 tab 118.66×30 @17/136/254,91；
+ *      提醒条 362×32 @14,134；指标行 362×53 @14,176/239/302；入库按钮 362×46 @14,391。
+ * 数据：GET /api/ai/jobs/:id。提交字段映射与桌面 P06 一致：
+ *      raw_name→indicator_raw、page→source_page、span→source_span。
+ * 错误态（job 不存在 / 未抽取 / 已入库）→ .fh-todo 可见 + ready=1，不 console.error。
+ */
+import { el } from '../../env.js';
+import { loadPageCss } from '../../css.js';
+import { ai as aiApi } from '../../api.js';
+import { numTrim } from '../../format.js';
+import { toastOk, toastWarn, toastError } from '../../components/toast.js';
+
+const DASH = '—';
+
+function parseDatePrefix(s) {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(s || '').trim());
+  return m ? m[1] : '';
+}
+
+function errorPanel(title, desc, hash) {
+  return el('div', { class: 'fh-todo mvf-error' }, [
+    el('div', { class: 'fh-todo__title', text: title }),
+    el('div', { class: 'fh-todo__desc', text: desc }),
+    el('div', { class: 'fh-todo__code', text: String(hash || '') }),
+  ]);
+}
+
+/* ------------------------------ 提交入参（同 P06） ------------------------------ */
+
+function buildRecordPayload(record) {
+  return {
+    category: record.category || '其他',
+    title: String(record.title || '').trim() || '未命名报告',
+    exam_item: record.exam_item || '',
+    visit_date: parseDatePrefix(record.visit_date),
+    hospital: record.hospital || '',
+    department: record.department || '',
+    doctor: record.doctor || '',
+    chief_complaint: record.chief_complaint || '',
+    findings: record.findings || '',
+    diagnosis: record.diagnosis || '',
+    treatment: record.treatment || '',
+    notes: record.notes || '',
+    next_visit_date: parseDatePrefix(record.next_visit_date),
+  };
+}
+
+function buildItemsPayload(items, checkedSet, record) {
+  return items.map((it, idx) => ({
+    indicator_raw: String(it.raw_name || it.std_name || it.indicator_name || `指标 ${idx + 1}`).trim() || `指标 ${idx + 1}`,
+    indicator_id: it.indicator_id || null,
+    value_num: it.value_num === undefined ? null : it.value_num,
+    value_text: it.value_text || '',
+    unit: it.unit || '',
+    ref_low: it.ref_low === undefined ? null : it.ref_low,
+    ref_high: it.ref_high === undefined ? null : it.ref_high,
+    ref_text: it.ref_text || (typeof it.ref === 'string' ? it.ref : ''),
+    flag: it.flag || 'normal',
+    abnormal_note: it.abnormal_note || '',
+    report_date: it.report_date || record.visit_date || '',
+    source_page: it.page === undefined ? null : it.page,
+    source_span: it.span === undefined ? null : it.span,
+    confidence: it.confidence === undefined ? null : it.confidence,
+    confirmed: checkedSet.has(idx) ? 1 : 0,
+  }));
+}
+
+function buildCostPayload(cost) {
+  if (!cost || typeof cost !== 'object') return null;
+  const total = Number(cost.amount_total) || 0;
+  const ins = Number(cost.amount_insurance) || 0;
+  const self = Number(cost.amount_self);
+  const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+  let amountSelf = Number.isFinite(self) ? self : round2(total - ins);
+  if (cost.valid === false || Math.abs((ins + amountSelf) - total) > 0.01) amountSelf = round2(total - ins);
+  return {
+    pay_date: cost.pay_date || '',
+    hospital: cost.hospital || '',
+    item: cost.item || 'AI 识别费用',
+    category: cost.category || '检查',
+    amount_total: total,
+    amount_insurance: ins,
+    amount_self: amountSelf,
+    pay_method: cost.pay_method || '',
+    invoice_no: cost.invoice_no || '',
+    note: cost.note || '',
+  };
+}
+
+/** 行底色：低置信/未归一 → danger-bg；中置信 → warn-bg；高置信 → 白 */
+function rowTone(it) {
+  if (it.band === 'red') return 'danger';
+  if (it.band === 'yellow') return 'warn';
+  if (it.needs_review) return 'warn';
+  return 'white';
+}
+
+const TONE_ORDER = { danger: 0, warn: 1, white: 2 };
+
+/**
+ * @param {{hash:string, params:{jobId:string}, query:object, navigate:Function}} ctx
+ * @returns {Promise<HTMLElement>}
+ */
+export async function render(ctx) {
+  await loadPageCss('/css/pages/m/m-verify.css');
+
+  const navigate = (ctx && typeof ctx.navigate === 'function') ? ctx.navigate : (h) => { location.hash = h; };
+  const root = el('div', { class: 'm-verify' });
+  const jobId = String((ctx && ctx.params && ctx.params.jobId) || '').trim();
+  const hash = String((ctx && ctx.hash) || '');
+
+  if (!jobId) {
+    root.appendChild(errorPanel('缺少识别任务编号', '地址里没有任务编号，请从「添加资料」重新上传。', hash));
+    return root;
+  }
+
+  let job = null;
+  try {
+    job = await aiApi.job(encodeURIComponent(jobId));
+  } catch (e) {
+    if (e && e.status === 404) {
+      root.appendChild(errorPanel('识别任务不存在', `未找到识别任务 #${jobId}，可能尚未创建或已被清理。`, hash));
+    } else {
+      console.warn('[m-verify] 识别任务加载失败：', e && e.message);
+      root.appendChild(errorPanel('识别任务加载失败', (e && e.message) || '未知错误', hash));
+    }
+    return root;
+  }
+
+  const draft = (job && job.draft && typeof job.draft === 'object' && !Array.isArray(job.draft)) ? job.draft : {};
+  const items = Array.isArray(draft.items) ? draft.items : [];
+  const record = (draft.record && typeof draft.record === 'object' && !Array.isArray(draft.record)) ? draft.record : {};
+  const cost = (draft.cost && typeof draft.cost === 'object' && !Array.isArray(draft.cost)) ? draft.cost : null;
+
+  if (draft.committed) {
+    root.appendChild(errorPanel('该任务已确认入库', `识别结果已确认入库（病历 #${draft.record_id ?? DASH}），无需重复核对。`, hash));
+    return root;
+  }
+  if (job.status === 'failed') {
+    root.appendChild(errorPanel('识别失败', job.error || '识别任务执行失败，请返回「添加资料」重新上传。', hash));
+    return root;
+  }
+  if (!items.length || !record.title || job.stage !== 'ready') {
+    const stageText = job.stage ? `${job.stage}（已完成 ${Number(job.pages_done) || 0}/${Number(job.pages_total) || 0} 页）` : '未知';
+    root.appendChild(errorPanel('尚未完成抽取', `该识别任务尚未产出可核对的抽取结果，当前阶段：${stageText}。`, hash));
+    return root;
+  }
+
+  const files = Array.isArray(job.files) ? job.files : [];
+  const lowCount = items.filter((it) => it.needs_review || it.band === 'yellow' || it.band === 'red').length;
+  const highCount = items.filter((it) => rowTone(it) === 'white').length;
+  const costCount = cost ? 1 : 0;
+
+  /* ================= 头部 ================= */
+  const backBtn = el('button', { class: 'mvf-back', type: 'button', 'aria-label': '返回' }, ['‹']);
+  backBtn.addEventListener('click', () => navigate('#/records'));
+  root.appendChild(backBtn);
+  root.appendChild(el('div', { class: 'mvf-title', text: '核对识别结果' }));
+
+  const btnAll = el('button', { class: 'mvf-all', type: 'button', text: '全部确认' });
+  root.appendChild(btnAll);
+
+  /* ================= 3 个 tab [17/136/254,91] ================= */
+  const tabs = [
+    { key: 'items', label: `指标 ${items.length}` },
+    { key: 'record', label: '病历字段' },
+    { key: 'cost', label: `费用 ${costCount}` },
+  ];
+  let activeTab = 'items';
+  const head = el('div', { class: 'mvf-head', 'data-name': '页头卡' });
+  const tabBtns = tabs.map((t, i) => {
+    const b = el('button', {
+      class: `mvf-tab mvf-tab--${i + 1}${i === 0 ? ' is-active' : ''}`,
+      type: 'button',
+      text: t.label,
+    });
+    b.addEventListener('click', () => setTab(t.key));
+    head.appendChild(b);
+    return { key: t.key, btn: b };
+  });
+  root.appendChild(head);
+
+  /* ================= 提醒条 ================= */
+  root.appendChild(el('div', {
+    class: 'mvf-warn',
+    'data-name': '提醒条',
+    text: `${lowCount} 项低置信，优先核对；点数值可定位原件`,
+  }));
+
+  /* ================= 指标 3 行 ================= */
+  const sorted = items.map((it, idx) => ({ it, idx }))
+    .sort((a, b) => (TONE_ORDER[rowTone(a.it)] - TONE_ORDER[rowTone(b.it)]) || (a.idx - b.idx));
+  const shown = sorted.slice(0, 3);
+  const restCount = Math.max(0, items.length - shown.length);
+  const restHigh = Math.max(0, highCount - shown.filter((s) => rowTone(s.it) === 'white').length);
+
+  const confirmed = new Set();
+  const rowEls = [];
+  const rowsBox = el('div');
+  root.appendChild(rowsBox);
+  shown.forEach((entry, i) => {
+    const it = entry.it;
+    const tone = rowTone(it);
+    const page = Number(it.page);
+    const hasPage = Number.isInteger(page) && page >= 1;
+    const locText = hasPage ? `定位原文 P${page}` : '无原文定位';
+    const value = it.value_num !== null && it.value_num !== undefined && it.value_num !== ''
+      ? numTrim(it.value_num)
+      : (String(it.value_text || '').trim() || DASH);
+    const unit = it.unit ? ` ${it.unit}` : '';
+    const refText = String(it.ref_text || (typeof it.ref === 'string' ? it.ref : '') || '').trim();
+    const flagDanger = it.flag === 'high' || it.flag === 'low';
+
+    const row = el('button', {
+      class: `mvf-row${tone === 'danger' ? ' mvf-row--danger' : (tone === 'warn' ? ' mvf-row--warn' : '')}`,
+      type: 'button',
+      'data-name': '指标行',
+      style: { top: `${132 + i * 63}px` },
+    }, [
+      el('span', { class: 'mvf-row__n', text: it.raw_name || it.std_name || it.indicator_name || `指标 ${entry.idx + 1}`, title: it.raw_name || '' }),
+      el('span', { class: 'mvf-row__loc', text: tone === 'white' ? `${locText} · 高置信` : locText }),
+    ]);
+    if (tone === 'warn') {
+      row.appendChild(el('span', { class: 'mvf-row__badge', text: it.needs_review ? '中置信' : '待核对' }));
+    } else if (tone === 'danger') {
+      row.appendChild(el('span', {
+        class: 'mvf-row__badge mvf-row__badge--danger',
+        text: it.indicator_id ? '低置信' : '字典未命中',
+      }));
+    }
+    row.appendChild(el('span', { class: `mvf-row__v${flagDanger ? '' : ' is-normal'}`, text: `${value}${unit}` }));
+    if (refText) row.appendChild(el('span', { class: 'mvf-row__r', text: `参考 ${refText}` }));
+    const okDot = el('span', { class: 'mvf-row__ok' });
+    row.appendChild(okDot);
+    row.addEventListener('click', () => {
+      if (confirmed.has(entry.idx)) { confirmed.delete(entry.idx); okDot.classList.remove('is-on'); }
+      else { confirmed.add(entry.idx); okDot.classList.add('is-on'); }
+      refreshCommitText();
+    });
+    rowEls.push({ entry, okDot });
+    rowsBox.appendChild(row);
+  });
+
+  if (restCount > 0) {
+    root.appendChild(el('div', {
+      class: 'mvf-more',
+      text: `… 其余 ${restCount} 项（${restHigh} 项高置信）`,
+    }));
+  }
+
+  /* ================= 其它两个 tab 的面板 ================= */
+  const panelBox = el('div', { style: { display: 'none' } });
+  root.appendChild(panelBox);
+
+  function paintPanel() {
+    panelBox.textContent = '';
+    if (activeTab === 'items') { panelBox.style.display = 'none'; return; }
+    panelBox.style.display = '';
+    const kv = (k, v) => el('div', { class: 'mvf-kv' }, [
+      el('span', { class: 'mvf-kv__k', text: k }),
+      el('span', { class: 'mvf-kv__v', text: String(v ?? '') || DASH }),
+    ]);
+    if (activeTab === 'record') {
+      panelBox.appendChild(el('div', { class: 'mvf-panel' }, [
+        kv('标题', record.title),
+        kv('分类', record.category),
+        kv('就诊日期', record.visit_date),
+        kv('医院', record.hospital),
+        kv('科室', record.department),
+        kv('发现', record.findings),
+        kv('结论', record.diagnosis),
+        kv('处理', record.treatment),
+        kv('下次复查', record.next_visit_date),
+        kv('附件', files.map((f) => f.original_name).join('、')),
+      ]));
+    } else {
+      panelBox.appendChild(el('div', { class: 'mvf-panel' }, [
+        kv('项目', cost ? cost.item : '未识别到费用'),
+        kv('分类', cost ? cost.category : ''),
+        kv('支付日期', cost ? cost.pay_date : ''),
+        kv('医院', cost ? cost.hospital : ''),
+        kv('总额', cost ? `${numTrim(cost.amount_total)} 元` : ''),
+        kv('医保', cost ? `${numTrim(cost.amount_insurance)} 元` : ''),
+        kv('自付', cost ? `${numTrim(cost.amount_self)} 元` : ''),
+      ]));
+    }
+  }
+
+  function setTab(key) {
+    activeTab = key;
+    for (const t of tabBtns) t.btn.classList.toggle('is-active', t.key === key);
+    rowsBox.style.display = key === 'items' ? '' : 'none';
+    paintPanel();
+  }
+
+  /* ================= 入库按钮 [14,391,362,46] ================= */
+  const commitBtn = el('button', { class: 'mvf-commit', type: 'button' });
+  root.appendChild(commitBtn);
+  function refreshCommitText() {
+    commitBtn.textContent = `确认入库（已核对 ${confirmed.size} / ${items.length}）`;
+  }
+  refreshCommitText();
+
+  // 页脚提示 / 错误信息（流内，y > 400 空白区）
+  const foot = el('div', { class: 'mvf-flow' });
+  root.appendChild(foot);
+  const footMsg = el('div', { class: 'mvf-kv', style: { margin: '0 14px', padding: '0' } }, [
+    el('span', { class: 'mvf-kv__k', text: '任务' }),
+    el('span', { class: 'mvf-kv__v', text: `#${job.id} · ${job.stage} · 共 ${Number(job.pages_total) || 0} 页` }),
+  ]);
+  foot.appendChild(footMsg);
+
+  let busy = false;
+  const setBusy = (v) => {
+    busy = v;
+    commitBtn.disabled = v;
+    btnAll.disabled = v;
+  };
+
+  btnAll.addEventListener('click', () => {
+    if (busy) return;
+    const allOn = confirmed.size === items.length;
+    if (allOn) {
+      confirmed.clear();
+      for (const r of rowEls) r.okDot.classList.remove('is-on');
+    } else {
+      items.forEach((_, idx) => confirmed.add(idx));
+      for (const r of rowEls) r.okDot.classList.add('is-on');
+    }
+    refreshCommitText();
+  });
+
+  commitBtn.addEventListener('click', async () => {
+    if (busy) return;
+    setBusy(true);
+    const set = new Set([...confirmed].filter((i) => i < items.length));
+    const payload = {
+      record: buildRecordPayload(record),
+      items: buildItemsPayload(items, set, record),
+      cost: buildCostPayload(cost),
+      attach_file_ids: files.map((f) => f.id),
+    };
+    try {
+      const res = await aiApi.commit(job.id, payload);
+      toastOk('已确认入库，正在打开病历详情');
+      setBusy(false);
+      navigate(`#/records/${res.record_id}`);
+    } catch (e) {
+      const msg = (e && e.message) || '确认入库失败';
+      console.warn('[m-verify] 确认入库失败：', msg);
+      toastError(msg);
+      const box = el('div', { class: 'mvf-msg', text: `确认入库失败：${msg}` });
+      foot.appendChild(box);
+      setBusy(false);
+    }
+  });
+
+  return root;
+}
+
+export default { render };

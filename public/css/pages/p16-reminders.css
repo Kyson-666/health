@@ -1,0 +1,138 @@
+/*
+ * P16 复诊提醒（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
+ * 三段卡（全 BIG）：红 [0,0,1152,230] danger-bg、橙 [0,244,1152,169] warn-bg、保单 [0,427,1152,364] policy-bg；
+ * 行 1120×53 r8 白底 @padding box (15,40) 步进 61；
+ * 行内：标题 12px/500 @+12,+12、meta 10px faint @+12,+30、日期 11px 右对齐 @+20.5、
+ * 「问 AI」44×28 r6 @+1064,+12.5 / 「查看保单」64×28 r6 @+1044,+12.5。
+ */
+
+.p16 {
+  position: relative;
+  width: 1152px;
+  height: 791px;
+}
+
+.p16-sec {
+  position: absolute;
+  left: 0;
+  width: 1152px;
+  border-radius: 10px;
+}
+
+.p16-sec--red { background: var(--danger-bg); border: 1px solid #F3C6C6; }
+.p16-sec--orange { background: var(--warn-bg); border: 1px solid #F3DFB8; }
+.p16-sec--policy { background: var(--policy-bg); border: 1px solid #C7D7F5; }
+
+.p16-sec__h {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  height: 19px;
+  line-height: 19px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.p16-sec__h--red { color: var(--danger-text); }
+.p16-sec__h--orange { color: var(--warn-deep); }
+.p16-sec__h--policy { color: var(--policy); }
+
+.p16-row {
+  position: absolute;
+  left: 15px;
+  width: 1120px;
+  height: 53px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.p16-row__t {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  height: 17px;
+  line-height: 17px;
+  max-width: 780px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p16-row__s {
+  position: absolute;
+  left: 12px;
+  top: 30px;
+  height: 14px;
+  line-height: 14px;
+  max-width: 780px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p16-row__d {
+  position: absolute;
+  top: 20.5px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.p16-row__d--red { right: 79px; color: var(--danger); }
+.p16-row__d--orange { right: 79px; color: var(--warn-text); }
+.p16-row__d--policy { right: 99px; color: var(--policy); }
+
+.p16-btn {
+  position: absolute;
+  top: 12.5px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p16-btn--ai { left: 1064px; width: 44px; }
+.p16-btn--red { background: var(--brand); color: #fff; }
+.p16-btn--red:hover { background: #0B6479; }
+.p16-btn--orange { background: #FFF3D6; border: 1px solid #F3DFB8; color: var(--warn-deep); }
+.p16-btn--orange:hover { background: #FFE9BE; }
+
+.p16-btn--policy {
+  left: 1044px;
+  width: 64px;
+  background: var(--policy-bg);
+  color: var(--policy);
+}
+
+.p16-btn--policy:hover { background: #E0EAFF; }
+
+.p16-none {
+  position: absolute;
+  left: 15px;
+  top: 40px;
+  width: 1120px;
+  height: 53px;
+  line-height: 53px;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-faint);
+}

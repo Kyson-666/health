@@ -18,4 +18,12 @@
   6. 上游表增量扩展列：records(department/exam_item/source/ai_confidence/verified)、files(doc_kind/sha256/page_count)
   7. 目录结构按职责拆分（src/ 下 config / db / migrations / http / static / fts / routes / util）
 
+第三方组件（随镜像分发，未计入 npm 依赖）：
+  - pdf.js（pdfjs-dist 4.10.38，Apache-2.0，Copyright Mozilla Foundation）
+    文件：public/vendor/pdf.min.mjs、public/vendor/pdf.worker.min.mjs
+    许可全文：public/vendor/pdfjs-LICENSE.txt
+    用途：浏览器端渲染 PDF 页图（原件预览 + AI 转录页图），服务端不引入任何 PDF 依赖
+  - Ardot 原型导出的字体子集（public/fonts/*.woff2，10 个 woff2）
+    用途：与高保真原型一致的界面字体渲染
+
 本项目同样以 MIT 许可发布。

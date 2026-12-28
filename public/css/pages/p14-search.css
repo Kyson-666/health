@@ -1,0 +1,425 @@
+/*
+ * P14 全局搜索（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
+ * 筛选条 [0,0,1152,40] r10 白底 + 1px border；指标卡 [0,56,1152,205]；病历卡 [0,273,1152,189]；
+ * 底部两卡 570×122 @(0,474) / (582,474)。子元素坐标均为「相对卡片 padding box」的基线值 −1px 补偿。
+ */
+
+.p14 {
+  position: relative;
+  width: 1152px;
+  height: 791px;
+}
+
+/* ---------------- 筛选条 ---------------- */
+
+.p14-tabs {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1152px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p14-tab {
+  position: absolute;
+  top: 0;
+  height: 38px;
+  line-height: 38px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p14-tab.is-active {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.p14-tab:hover { color: var(--brand); }
+
+/* ---------------- 卡片骨架 ---------------- */
+
+.p14-card {
+  position: absolute;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p14-card--ind { left: 0; top: 56px; width: 1152px; height: 205px; }
+.p14-card--rec { left: 0; top: 273px; width: 1152px; height: 189px; }
+.p14-card--cost { left: 0; top: 474px; width: 570px; height: 122px; }
+.p14-card--attach { left: 582px; top: 474px; width: 570px; height: 122px; }
+
+.p14-sec-head {
+  position: absolute;
+  left: 15px;
+  top: 14px;
+  width: 1120px;
+  height: 19px;
+}
+
+.p14-card--cost .p14-sec-head,
+.p14-card--attach .p14-sec-head { width: 538px; }
+
+.p14-sec-title {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 19px;
+  line-height: 19px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p14-sec-more {
+  position: absolute;
+  right: 4px;
+  top: 1px;
+  height: 16px;
+  line-height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--brand);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p14-sec-more:hover { text-decoration: underline; }
+
+/* ---------------- 指标分组 ---------------- */
+
+.p14-ind-row.is-first {
+  position: absolute;
+  left: 15px;
+  top: 42px;
+  width: 1120px;
+  height: 56px;
+  border-radius: 8px;
+  background: var(--bg-head);
+}
+
+.p14-ind-name {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  height: 17px;
+  line-height: 17px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 700px;
+}
+
+.p14-ind-hist {
+  position: absolute;
+  left: 14px;
+  top: 31px;
+  height: 13px;
+  line-height: 13px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 840px;
+}
+
+.p14-ind-value {
+  position: absolute;
+  left: 866px;
+  top: 19.5px;
+  height: 17px;
+  line-height: 17px;
+  font-family: var(--font-num);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.p14-ind-trend {
+  position: absolute;
+  left: 1080px;
+  top: 22px;
+  height: 16px;
+  line-height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--brand);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p14-ind-trend:hover { text-decoration: underline; }
+
+/* 首行右侧的胶囊装饰（基线块 [1232,199,120,26] r13 bg-chip） */
+.p14-go-pill {
+  position: absolute;
+  left: 967px;
+  top: 57px;
+  width: 120px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--bg-chip);
+}
+
+.p14-ind-plain {
+  position: absolute;
+  left: 0;
+  width: 1150px;
+  height: 36px;
+}
+
+.p14-ind-name2 {
+  position: absolute;
+  left: 21px;
+  top: 0;
+  height: 17px;
+  line-height: 17px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+
+.p14-ind-val2 {
+  position: absolute;
+  left: 293px;
+  top: 0;
+  height: 13px;
+  line-height: 13px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p14-ind-flag {
+  position: absolute;
+  left: 1045px;
+  top: 0.5px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.p14-ind-locate {
+  position: absolute;
+  left: 1079px;
+  top: 0.5px;
+  height: 16px;
+  line-height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--brand);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p14-ind-locate:hover { text-decoration: underline; }
+
+.p14-c--danger { color: var(--danger); }
+.p14-c--warn { color: var(--warn-text); }
+.p14-c--brand-dark { color: var(--brand-dark); }
+.p14-c--primary { color: var(--text-primary); }
+
+/* ---------------- 病历命中行 ---------------- */
+
+.p14-hit {
+  position: absolute;
+  left: 15px;
+  width: 1120px;
+  height: 61px;
+  border-radius: 8px;
+  background: #FFFDF5;
+  border: 1px solid #F3DFB8;
+  cursor: pointer;
+}
+
+.p14-hit:hover { border-color: var(--warn); }
+
+.p14-hit-title {
+  position: absolute;
+  left: 13px;
+  top: 11px;
+  height: 19px;
+  line-height: 19px;
+  max-width: 900px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p14-hit-meta {
+  position: absolute;
+  right: 19px;
+  top: 13px;
+  height: 14px;
+  line-height: 14px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p14-hit-snip {
+  position: absolute;
+  left: 13px;
+  top: 36px;
+  width: 1092px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p14-hl {
+  background: #FFF3D6;
+  color: var(--warn-text);
+  font-weight: 700;
+  border-radius: 2px;
+}
+
+/* ---------------- 底部两卡（费用 / 保单与附件） ---------------- */
+
+.p14-crow,
+.p14-arow {
+  position: absolute;
+  left: 15px;
+  width: 538px;
+  height: 17px;
+  cursor: pointer;
+}
+
+.p14-cname,
+.p14-aname {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 17px;
+  line-height: 17px;
+  max-width: 420px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p14-camt {
+  position: absolute;
+  right: 8px;
+  top: 0.5px;
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p14-ameta {
+  position: absolute;
+  right: 28px;
+  top: 0.5px;
+  height: 14px;
+  line-height: 14px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p14-adl {
+  position: absolute;
+  right: 11px;
+  top: 0;
+  height: 16px;
+  line-height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+.p14-adl:hover { text-decoration: underline; }
+
+/* ---------------- 空 / 提示 ---------------- */
+
+.p14-none {
+  position: absolute;
+  left: 0;
+  top: 64px;
+  width: 100%;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.p14-hint {
+  position: absolute;
+  left: 0;
+  top: 80px;
+  width: 1152px;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--text-faint);
+}

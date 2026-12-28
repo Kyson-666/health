@@ -1,0 +1,310 @@
+/*
+ * M4 打印版式（设计决议 §2）。
+ *
+ * 全部规则包在 @media print { } 内，屏幕渲染零影响。
+ * 目标：A4 单栏、白底黑字、字号 ≥10pt、链接不显示 URL；
+ * P07 病历详情打印版含：头卡信息（成员/日期/机构/分类/状态）、诊断结论、
+ * 异常指标表（含表头）、报告原文、关联费用、附件清单（文件名+大小）。
+ */
+@media print {
+  @page { size: A4; margin: 12mm 12mm 14mm; }
+
+  /* ---------------- 全局：A4 单栏、白底黑字 ---------------- */
+  html, body {
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 11pt !important;
+  }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+  #app { min-height: auto !important; }
+  .app-canvas { display: block !important; width: auto !important; min-height: auto !important; background: #fff !important; }
+  .app-main { display: block !important; min-height: auto !important; height: auto !important; background: #fff !important; }
+  .app-content {
+    display: block !important;
+    height: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #fff !important;
+  }
+  .app-bare { min-height: auto !important; background: #fff !important; }
+
+  /* 移动外壳：打印时解除整屏锁定，内容随纸面纵向流动；
+     壳层保留 overflow:hidden 以裁剪屏幕基线有意保留的横向溢出装饰卡（打印不产生横向溢出） */
+  .m-shell { height: auto !important; overflow: hidden !important; }
+  .m-scroll { overflow: visible !important; }
+
+  /* ---------------- 隐藏交互控件 ---------------- */
+  .app-sidebar,
+  .app-topbar,
+  .app-topbar__hairline,
+  .m-tabbar,
+  .m-statusbar,
+  .fh-toasts,
+  .fh-modal,
+  .fh-btn,
+  .p07-btn,
+  .mrd-btn,
+  .mrd-dl,
+  .p05-queue,
+  .p05-steps,
+  .p05-mode,
+  .p05-drop,
+  .p05-file,
+  .p05-slot {
+    display: none !important;
+  }
+  a[href]::after { content: none !important; }
+
+  /* ---------------- P07 病历详情：单栏纵向重排 ---------------- */
+  .p07 {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+  }
+  .p07-hero {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 3px 32px !important;
+    padding: 8px 0 !important;
+    border: 1px solid #999 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .p07-mi { position: static !important; }
+  .p07-mi__l {
+    display: inline !important;
+    height: auto !important;
+    line-height: 1.2 !important;
+    font-size: 10pt !important;
+    color: #555 !important;
+  }
+  .p07-mi__v {
+    display: inline !important;
+    margin: 0 0 0 6px !important;
+    height: auto !important;
+    line-height: 1.2 !important;
+    font-size: 10.5pt !important;
+    max-width: none !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    color: #000 !important;
+  }
+  .p07-mi__v.is-ok { color: #1a6a6b !important; }
+  .p07-mi__v.is-warn { color: #8a5a00 !important; }
+
+  .p07-card {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 0 10px !important;
+    border: 1px solid #999 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .p07-card__title {
+    position: static !important;
+    display: block !important;
+    height: auto !important;
+    line-height: 1.3 !important;
+    font-size: 12pt !important;
+    margin-bottom: 6px !important;
+    color: #000 !important;
+    white-space: normal !important;
+  }
+  .p07-cardlink, .p07-ablink, .p07-srclink, .p07-ar__dl { display: none !important; }
+
+  /* 诊断结论 */
+  .p07-dx {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 0 6px !important;
+    line-height: 1.5 !important;
+    font-size: 10.5pt !important;
+    color: #000 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+
+  /* 异常指标表：还原为真实表格结构，表头跨页重复 */
+  .p07-card--ab { display: table !important; width: 100% !important; }
+  .p07-thead {
+    position: static !important;
+    display: table-header-group !important;
+    width: auto !important;
+    height: auto !important;
+    background: #eee !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .p07-th {
+    position: static !important;
+    display: table-cell !important;
+    height: auto !important;
+    line-height: 1.4 !important;
+    font-size: 10pt !important;
+    color: #333 !important;
+    white-space: normal !important;
+    padding: 4px 8px !important;
+    border: 1px solid #ccc !important;
+  }
+  .p07-tr {
+    position: static !important;
+    display: table-row !important;
+    width: auto !important;
+    height: auto !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .p07-tr::before { display: none !important; }
+  .p07-td {
+    position: static !important;
+    display: table-cell !important;
+    width: auto !important;
+    height: auto !important;
+    line-height: 1.4 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    padding: 4px 8px !important;
+    border: 1px solid #ccc !important;
+    font-size: 10pt !important;
+    color: #000 !important;
+  }
+  .p07-td--name { font-weight: 600 !important; }
+  .p07-td--val { font-size: 10.5pt !important; color: #a00 !important; }
+  .p07-td--trend { font-size: 10pt !important; color: #333 !important; }
+
+  /* 报告原文 */
+  .p07-find {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    font-size: 10pt !important;
+    line-height: 1.5 !important;
+    color: #000 !important;
+    white-space: pre-wrap !important;
+    overflow: visible !important;
+  }
+
+  /* 关联费用 */
+  .p07-cr {
+    position: static !important;
+    display: flex !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 0 6px !important;
+    align-items: center !important;
+  }
+  .p07-cr__n {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    font-size: 10pt !important;
+    color: #000 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+  .p07-cr__a {
+    flex: 0 0 auto !important;
+    margin-left: 8px !important;
+    font-size: 10.5pt !important;
+    color: #000 !important;
+    white-space: nowrap !important;
+  }
+  .p07-sum {
+    position: static !important;
+    display: flex !important;
+    width: auto !important;
+    height: auto !important;
+    border-top: 1px solid #999 !important;
+    padding-top: 6px !important;
+    margin-top: 4px !important;
+    align-items: center !important;
+  }
+  .p07-sum__l {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    font-size: 10pt !important;
+    color: #000 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+  .p07-sum__a {
+    flex: 0 0 auto !important;
+    margin-left: 8px !important;
+    font-size: 11pt !important;
+    color: #000 !important;
+    white-space: nowrap !important;
+  }
+
+  /* 附件清单 */
+  .p07-ar {
+    position: static !important;
+    display: flex !important;
+    align-items: center !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 0 6px !important;
+    padding: 6px 8px !important;
+    border: 1px solid #999 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .p07-ar__ico {
+    position: static !important;
+    width: 16px !important;
+    height: 16px !important;
+    flex: 0 0 auto !important;
+  }
+  .p07-ar__name {
+    position: static !important;
+    flex: 1 1 auto !important;
+    max-width: none !important;
+    font-size: 10pt !important;
+    color: #000 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+  .p07-ar__size {
+    position: static !important;
+    flex: 0 0 auto !important;
+    margin-left: 8px !important;
+    font-size: 10pt !important;
+    color: #555 !important;
+    white-space: nowrap !important;
+  }
+
+  .p07-empty {
+    position: static !important;
+    display: block !important;
+    height: auto !important;
+    margin: 4px 0 !important;
+    font-size: 10pt !important;
+    color: #555 !important;
+    white-space: normal !important;
+  }
+
+  /* 其它页（非 P07）打印时：去掉卡片阴影与背景，只留文字 */
+  .fh-card, .p07-card { box-shadow: none !important; }
+  .fh-todo { background: #fff !important; }
+}

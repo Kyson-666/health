@@ -1,0 +1,136 @@
+/*
+ * P18h-1 移动端家庭成员列表（m-members，无 tabbar）。
+ * top 值 = 基线绝对坐标 − 44（.m-scroll 起点在 44px 状态栏之下）。
+ */
+
+.m-members {
+  position: relative;
+  width: 390px;
+  height: 800px;
+  color: var(--text-primary);
+}
+
+/* ---------- 页头 ---------- */
+.mmb-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 390px;
+  height: 32px;
+}
+.mmb-head__t {
+  position: absolute;
+  left: 16px;
+  top: 5px;
+  font-size: var(--fs-17);
+  font-weight: 700;
+  line-height: 22px;
+  color: var(--text-primary);
+}
+.mmb-add {
+  position: absolute;
+  right: 30px;
+  top: 8px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+/* ---------- 成员卡 362×76 r12 白底（top 由 JS 内联：44 + i*86） ---------- */
+.mmb-card {
+  position: absolute;
+  left: 14px;
+  width: 362px;
+  height: 76px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+  display: block;
+}
+.mmb-avatar {
+  position: absolute;
+  left: 14px;
+  top: 18px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: var(--fs-16);
+  font-weight: 700;
+}
+.mmb-avatar__c { line-height: 1; }
+.mmb-card__name {
+  position: absolute;
+  left: 66px;
+  top: 12px;
+  max-width: 200px;
+  font-size: var(--fs-14);
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mmb-card__sub {
+  position: absolute;
+  left: 66px;
+  top: 33px;
+  max-width: 200px;
+  font-size: var(--fs-10);
+  line-height: 12px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mmb-card__tag {
+  position: absolute;
+  left: 66px;
+  top: 49px;
+  max-width: 200px;
+  font-size: var(--fs-10);
+  line-height: 12px;
+  color: var(--warn-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mmb-card__meta {
+  position: absolute;
+  right: 24px;
+  top: 17px;
+  font-family: var(--font-num);
+  font-size: var(--fs-10);
+  font-weight: 500;
+  line-height: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.mmb-card__chev {
+  position: absolute;
+  right: 8px;
+  top: 24px;
+  font-family: var(--font-num);
+  font-size: var(--fs-18);
+  font-weight: 500;
+  line-height: 22px;
+  color: #BFCFD4;
+}
+
+.mmb-none {
+  position: absolute;
+  left: 14px;
+  top: 60px;
+  width: 362px;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+}

@@ -1,0 +1,134 @@
+/*
+ * P18i-2 移动端登录（m-login，bare 路由，无外壳 / 无状态栏占位）。
+ * 本页 CSS 直接使用基线绝对坐标（根元素从视口 0,0 开始）。
+ */
+
+.m-login {
+  position: relative;
+  width: 390px;
+  height: 844px;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+/* ---------- logo 36×36 r10 brand @28,60 ---------- */
+.mlg-logo {
+  position: absolute;
+  left: 28px;
+  top: 60px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-10);
+  background: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mlg-logo__ico { display: flex; }
+
+.mlg-title {
+  position: absolute;
+  left: 74px;
+  top: 64px;
+  font-size: var(--fs-18);
+  font-weight: 700;
+  line-height: 24px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.mlg-sub {
+  position: absolute;
+  left: 28px;
+  top: 108px;
+  font-size: var(--fs-12);
+  line-height: 16px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.mlg-label {
+  position: absolute;
+  left: 28px;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.mlg-label--pw { top: 152px; }
+.mlg-label--un { top: 235px; }
+
+/* ---------- 两输入框 334×46 r10 白底 @28,176 / @28,259 ---------- */
+.mlg-input {
+  position: absolute;
+  left: 28px;
+  width: 334px;
+  height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  font-family: var(--font-num);
+  font-size: var(--fs-14);
+  color: var(--text-primary);
+  outline: none;
+}
+.mlg-input--pw { top: 176px; }
+.mlg-input--un { top: 259px; }
+.mlg-input::placeholder {
+  font-family: var(--font-ui);
+  color: var(--text-faint);
+}
+.mlg-input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* ---------- 登录按钮 334×48 r12 brand @28,319 ---------- */
+.mlg-btn {
+  position: absolute;
+  left: 28px;
+  top: 319px;
+  width: 334px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-12);
+  background: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.mlg-btn:disabled { opacity: 0.7; }
+.mlg-btn__t {
+  font-family: var(--font-ui);
+  font-size: var(--fs-15);
+  font-weight: 500;
+  line-height: 20px;
+  color: #fff;
+  letter-spacing: 2px;
+}
+
+/* ---------- 错误提示 / 脚注 ---------- */
+.mlg-err {
+  position: absolute;
+  left: 28px;
+  top: 374px;
+  width: 334px;
+  min-height: 16px;
+  font-size: var(--fs-12);
+  line-height: 16px;
+  color: var(--danger);
+  text-align: center;
+}
+.mlg-foot {
+  position: absolute;
+  left: 28px;
+  top: 382px;
+  width: 334px;
+  font-size: var(--fs-10);
+  line-height: 14px;
+  color: var(--text-faint);
+  text-align: center;
+  white-space: nowrap;
+}
+.m-login.is-error .mlg-foot { top: 404px; }

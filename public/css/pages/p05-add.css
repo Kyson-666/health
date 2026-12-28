@@ -1,0 +1,502 @@
+/*
+ * P05 添加资料（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
+ * 队列区固定 3 槽（272px）+「下一步」钉在 y=442：空态渲染 3 个占位槽 + 2 条空轨道，
+ * 有文件时槽位被真实队列项（有进度条 82 高 / 无进度条 72 高，间距 12）替换，几何一致。
+ */
+
+.p05 {
+  position: relative;
+  width: 1152px;
+  height: 791px;
+}
+
+/* ---------------- 步骤条 [264,85,1152,24] ---------------- */
+
+.p05-steps {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1152px;
+  height: 24px;
+}
+
+.p05-step {
+  position: absolute;
+  top: 0;
+  height: 24px;
+  display: flex;
+  align-items: center;
+}
+
+.p05-step--1 { left: 0; }
+.p05-step--2 { left: 171px; }
+.p05-step--3 { left: 355px; }
+
+.p05-step__dot {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.p05-step.is-on .p05-step__dot { background: var(--brand); }
+
+.p05-step__n {
+  font-family: var(--font-num);
+  font-size: var(--fs-12);
+  font-weight: 700;
+  line-height: 24px;
+  color: var(--text-muted);
+}
+
+.p05-step.is-on .p05-step__n { color: #fff; }
+
+.p05-step__t {
+  margin-left: 8px;
+  font-size: var(--fs-13);
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p05-step.is-on .p05-step__t {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.p05-steparrow {
+  position: absolute;
+  top: 8px;
+  width: 24px;
+  height: 8px;
+  color: var(--text-faint);
+  display: inline-flex;
+}
+
+.p05-steparrow--1 { left: 135px; }
+.p05-steparrow--2 { left: 319px; }
+
+/* ---------------- 成员选择卡 [264,125,776,89] ---------------- */
+
+.p05-members {
+  position: absolute;
+  left: 0;
+  top: 40px;
+  width: 776px;
+  height: 89px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p05-members__t {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  height: 19px;
+  line-height: 19px;
+  font-size: var(--fs-13);
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p05-chips {
+  position: absolute;
+  left: 15px;
+  top: 42px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.p05-chip {
+  height: 32px;
+  min-width: 64px;
+  padding: 0 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-17);
+  background: var(--bg-field);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p05-chip.is-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+
+.p05-chip--ai { padding: 0 13px; }
+
+/* ---------------- 拖拽区 [264,226,776,575] ---------------- */
+
+.p05-drop {
+  position: absolute;
+  left: 0;
+  top: 141px;
+  width: 776px;
+  height: 575px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+  border: 1.5px solid var(--brand);
+  cursor: pointer;
+}
+
+/* 拖拽高亮：只改描边色，不改尺寸 */
+.p05-drop.is-drag { border-color: #0B6479; }
+
+.p05-upi {
+  position: absolute;
+  left: 359px;
+  top: 202px;
+  width: 56px;
+  height: 56px;
+  display: block;
+}
+
+.p05-upi__box {
+  position: absolute;
+  left: 8px;
+  top: 10px;
+  width: 40px;
+  height: 36px;
+  border-radius: var(--r-6);
+  background: var(--bg-chip);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.p05-drop__t {
+  position: absolute;
+  left: 0;
+  top: 272px;
+  width: 774px;
+  text-align: center;
+  font-size: var(--fs-15);
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p05-drop__s {
+  position: absolute;
+  left: 0;
+  top: 305px;
+  width: 774px;
+  text-align: center;
+  font-size: var(--fs-12);
+  line-height: 17px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p05-drop__btn {
+  position: absolute;
+  left: 341px;
+  top: 333px;
+  width: 92px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-8);
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.p05-drop__btn:hover { background: #0B6479; }
+
+/* ---------------- 底部模式卡 [264,813,382,63] / [658,813,382,63] ---------------- */
+
+.p05-mode {
+  position: absolute;
+  left: 0;
+  top: 728px;
+  width: 776px;
+  height: 63px;
+}
+
+.p05-mode__card {
+  position: absolute;
+  top: 0;
+  width: 382px;
+  height: 63px;
+  padding: 0;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-ui);
+}
+
+.p05-mode__card--ai { left: 0; }
+.p05-mode__card--man { left: 394px; }
+
+.p05-mode__card.is-active { border: 2px solid var(--brand); }
+.p05-mode__card.is-idle { border: 1px solid var(--border); }
+
+.p05-mode__t {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  height: 19px;
+  line-height: 19px;
+  font-size: var(--fs-13);
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p05-mode__t.is-on { color: var(--brand); }
+
+.p05-mode__s {
+  position: absolute;
+  left: 12px;
+  top: 35px;
+  height: 16px;
+  line-height: 16px;
+  font-size: var(--fs-11);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ---------------- 右列：上传队列 [1056,125,360,751] ---------------- */
+
+.p05-queue {
+  position: absolute;
+  left: 792px;
+  top: 40px;
+  width: 360px;
+  height: 751px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p05-queue__head {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  width: 328px;
+  height: 19px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.p05-queue__t {
+  font-size: var(--fs-13);
+  font-weight: 700;
+  line-height: 19px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p05-queue__clear {
+  margin-right: 11px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--danger);
+  font-family: var(--font-ui);
+  font-size: var(--fs-11);
+  line-height: 16px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.p05-ql {
+  position: absolute;
+  left: 15px;
+  top: 44px;
+  width: 328px;
+  height: 272px;
+}
+
+/* 真实队列项（有进度条 82 高 / 无进度条 72 高） */
+
+.p05-q {
+  position: relative;
+  width: 328px;
+  height: 82px;
+  border-radius: var(--r-8);
+  background: var(--bg-head);
+}
+
+.p05-q--notrack { height: 72px; }
+.p05-q + .p05-q { margin-top: 12px; }
+
+.p05-q__ico {
+  position: absolute;
+  left: 12px;
+  top: 16px;
+  width: 18px;
+  height: 18px;
+}
+
+.p05-q__icobox {
+  position: absolute;
+  left: 3px;
+  top: 1.5px;
+  width: 12px;
+  height: 15px;
+  border-radius: 2px;
+  background: var(--bg-chip);
+}
+
+.p05-q__name {
+  position: absolute;
+  left: 38px;
+  top: 10px;
+  max-width: 278px;
+  height: 17px;
+  line-height: 17px;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p05-q__size {
+  position: absolute;
+  left: 38px;
+  top: 28px;
+  height: 12px;
+  line-height: 12px;
+  font-family: var(--font-num);
+  font-size: var(--fs-10);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p05-q__status {
+  position: absolute;
+  left: 12px;
+  top: 46px;
+  height: 16px;
+  line-height: 16px;
+  font-size: var(--fs-11);
+  white-space: nowrap;
+}
+
+.p05-q__status--faint { color: var(--text-faint); }
+.p05-q__status--brand { color: var(--brand); }
+.p05-q__status--warn { color: var(--warn-text); }
+.p05-q__status--danger { color: var(--danger); }
+
+.p05-q__track {
+  position: absolute;
+  left: 12px;
+  top: 68px;
+  width: 304px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  display: block;
+  overflow: hidden;
+}
+
+.p05-q__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--brand);
+  display: block;
+}
+
+.p05-q__fill.is-warn { background: var(--warn-text); }
+
+/* 队列空态：3 个槽位占位块 + 2 条空轨道（与队列项同尺寸同底色） */
+
+.p05-slot {
+  position: absolute;
+  left: 0;
+  width: 328px;
+  border-radius: var(--r-8);
+  background: var(--bg-head);
+}
+
+.p05-slot--1 { top: 0; height: 82px; }
+.p05-slot--2 { top: 94px; height: 82px; }
+.p05-slot--3 { top: 188px; height: 72px; }
+
+.p05-slot__t {
+  position: absolute;
+  left: 38px;
+  top: 24px;
+  height: 17px;
+  line-height: 17px;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p05-slot__d {
+  position: absolute;
+  left: 38px;
+  top: 44px;
+  height: 14px;
+  line-height: 14px;
+  font-size: var(--fs-10);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p05-slot__track {
+  position: absolute;
+  left: 12px;
+  top: 68px;
+  width: 304px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.p05-next {
+  position: absolute;
+  left: 15px;
+  top: 316px;
+  width: 328px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-8);
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.p05-next:hover { background: #0B6479; }

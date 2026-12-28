@@ -1,0 +1,166 @@
+/*
+ * P18a-2 移动端快速拍照（m-capture，深色，无 tabbar）。
+ *
+ * 与其它移动页不同：整屏块基线是 [0,0,390,844] bg #0F1F2E（深色），而外壳 .m-shell 是浅色 canvas。
+ * 因此根元素用 position:fixed; inset:0 铺满视口（不被 .m-scroll 的 overflow 裁剪），
+ * 内部所有坐标即基线绝对坐标（无需 −44 偏移）。
+ */
+
+.m-capture {
+  position: fixed;
+  inset: 0;
+  width: 390px;
+  height: 844px;
+  background: #0F1F2E;
+  color: #fff;
+  overflow: hidden;
+}
+
+/* ---------- 头部 ---------- */
+.mcap-back {
+  position: absolute;
+  left: 14px;
+  top: 48px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: var(--fs-16);
+  line-height: 28px;
+  text-align: center;
+  cursor: pointer;
+}
+.mcap-title {
+  position: absolute;
+  left: 50px;
+  top: 52px;
+  height: 22px;
+  line-height: 22px;
+  font-size: var(--fs-15);
+  font-weight: 500;
+  color: #fff;
+  white-space: nowrap;
+}
+
+/* ---------- 相机区 390×642 @0,92 ---------- */
+.mcap-cam {
+  position: absolute;
+  left: 0;
+  top: 92px;
+  width: 390px;
+  height: 642px;
+  background: #1B2B38;
+}
+
+/* ---------- 取景框 190×250 r6 @100,267.5 ---------- */
+.mcap-frame {
+  position: absolute;
+  left: 100px;
+  top: 267.5px;
+  width: 190px;
+  height: 250px;
+  border-radius: var(--r-6);
+  background: rgba(255, 255, 255, 0.06);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.mcap-frame__hint {
+  font-size: var(--fs-13);
+  font-weight: 400;
+  color: #BFE3E8;
+  white-space: nowrap;
+}
+.mcap-frame__corner {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-8);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+/* ---------- 提示条 207×29 r14 @91.5,569.5 ---------- */
+.mcap-hint {
+  position: absolute;
+  left: 91.5px;
+  top: 569.5px;
+  width: 207px;
+  height: 29px;
+  border-radius: var(--r-14);
+  background: #12333A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-12);
+  font-weight: 400;
+  color: #5BCFC5;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.mcap-hint__t {
+  max-width: 195px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 底部 390×110 @0,734 ---------- */
+.mcap-bottom {
+  position: absolute;
+  left: 0;
+  top: 734px;
+  width: 390px;
+  height: 110px;
+  background: #0F1F2E;
+}
+
+/* 快门 48×48 圆白 @171,765 */
+.mcap-shutter {
+  position: absolute;
+  left: 171px;
+  top: 765px;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+}
+.mcap-shutter:disabled { opacity: 0.55; }
+
+/* 左 40×40 r8 @2,769 / 右 40×40 圆 @348,769 */
+.mcap-side {
+  position: absolute;
+  top: 769px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  padding: 0;
+  background: #1B2B38;
+  color: #BFE3E8;
+  font-size: var(--fs-11);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.mcap-album { left: 2px; border-radius: var(--r-8); }
+.mcap-close { left: 348px; border-radius: 50%; }
+
+/* 隐藏的文件输入（opacity 0 → 不被几何采集） */
+.mcap-file {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}

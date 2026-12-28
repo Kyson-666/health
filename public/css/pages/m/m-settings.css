@@ -1,0 +1,174 @@
+/*
+ * P18g-2 移动端「我的」（m-settings，tabbar settings 变体由 m-shell 提供）。
+ * top 值 = 基线绝对坐标 − 44（.m-scroll 起点在 44px 状态栏之下）。
+ * 内容区止于 y≈486（局部）→ 绝对 530，绝不进入 tabbar 的 y≥772 区域。
+ */
+
+.m-settings {
+  position: relative;
+  width: 390px;
+  height: 800px;
+  color: var(--text-primary);
+}
+
+/* ---------- 头像 52×52 圆 brand @18,54 ---------- */
+.ms-avatar {
+  position: absolute;
+  left: 18px;
+  top: 10px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ms-avatar__ico { display: flex; }
+
+/* ---------- 姓名 / 副标题 ---------- */
+.ms-name {
+  position: absolute;
+  left: 82px;
+  top: 14px;
+  right: 14px;
+  font-size: var(--fs-16);
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-sub {
+  position: absolute;
+  left: 82px;
+  top: 39px;
+  right: 14px;
+  font-size: var(--fs-11);
+  line-height: 14px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 4 统计卡 84.5×53 r10 白底 @y120 ---------- */
+.ms-stat {
+  position: absolute;
+  top: 76px;
+  width: 84.5px;
+  height: 53px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding-top: 9px;
+}
+.ms-stat__v {
+  font-family: var(--font-num);
+  font-size: var(--fs-14);
+  font-weight: 700;
+  line-height: 17px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.ms-stat__l {
+  font-size: var(--fs-10);
+  line-height: 12px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+/* ---------- 菜单卡 [14,185,362,312] ---------- */
+.ms-menu {
+  position: absolute;
+  left: 14px;
+  top: 141px;
+  width: 362px;
+  height: 312px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+}
+.ms-row {
+  position: absolute;
+  left: 0;
+  width: 362px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.ms-row__t {
+  position: absolute;
+  left: 14px;
+  top: 0;
+  right: 40px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--text-primary);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-row__s {
+  position: absolute;
+  left: 14px;
+  top: 19px;
+  right: 40px;
+  font-size: var(--fs-10);
+  line-height: 12px;
+  color: var(--text-faint);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-row__chev {
+  position: absolute;
+  right: 12px;
+  top: 2px;
+  font-family: var(--font-num);
+  font-size: var(--fs-16);
+  font-weight: 500;
+  line-height: 18px;
+  color: #BFCFD4;
+}
+.ms-row__chev.is-accent { color: var(--brand); }
+
+/* ---------- 分享管理（菜单卡下方，不进基线块） ---------- */
+.ms-shares {
+  position: absolute;
+  left: 28px;
+  top: 468px;
+  font-size: var(--fs-13);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--brand);
+  text-decoration: none;
+}
+
+/* ---------- 弹窗内容（挂在 body） ---------- */
+.ms-about { display: flex; flex-direction: column; gap: 8px; }
+.ms-kv { display: flex; gap: 10px; align-items: flex-start; }
+.ms-kv__k {
+  flex: 0 0 72px;
+  font-size: var(--fs-11);
+  line-height: 16px;
+  color: var(--text-faint);
+}
+.ms-kv__v {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-12);
+  line-height: 1.6;
+  color: var(--text-secondary);
+  word-break: break-all;
+}
+.ms-about__foot { display: flex; gap: 8px; align-items: center; margin-top: 4px; }

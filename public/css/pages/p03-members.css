@@ -1,0 +1,278 @@
+/*
+ * P03 家庭成员（1440×900 基线）。根元素 1152×277，位于内容区 (264,85)。
+ * 成员网格 4×270 + 3×16 = 1128（容器 1152 → 右侧余 24，不拉伸）。
+ */
+
+.p03 {
+  position: relative;
+  width: 1152px;
+  height: 277px;
+}
+
+/* ---------------- 头 [264,85,1152,41] ---------------- */
+
+.p03-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1152px;
+  height: 41px;
+}
+
+.p03-count {
+  position: absolute;
+  left: 0;
+  top: 1px;
+  height: 22px;
+  line-height: 22px;
+  font-size: var(--fs-15);
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p03-sub {
+  position: absolute;
+  left: 0;
+  top: 26px;
+  height: 17px;
+  line-height: 17px;
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p03-add {
+  position: absolute;
+  right: 0;
+  top: 2.5px;
+  width: 104px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-8);
+  background: var(--brand);
+  color: var(--text-on-brand);
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.p03-add:hover { background: #0B6479; }
+
+.p03-add__icon {
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+}
+
+/* ---------------- 成员网格 [264,142,1152,163] ---------------- */
+
+.p03-grid {
+  position: absolute;
+  left: 0;
+  top: 57px;
+  width: 1152px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.p03-card {
+  position: relative;
+  display: block;
+  width: 270px;
+  height: 163px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.p03-card:hover { border-color: var(--brand-soft); }
+
+/* 色带：与卡片同外框（含 1px 描边），left/top -1 抵消 padding box 偏移 */
+.p03-card__banner {
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  width: 270px;
+  height: 64px;
+  border-radius: var(--r-10) var(--r-10) 0 0;
+}
+
+.p03-card--c0 .p03-card__banner { background: var(--brand); }
+.p03-card--c1 .p03-card__banner { background: var(--policy); }
+.p03-card--c2 .p03-card__banner { background: var(--brand-dark); }
+.p03-card--c3 .p03-card__banner { background: var(--warn-text); }
+
+.p03-card__avatar {
+  position: absolute;
+  left: 15px;
+  top: 11px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.p03-card__name {
+  position: absolute;
+  left: 67px;
+  top: 12px;
+  height: 22px;
+  line-height: 22px;
+  font-size: var(--fs-15);
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.p03-card__rel {
+  position: absolute;
+  left: 67px;
+  top: 35px;
+  height: 16px;
+  line-height: 16px;
+  font-size: var(--fs-11);
+  color: var(--bg-chip);
+  white-space: nowrap;
+}
+
+.p03-card__label {
+  position: absolute;
+  top: 77px;
+  height: 16px;
+  line-height: 16px;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.p03-card__label--1 { left: 15px; }
+.p03-card__label--2 { left: 134px; }
+
+.p03-card__val {
+  position: absolute;
+  height: 19px;
+  line-height: 19px;
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.p03-card__val--1 { left: 15px; top: 95px; }
+.p03-card__val--2 { left: 134px; top: 93px; font-family: var(--font-num); }
+
+.p03-card__al {
+  position: absolute;
+  left: 15px;
+  top: 120px;
+  width: 238px;
+  height: 28px;
+  border-radius: var(--r-6);
+  background: var(--warn-bg);
+}
+
+.p03-card__wi {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  width: 12px;
+  height: 12px;
+  color: var(--warn);
+  display: inline-flex;
+}
+
+.p03-card__at {
+  position: absolute;
+  left: 28px;
+  top: 7px;
+  max-width: 202px;
+  height: 14px;
+  line-height: 14px;
+  font-size: var(--fs-11);
+  color: var(--warn-deep);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p03-empty {
+  padding: 24px 0;
+  font-size: var(--fs-12);
+  color: var(--text-faint);
+}
+
+/* ---------------- 底部保单条 [264,321,1152,41] ---------------- */
+
+.p03-family {
+  position: absolute;
+  left: 0;
+  top: 236px;
+  width: 1152px;
+  height: 41px;
+  border-radius: var(--r-8);
+  background: var(--bg-head);
+  border: 1px solid #D5E8E4;
+}
+
+.p03-family__icon {
+  position: absolute;
+  left: 15px;
+  top: 11.5px;
+  width: 16px;
+  height: 16px;
+  color: var(--brand-dark);
+  display: inline-flex;
+}
+
+.p03-family__text {
+  position: absolute;
+  left: 41px;
+  top: 12px;
+  max-width: 1020px;
+  height: 17px;
+  line-height: 17px;
+  font-size: var(--fs-12);
+  color: var(--brand-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p03-family__go {
+  position: absolute;
+  right: 19px;
+  top: 12px;
+  height: 17px;
+  line-height: 17px;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--brand-dark);
+  white-space: nowrap;
+}
+
+/* ---------------- 成员表单弹窗（挂 document.body） ---------------- */
+
+.p03-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.p03-form__row {
+  display: flex;
+  gap: 12px;
+}
+
+.p03-form__row > .fh-field { flex: 1 1 0; min-width: 0; }

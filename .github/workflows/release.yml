@@ -39,8 +39,43 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # 需要仓库 Secrets：DOCKERHUB_USERNAME / DOCKERHUB_TOKEN
+      # Docker Hub 为可选：仅当仓库配置了 DOCKERHUB_USERNAME / DOCKERHUB_TOKEN 时才推 Hub
+      # （未配置时仍推 GHCR 并跑体积门禁，workflow 不因此失败）
+      - name: Compute tags
+        id: tags
+        env:
+          HUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="${{ github.ref_name }}"
+          IS_TAG="${{ github.ref_type }}"
+          {
+            echo "ghcr.io/kyson-666/health:${REF}"
+            if [ "$IS_TAG" = "tag" ]; then echo "ghcr.io/kyson-666/health:latest"; fi
+            if [ -n "${HUB_USER:-}" ] && [ -n "${HUB_TOKEN:-}" ]; then
+              echo "kyson666/health:${REF}"
+              if [ "$IS_TAG" = "tag" ]; then echo "kyson666/health:latest"; fi
+            fi
+          } > tags.txt
+          {
+            echo "tags<<EOF"
+            cat tags.txt
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          if [ -n "${HUB_USER:-}" ] && [ -n "${HUB_TOKEN:-}" ]; then
+            echo "hub=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "hub=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "### 标签" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat tags.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Log in to Docker Hub
+        if: steps.tags.outputs.hub == 'true'
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -52,11 +87,7 @@ jobs:
         with:
           context: .
           push: true
-          tags: |
-            ghcr.io/kyson-666/health:${{ github.ref_name }}
-            ghcr.io/kyson-666/health:latest
-            kyson666/health:${{ github.ref_name }}
-            kyson666/health:latest
+          tags: ${{ steps.tags.outputs.tags }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -112,7 +143,8 @@ jobs:
             echo "### 发布结果"
             echo ""
             echo "- 触发：\`${{ github.ref_name }}\`（${{ github.event_name }}）"
-            echo "- 标签：\`ghcr.io/kyson-666/health:${{ github.ref_name }}\`、\`kyson666/health:${{ github.ref_name }}\`（均含 latest）"
+            echo "- 标签：见上方「标签」小节（\`latest\` 仅在 tag 触发时推送）"
+            echo "- Docker Hub：${{ steps.tags.outputs.hub == 'true' && '已推送' || '未配置 DOCKERHUB_USERNAME/TOKEN，跳过（仅 GHCR）' }}"
             echo "- 体积（压缩后）：${{ steps.size.outputs.compressed_bytes }} bytes"
             echo "- docker images 体积：${{ steps.size.outputs.human_size }}"
           } >> "$GITHUB_STEP_SUMMARY"

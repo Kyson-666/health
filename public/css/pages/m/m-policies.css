@@ -1,0 +1,227 @@
+/*
+ * P18g-1 移动端保险文件（m-policies，无 tabbar）。
+ * top 值 = 基线绝对坐标 − 44（.m-scroll 起点在 44px 状态栏之下）。
+ */
+
+.m-policies {
+  position: relative;
+  width: 390px;
+  height: 800px;
+  color: var(--text-primary);
+}
+
+/* ---------- 页头 ---------- */
+.mp-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 390px;
+  height: 32px;
+}
+.mp-head__t {
+  position: absolute;
+  left: 16px;
+  top: 5px;
+  font-size: var(--fs-17);
+  font-weight: 700;
+  line-height: 22px;
+  color: var(--text-primary);
+}
+.mp-add {
+  position: absolute;
+  right: 30px;
+  top: 8px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--policy);
+  cursor: pointer;
+}
+
+/* ---------- 提醒条 [14,88,362,32] r10 danger-bg ---------- */
+.mp-alert {
+  position: absolute;
+  left: 14px;
+  top: 44px;
+  width: 362px;
+  height: 32px;
+  border-radius: var(--r-10);
+  background: var(--danger-bg);
+}
+.mp-wicon {
+  position: absolute;
+  left: 14px;
+  top: 9px;
+  display: flex;
+}
+.mp-alert__t {
+  position: absolute;
+  left: 34px;
+  top: 9px;
+  right: 14px;
+  font-size: var(--fs-11);
+  line-height: 14px;
+  color: var(--danger-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 保单卡 362×110 r12 白底 ---------- */
+.mp-card {
+  position: absolute;
+  left: 14px;
+  width: 362px;
+  height: 110px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+  cursor: pointer;
+}
+.mp-shield {
+  position: absolute;
+  left: 14px;
+  top: 8px;
+  width: 24px;
+  height: 24px;
+  display: flex;
+}
+.mp-card__t {
+  position: absolute;
+  left: 44px;
+  right: 92px;
+  top: 11px;
+  font-size: var(--fs-13);
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mp-chip {
+  position: absolute;
+  right: 14px;
+  top: 12px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--r-10);
+  color: #fff;
+  font-size: var(--fs-10);
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.mp-chip.is-danger { background: var(--danger); }
+.mp-chip.is-warn { background: var(--warn-text); }
+.mp-chip.is-brand { background: var(--brand-dark); }
+
+.mp-card__s {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 40px;
+  font-size: var(--fs-11);
+  line-height: 14px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 附件行 334×32 r8 bg-head（卡内 left 14 top 66） ---------- */
+.mp-attach {
+  position: absolute;
+  left: 14px;
+  top: 66px;
+  width: 334px;
+  height: 32px;
+  border-radius: var(--r-8);
+  background: var(--bg-head);
+}
+.mp-fico {
+  position: absolute;
+  left: 10px;
+  top: 9px;
+  display: flex;
+}
+.mp-attach__name {
+  position: absolute;
+  left: 32px;
+  right: 86px;
+  top: 9px;
+  font-size: var(--fs-11);
+  line-height: 14px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mp-attach__none {
+  position: absolute;
+  left: 12px;
+  top: 9px;
+  font-size: var(--fs-11);
+  line-height: 14px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.mp-attach__btn {
+  position: absolute;
+  top: 9px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--fs-11);
+  line-height: 14px;
+  color: var(--brand);
+  cursor: pointer;
+}
+.mp-attach__pv { right: 46px; font-weight: 400; }
+.mp-attach__dl { right: 14px; font-weight: 500; }
+
+/* ---------- 查看全部 / 空态 ---------- */
+.mp-more {
+  position: absolute;
+  left: 14px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--brand);
+  cursor: pointer;
+}
+.mp-none {
+  position: absolute;
+  left: 14px;
+  top: 140px;
+  width: 362px;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+}
+
+/* ---------- 预览 / 详情 / 录入弹窗 ---------- */
+.mp-pv { display: flex; flex-direction: column; gap: 8px; }
+.mp-pvwrap { width: 100%; }
+.mp-pv__img { max-width: 100%; border-radius: var(--r-8); }
+.mp-pv__canvas { display: block; max-width: 100%; border-radius: var(--r-8); }
+.mp-pv__msg { font-size: var(--fs-12); color: var(--text-muted); padding: 12px 0; }
+
+.mp-detail { display: flex; flex-direction: column; gap: 12px; }
+.mp-detail__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.mp-detail__item { display: flex; flex-direction: column; gap: 2px; }
+.mp-detail__k { font-size: var(--fs-10); color: var(--text-faint); }
+.mp-detail__v { font-size: var(--fs-12); color: var(--text-primary); }
+.mp-detail__block { display: flex; flex-direction: column; gap: 4px; }
+.mp-detail__text { font-size: var(--fs-12); color: var(--text-secondary); line-height: 1.6; }
+
+.mp-form { display: flex; flex-direction: column; gap: 10px; }
+.mp-form__row { display: flex; gap: 10px; }
+.mp-form__row > * { flex: 1 1 0; min-width: 0; }

@@ -1,0 +1,238 @@
+/**
+ * P18g-2 移动端「我的」（#/settings，tabbar settings 变体由 m-shell 提供；内容区 ≤ y772 不遮挡）。
+ *
+ * 几何（CSS 内 top = 基线 y − 44）：
+ *   头像 52×52 圆 brand @18,54；4 统计卡 84.5×53 r10 白底 @14/107/199/292,120；
+ *   菜单卡 [14,185,362,312] r12 白底（6 行，行步进 52）。
+ * 数据：GET /api/auth/me + members + records?limit=1000 + files + policies + indicators + ai/config + settings。
+ *   （auth/me 已由 store.loadMe 缓存，这里用 ctx.user / store.getUser()，不重复请求。）
+ */
+import { el } from '../../env.js';
+import { loadPageCss } from '../../css.js';
+import {
+  members as membersApi, records as recordsApi, files as filesApi, policies as policiesApi,
+  indicators as indicatorsApi, ai as aiApi, settings as settingsApi, costs as costsApi,
+  backup as backupApi, exportData, downloadBlob,
+} from '../../api.js';
+import store from '../../store.js';
+import { openModal } from '../../components/modal.js';
+import { toastOk, toastError } from '../../components/toast.js';
+import { bytes, date } from '../../format.js';
+
+const DASH = '—';
+const ROLE_LABEL = { owner: '管理员', admin: '管理员', member: '成员', viewer: '只读' };
+
+function userIcon() {
+  const s = el('span', { class: 'ms-avatar__ico', 'aria-hidden': 'true' });
+  s.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none">'
+    + '<circle cx="12" cy="8.4" r="4.2" fill="#fff"/>'
+    + '<path d="M3.6 21c0-4.7 3.7-8 8.4-8s8.4 3.3 8.4 8H3.6Z" fill="#fff"/></svg>';
+  return s;
+}
+
+function costCsv(rows) {
+  const head = ['日期', '成员', '项目', '类别', '机构', '总额', '医保', '自付'];
+  const q = (v) => `"${String(v === null || v === undefined ? '' : v).replace(/"/g, '""')}"`;
+  const lines = [head.join(',')];
+  for (const c of rows) {
+    lines.push([c.pay_date, c.member_name, c.item, c.category, c.hospital,
+      c.amount_total, c.amount_insurance, c.amount_self].map(q).join(','));
+  }
+  return `\ufeff${lines.join('\r\n')}\r\n`;
+}
+
+/**
+ * @param {{hash:string, params:object, query:object, navigate:Function, user?:object}} ctx
+ * @returns {Promise<HTMLElement>}
+ */
+export async function render(ctx) {
+  await loadPageCss('/css/pages/m/m-settings.css');
+
+  const root = el('div', { class: 'm-settings' });
+
+  function goto(hash) {
+    if (ctx && typeof ctx.navigate === 'function') ctx.navigate(hash);
+    else location.hash = hash;
+  }
+
+  const [membersR, recordsR, filesR, policiesR, indsR, aiR] = await Promise.all([
+    membersApi.list().catch((e) => { console.warn('[m-settings] members 失败：', e && e.message); return []; }),
+    recordsApi.list({ limit: 1000 }).catch((e) => { console.warn('[m-settings] records 失败：', e && e.message); return []; }),
+    filesApi.list({ limit: 1000 }).catch(() => []),
+    policiesApi.list().catch(() => []),
+    indicatorsApi.list().catch(() => []),
+    aiApi.config().catch(() => null),
+  ]);
+  await settingsApi.get().catch((e) => { console.warn('[m-settings] settings 失败：', e && e.message); return null; });
+
+  const members = Array.isArray(membersR) ? membersR : [];
+  const records = Array.isArray(recordsR) ? recordsR : [];
+  const files = Array.isArray(filesR) ? filesR : [];
+  const policies = Array.isArray(policiesR) ? policiesR : [];
+  const inds = Array.isArray(indsR) ? indsR : [];
+  const aiCfg = aiR || null;
+
+  const user = (ctx && ctx.user) || store.getUser() || {};
+  const role = (ctx && ctx.role) || store.getRole() || user.role || '';
+  const displayName = user.display_name || user.username || '访客';
+
+  const totalFileBytes = files.reduce((s, f) => s + (Number(f.size) || 0), 0);
+  const indGroups = new Set(inds.map((i) => String(i.grp || '其他'))).size;
+
+  /* ---------------- 动作 ---------------- */
+
+  function openAiModal() {
+    const c = aiCfg || {};
+    const row = (k, v) => el('div', { class: 'ms-kv' }, [
+      el('span', { class: 'ms-kv__k', text: k }),
+      el('span', { class: 'ms-kv__v', text: v || DASH }),
+    ]);
+    const msg = el('div', { class: 'ms-kv__v', text: '' });
+    const testBtn = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '测试连接' });
+    const body = el('div', { class: 'ms-about' }, [
+      row('状态', c.configured ? '已配置' : '未配置'),
+      row('接口地址', c.base || ''),
+      row('抽取模型', c.extract_model || c.transcribe_model || ''),
+      row('问诊模型', c.consult_model || ''),
+      row('密钥', c.key_masked || ''),
+      row('脱敏发送', c.desensitize ? '开启' : '关闭'),
+      row('发送页图', c.send_images || c.ai_send_images ? '开启' : '关闭'),
+      msg,
+      el('div', { class: 'ms-about__foot' }, [testBtn]),
+    ]);
+    const modal = openModal({ title: 'AI 服务配置', body, width: 340 });
+    let busy = false;
+    testBtn.addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      testBtn.disabled = true;
+      msg.textContent = '正在测试…';
+      msg.style.color = 'var(--text-muted)';
+      try {
+        await aiApi.test({});
+        msg.textContent = '连接成功';
+        msg.style.color = 'var(--ok)';
+        toastOk('AI 服务连接成功');
+      } catch (e) {
+        const m = (e && e.message) || '无法连接 AI 服务';
+        msg.textContent = `连接失败：${m}`;
+        msg.style.color = 'var(--danger)';
+        toastError(`AI 服务连接失败：${m}`);
+      }
+      testBtn.disabled = false;
+      busy = false;
+      if (modal && typeof modal.isOpen === 'function' && !modal.isOpen()) return;
+    });
+  }
+
+  async function doBackup() {
+    try {
+      const blob = await backupApi.blob();
+      downloadBlob(blob, `health-backup-${date(new Date().toISOString()) || 'today'}.zip`);
+      toastOk('完整备份已开始下载');
+    } catch (e) {
+      console.warn('[m-settings] 备份失败：', e && e.message);
+      toastError(`备份失败：${(e && e.message) || '未知错误'}`);
+    }
+  }
+
+  async function doExportCsv() {
+    try {
+      const rows = await costsApi.list({ limit: 1000 });
+      const list = Array.isArray(rows) ? rows : [];
+      const blob = new Blob([costCsv(list)], { type: 'text/csv;charset=utf-8' });
+      downloadBlob(blob, `costs-${date(new Date().toISOString()) || 'today'}.csv`);
+      toastOk(`已导出 ${list.length} 条费用`);
+    } catch (e) {
+      console.warn('[m-settings] 导出 CSV 失败：', e && e.message);
+      toastError(`导出失败：${(e && e.message) || '未知错误'}`);
+    }
+  }
+
+  function openExportModal() {
+    const jsonBtn = el('a', {
+      class: 'fh-btn fh-btn--primary', href: exportData.url(), download: `health-export-${date(new Date().toISOString()) || 'today'}.json`,
+      text: '导出 JSON（档案 + 费用）',
+    });
+    const csvBtn = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '导出 CSV（费用明细）' });
+    const body = el('div', { class: 'ms-about' }, [
+      el('div', { class: 'ms-kv__v', text: 'JSON 含全部成员 / 病历 / 指标 / 费用 / 保单；CSV 仅费用明细。' }),
+      el('div', { class: 'ms-about__foot' }, [jsonBtn, csvBtn]),
+    ]);
+    const modal = openModal({ title: '导出数据', body, width: 340 });
+    csvBtn.addEventListener('click', async () => {
+      await doExportCsv();
+      modal.close('csv');
+    });
+    jsonBtn.addEventListener('click', () => modal.close('json'));
+  }
+
+  function openAboutModal() {
+    const body = el('div', { class: 'ms-about' }, [
+      el('div', { class: 'ms-kv__v', text: '家庭健康档案系统 v1.0' }),
+      el('div', { class: 'ms-kv__v', text: '本系统用于家庭成员的病历、检查指标、费用与保单归档。所有数据存放在你自己的服务器，不上传第三方。' }),
+      el('div', { class: 'ms-kv__v', text: 'AI 问诊与报告抽取结果仅供参考，不构成诊断或用药建议；用药与治疗请遵循执业医师意见。' }),
+    ]);
+    openModal({ title: '关于与免责声明', body, width: 340 });
+  }
+
+  /* ---------------- 绘制 ---------------- */
+
+  /* 头像 52×52 圆 brand @18,54 */
+  root.appendChild(el('div', { class: 'ms-avatar', 'data-name': '头像' }, [userIcon()]));
+
+  /* 姓名 / 副标题 */
+  root.appendChild(el('div', { class: 'ms-name', text: `${displayName} · ${ROLE_LABEL[role] || role || DASH}` }));
+  root.appendChild(el('div', { class: 'ms-sub', text: '本机部署 · 数据 100% 本地' }));
+
+  /* 4 统计卡 */
+  const stats = [
+    { v: String(files.length), l: '附件文件' },
+    { v: bytes(totalFileBytes), l: '本地存储' },
+    { v: String(records.length), l: '档案条目' },
+    { v: String(policies.length), l: '保单' },
+  ];
+  stats.forEach((s, i) => {
+    root.appendChild(el('div', { class: 'ms-stat', style: { left: `${[14, 107, 199, 292][i]}px` } }, [
+      el('span', { class: 'ms-stat__v', text: s.v }),
+      el('span', { class: 'ms-stat__l', text: s.l }),
+    ]));
+  });
+
+  /* 菜单卡 [14,185,362,312] */
+  const aiSub = aiCfg
+    ? `${aiCfg.consult_model || aiCfg.extract_model || '未配置'} · ${aiCfg.configured ? '已配置' : '未配置'} · 脱敏${aiCfg.desensitize ? '开启' : '关闭'}`
+    : '未配置';
+
+  const menu = [
+    { t: 'AI 服务配置', s: aiSub, act: openAiModal },
+    { t: '指标字典', s: `${inds.length} 项 · ${indGroups} 分组`, act: () => goto('#/indicators') },
+    { t: '一键完整备份（ZIP）', s: '含全部原件 · 点击下载', act: doBackup, accent: true },
+    { t: '导出 JSON / CSV', s: '费用与档案数据', act: openExportModal },
+    { t: '修改密码 / 二次验证', s: 'scrypt + 成员姓名', act: () => goto('#/settings/accounts') },
+    { t: '关于与免责声明', s: 'v1.0 · 不构成医疗建议', act: openAboutModal },
+  ];
+
+  const card = el('div', { class: 'ms-menu', 'data-name': '菜单卡' });
+  menu.forEach((m, i) => {
+    const row = el('button', {
+      class: 'ms-row',
+      type: 'button',
+      style: { top: `${11 + i * 52}px` },
+    }, [
+      el('span', { class: 'ms-row__t', text: m.t }),
+      el('span', { class: 'ms-row__s', text: m.s }),
+      el('span', { class: `ms-row__chev${m.accent ? ' is-accent' : ''}`, text: '›' }),
+    ]);
+    row.addEventListener('click', () => { try { m.act(); } catch (e) { console.warn('[m-settings] 菜单动作失败：', e && e.message); } });
+    card.appendChild(row);
+  });
+  root.appendChild(card);
+
+  /* 分享管理（菜单卡下方，不进基线块） */
+  root.appendChild(el('a', { class: 'ms-shares', href: '#/settings/shares', text: '分享管理（链接 / 有效期 / 撤销）›' }));
+
+  return root;
+}
+
+export default { render };

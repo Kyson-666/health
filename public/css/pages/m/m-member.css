@@ -1,0 +1,178 @@
+/*
+ * P18f-1 移动端成员详情（m-member，无 tabbar）。
+ * top 值 = 基线绝对坐标 − 44（.m-scroll 起点在 44px 状态栏之下）。
+ */
+
+.m-member {
+  position: relative;
+  width: 390px;
+  height: 800px;
+  color: var(--text-primary);
+}
+
+/* ---------- 顶部 brand 横幅 [0,44,390,78] ---------- */
+.mm-banner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 390px;
+  height: 78px;
+  background: var(--brand);
+}
+.mm-avatar {
+  position: absolute;
+  left: 18px;
+  top: 14px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: var(--fs-20);
+  font-weight: 700;
+}
+.mm-avatar__c { line-height: 1; }
+.mm-banner__name {
+  position: absolute;
+  left: 78px;
+  top: 14px;
+  max-width: 296px;
+  font-size: var(--fs-17);
+  font-weight: 700;
+  line-height: 22px;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mm-banner__sub {
+  position: absolute;
+  left: 78px;
+  top: 40px;
+  max-width: 296px;
+  font-size: var(--fs-11);
+  line-height: 14px;
+  color: var(--text-on-brand-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 4 统计卡 84.5×52 r10 白底 @y132 ---------- */
+.mm-stat {
+  position: absolute;
+  top: 88px;
+  width: 84.5px;
+  height: 52px;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.mm-stat__v {
+  font-family: var(--font-num);
+  font-size: var(--fs-13);
+  font-weight: 700;
+  line-height: 14px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.mm-stat__l {
+  font-size: var(--fs-10);
+  line-height: 12px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+/* ---------- 时间轴卡 [14,194,362,636] r12 白底 ---------- */
+.mm-tl {
+  position: absolute;
+  left: 14px;
+  top: 150px;
+  width: 362px;
+  height: 636px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+}
+.mm-tl__title {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  line-height: 14px;
+  color: var(--text-primary);
+}
+
+.mm-row {
+  position: absolute;
+  left: 0;
+  width: 362px;
+  height: 44px;
+}
+.mm-row__dot {
+  position: absolute;
+  left: 79px;
+  top: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+}
+.mm-row__date {
+  position: absolute;
+  left: 14px;
+  top: 4px;
+  width: 44px;
+  font-family: var(--font-num);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--text-faint);
+}
+.mm-row__t {
+  position: absolute;
+  left: 88px;
+  right: 14px;
+  top: 0;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  line-height: 15px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mm-row__abn {
+  position: absolute;
+  left: 88px;
+  right: 14px;
+  top: 18px;
+  font-size: var(--fs-10);
+  line-height: 12px;
+  color: var(--danger);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mm-none {
+  position: absolute;
+  left: 14px;
+  top: 44px;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+}
+
+.mm-error {
+  position: absolute;
+  left: 14px;
+  top: 56px;
+  width: 362px;
+}

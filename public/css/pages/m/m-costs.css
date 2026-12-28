@@ -1,0 +1,184 @@
+/*
+ * P18f-2 移动端费用记录（m-costs，无 tabbar）。
+ * top 值 = 基线绝对坐标 − 44（.m-scroll 起点在 44px 状态栏之下）。
+ */
+
+.m-costs {
+  position: relative;
+  width: 390px;
+  height: 800px;
+  color: var(--text-primary);
+}
+
+/* ---------- 页头 + 「+ 记一笔」 [304,51,70,30] ---------- */
+.mcf-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 390px;
+  height: 36px;
+}
+.mcf-head__t {
+  position: absolute;
+  left: 16px;
+  top: 5px;
+  font-size: var(--fs-17);
+  font-weight: 700;
+  line-height: 22px;
+  color: var(--text-primary);
+}
+.mcf-add {
+  position: absolute;
+  left: 304px;
+  top: 7px;
+  width: 70px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 15px;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  line-height: 30px;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* ---------- 汇总卡 [14,88,362,57] ---------- */
+.mcf-sum {
+  position: absolute;
+  left: 14px;
+  top: 44px;
+  width: 362px;
+  height: 57px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+  display: flex;
+  align-items: flex-start;
+}
+.mcf-sum__col {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding-top: 11px;
+}
+.mcf-sum__v {
+  font-family: var(--font-num);
+  font-size: var(--fs-14);
+  font-weight: 700;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.mcf-sum__v.is-primary { color: var(--text-primary); }
+.mcf-sum__v.is-brand { color: var(--brand-dark); }
+.mcf-sum__v.is-warn { color: var(--warn-text); }
+.mcf-sum__l {
+  font-size: var(--fs-10);
+  line-height: 12px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+/* ---------- 图表卡 [14,155,362,150] ---------- */
+.mcf-chart {
+  position: absolute;
+  left: 14px;
+  top: 111px;
+  width: 362px;
+  height: 150px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+}
+.mcf-chart__title {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  line-height: 14px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* ---------- 列表卡 [14,315,362,515] ---------- */
+.mcf-list {
+  position: absolute;
+  left: 14px;
+  top: 271px;
+  width: 362px;
+  height: 515px;
+  border-radius: var(--r-12);
+  background: var(--bg-card);
+}
+.mcf-list__title {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  line-height: 14px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.mcf-row {
+  position: absolute;
+  left: 0;
+  width: 362px;
+  height: 40px;
+}
+.mcf-row__t {
+  position: absolute;
+  left: 14px;
+  right: 96px;
+  top: 0;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  line-height: 15px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mcf-row__s {
+  position: absolute;
+  left: 14px;
+  right: 96px;
+  top: 17px;
+  font-size: var(--fs-10);
+  line-height: 12px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mcf-row__v {
+  position: absolute;
+  right: 10px;
+  top: 5px;
+  font-family: var(--font-num);
+  font-size: var(--fs-13);
+  font-weight: 700;
+  line-height: 16px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.mcf-none {
+  position: absolute;
+  left: 14px;
+  top: 44px;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+}
+
+/* ---------- 记一笔弹窗表单（挂在 body） ---------- */
+.mcf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

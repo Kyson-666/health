@@ -1,0 +1,314 @@
+/*
+ * P08 病历档案列表（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
+ * 分类 chip 行 y85 h30 r15（固定 9 个，宽 68/61/83/61/61/61/55/55/77，gap 10）；
+ * 下拉：成员 89×30 @x1178 / 日期 139×30 @x1277；
+ * 表卡 [264,131,1152,745] + thead [264,131,1152,40]；行 h48 步进 48（最多 11 行）；
+ * 分页 [264,699,1152,52]：info 在左，7 个 28×28 r6 按钮（步进 34）在右。
+ */
+
+.p08 {
+  position: relative;
+  width: 1152px;
+  height: 791px;
+}
+
+/* ---------------- 分类 chip 行 ---------------- */
+
+.p08-chips {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.p08-chip {
+  flex: 0 0 auto;
+  height: 30px;
+  border-radius: 15px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p08-chip:hover { border-color: var(--brand); }
+
+.p08-chip.is-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+
+/* ---------------- 成员 / 日期 下拉 ---------------- */
+
+.p08-selwrap {
+  position: absolute;
+  top: 0;
+  height: 30px;
+}
+
+.p08-selwrap--member { left: 914px; width: 89px; }
+.p08-selwrap--date { left: 1013px; width: 139px; }
+
+.p08-sel {
+  width: 100%;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  padding: 0 18px 0 9px;
+  appearance: none;
+  -webkit-appearance: none;
+  outline: 0;
+  cursor: pointer;
+}
+
+.p08-selwrap--date .p08-sel { font-family: var(--font-num); font-weight: 400; }
+
+.p08-chev {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  height: 14px;
+  line-height: 14px;
+  font-size: 10px;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+/* ---------------- 表卡 + 表头 ---------------- */
+
+.p08-card {
+  position: absolute;
+  left: 0;
+  top: 46px;
+  width: 1152px;
+  height: 745px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.p08-thead {
+  position: absolute;
+  left: 0;
+  top: 46px;
+  width: 1152px;
+  height: 40px;
+  background: var(--bg-head);
+}
+
+.p08-th {
+  position: absolute;
+  top: 14px;
+  height: 16px;
+  line-height: 16px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ---------------- 行（h48 步进 48） ---------------- */
+
+.p08-rows {
+  position: absolute;
+  left: 0;
+  top: 86px;
+  width: 1152px;
+  height: 528px;
+}
+
+.p08-row {
+  position: absolute;
+  left: 0;
+  width: 1152px;
+  height: 48px;
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.p08-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1152px;
+  height: 1px;
+  background: #EEF4F3;
+}
+
+.p08-row:hover { background: var(--bg-field); }
+
+.p08-c {
+  position: absolute;
+  top: 0;
+  height: 48px;
+  line-height: 48px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p08-c--date {
+  left: 16px;
+  width: 90px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.p08-c--title {
+  left: 118px;
+  width: 300px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.p08-c--member {
+  left: 430px;
+  width: 80px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.p08-rcat {
+  position: absolute;
+  left: 522px;
+  top: 14px;
+  height: 20px;
+  border-radius: 10px;
+  padding: 0 0 0 8px;
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 20px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.p08-rcat--w2 { width: 36px; }
+.p08-rcat--w4 { width: 56px; }
+
+.p08-c--hosp {
+  width: 180px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.p08-c--abn {
+  width: 120px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-faint);
+}
+
+.p08-c--abn.is-danger { color: var(--danger); }
+.p08-c--abn.is-faint { color: var(--text-faint); }
+
+.p08-c--cost {
+  width: 90px;
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.p08-c--cost.is-faint { color: var(--text-faint); }
+
+.p08-c--open {
+  width: 60px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--brand);
+}
+
+.p08-empty {
+  position: absolute;
+  left: 0;
+  top: 24px;
+  width: 1152px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+/* ---------------- 分页 [264,699,1152,52] ---------------- */
+
+.p08-pager {
+  position: absolute;
+  left: 0;
+  top: 614px;
+  width: 1152px;
+  height: 52px;
+}
+
+.p08-info {
+  position: absolute;
+  left: 16px;
+  top: 18px;
+  height: 16px;
+  line-height: 16px;
+  font-size: 11px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+/* 覆盖 createPagination 默认样式：28×28 r6，gap 6（步进 34） */
+.p08-pg {
+  position: absolute;
+  right: 16px;
+  top: 12px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.p08-pg .fh-pager__btn {
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.p08-pg .fh-pager__btn.is-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+
+.p08-pg .fh-pager__btn:disabled { opacity: 0.4; cursor: not-allowed; }
