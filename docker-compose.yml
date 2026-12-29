@@ -7,8 +7,7 @@
 #   浏览器访问 http://<主机IP>:3000
 #
 # 说明：
-#   1. 镜像为 GHCR 公开镜像，无需登录即可拉取；Docker Hub 版尚未配置双推 secret，
-#      待配置后可切 kyson666/health。
+#   1. 镜像双源均可匿名拉取：ghcr.io/kyson-666/health 或 kyson666/health（Docker Hub）。
 #   2. 容器内以 node 用户（uid=1000）运行。群晖 / Linux 宿主机若挂载目录报权限错误，
 #      执行一次：sudo chown -R 1000:1000 ./data
 #   3. AI 端点与密钥不在这里配置——登录后在「设置 → AI 配置」填写（存于库内 settings 表），
@@ -19,7 +18,7 @@ name: family-health-vault
 
 services:
   health:
-    image: ghcr.io/kyson-666/health:v0.2.0
+    image: ghcr.io/kyson-666/health:v0.2.1
     container_name: family-health-vault
     restart: unless-stopped
     ports:
