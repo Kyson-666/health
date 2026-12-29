@@ -5,13 +5,14 @@
  *   5 分类 chip 46×28 r14 @16/70/124/178/232,88；4 附件行 362×51 r12 白底 @14,124/183/242/301。
  * 数据：GET /api/files?limit=1000（6 个，首屏渲染前 4 行）；chip 前端按 doc_kind 过滤。
  * 行点击 → 预览弹窗（图片 / PDF 首页）；「下载」→ /api/file/<id>?download=1；
- * 「多选」→ 勾选后批量下载（工具栏出现在列表下方，不改变基线行位置）。
+ * 「多选」→ 勾选后批量下载 / 批量删除（POST /api/files/batch-delete，confirmModal 确认；
+ * 工具栏出现在列表下方，不改变基线行位置）。
  */
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
 import { files as filesApi } from '../../api.js';
-import { openModal } from '../../components/modal.js';
-import { toastWarn } from '../../components/toast.js';
+import { openModal, confirmModal } from '../../components/modal.js';
+import { toastOk, toastWarn, toastError } from '../../components/toast.js';
 import { bytes, date } from '../../format.js';
 
 const DASH = '—';
@@ -43,14 +44,17 @@ export async function render(ctx) {
   const root = el('div', { class: 'm-files' });
   const state = { files: [], filter: '全部', multi: false, selected: new Set() };
 
-  let list = [];
-  try {
-    list = await filesApi.list({ limit: 1000 });
-  } catch (e) {
-    console.warn('[m-files] 附件列表加载失败：', e && e.message);
-    list = [];
+  async function loadFiles() {
+    let list = [];
+    try {
+      list = await filesApi.list({ limit: 1000 });
+    } catch (e) {
+      console.warn('[m-files] 附件列表加载失败：', e && e.message);
+      list = [];
+    }
+    state.files = Array.isArray(list) ? list : [];
   }
-  state.files = Array.isArray(list) ? list : [];
+  await loadFiles();
 
   /* ---------------- 预览 ---------------- */
 
@@ -112,6 +116,31 @@ export async function render(ctx) {
     const picked = state.files.filter((f) => state.selected.has(Number(f.id)));
     if (!picked.length) { toastWarn('请先勾选要下载的附件'); return; }
     picked.forEach((f, i) => setTimeout(() => downloadOne(f), i * 120));
+  }
+
+  async function deleteSelected() {
+    const ids = [...state.selected];
+    if (!ids.length) { toastWarn('请先勾选要删除的附件'); return; }
+    const yes = await confirmModal({
+      title: '批量删除原件',
+      message: `确定删除已选的 ${ids.length} 个附件？原件将从磁盘物理删除，不可恢复；关联指标会失去溯源。`,
+      okText: `删除 ${ids.length} 个`,
+      danger: true,
+    });
+    if (!yes) return;
+    try {
+      const out = await filesApi.batchDelete(ids);
+      const okCount = Number(out && out.deleted) || 0;
+      const failCount = Number(out && out.failed) || 0;
+      if (failCount > 0) toastWarn(`已删除 ${okCount} 个，${failCount} 个失败`);
+      else toastOk(`已删除 ${okCount} 个`);
+    } catch (e) {
+      console.warn('[m-files] 批量删除失败：', e && e.message);
+      toastError((e && e.message) || '批量删除失败');
+    }
+    state.selected.clear();
+    await loadFiles();
+    paint();
   }
 
   /* ---------------- 绘制 ---------------- */
@@ -205,7 +234,7 @@ export async function render(ctx) {
 
     if (!rows.length) root.appendChild(el('div', { class: 'mfl-none', text: '该分类下暂无附件' }));
 
-    /* 多选工具条（局部 y 320，不改变基线行位置） */
+    /* 多选工具条（局部 y 320，不改变基线行位置）：已选数 + 下载所选 + 删除所选 */
     if (state.multi) {
       const bar = el('div', { class: 'mfl-bar' }, [
         el('span', { class: 'mfl-bar__t', text: `已选 ${state.selected.size} 项` }),
@@ -213,6 +242,9 @@ export async function render(ctx) {
       const btn = el('button', { class: 'mfl-bar__btn', type: 'button', text: '下载所选' });
       btn.addEventListener('click', downloadSelected);
       bar.appendChild(btn);
+      const delBtn = el('button', { class: 'mfl-bar__btn mfl-bar__btn--danger', type: 'button', text: '删除所选' });
+      delBtn.addEventListener('click', deleteSelected);
+      bar.appendChild(delBtn);
       root.appendChild(bar);
     }
   }

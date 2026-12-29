@@ -5,7 +5,7 @@
  * 页图只在浏览器内存中由 pdf.js 渲染，不落盘。
  */
 import { ai as aiApi, files as filesApi, ApiError } from './api.js';
-import { openPdf, pageCount, pageImageBase64, closePdf, blobToDataUrl } from './pdf.js';
+import { openPdf, pageCount, pageImageBase64, closePdf, blobToDataUrl, imageFileDownscale } from './pdf.js';
 
 export const MAX_BATCH = 6;      // 每批 ≤ 6 页
 export const MAX_CONCURRENCY = 2; // 并发 ≤ 2
@@ -88,10 +88,21 @@ export async function submitPdfPages(jobId, fileId, opts = {}) {
   }
 }
 
-/** 图片类附件：只有 1 页，直接把文件转 data URL 提交 */
+/**
+ * 图片类附件：只有 1 页。提交前先等比压缩（maxSide 1600 → JPEG quality 0.85），
+ * 避免手机原图 base64 化后撞服务端 12MB 上限（413）并拖慢视觉模型；
+ * 压缩不可用 / 失败时回退原图 dataURL 直传（保持现行为）。
+ */
 export async function submitImageFile(jobId, fileId, opts = {}) {
   const blob = await filesApi.blob(fileId);
-  const image_b64 = await blobToDataUrl(blob);
+  let image_b64 = null;
+  try {
+    image_b64 = await imageFileDownscale(blob, { maxSide: Number(opts.maxSide) > 0 ? Number(opts.maxSide) : 1600 });
+  } catch (e) {
+    console.warn('[ai] 图片压缩异常，回退原图直传：', (e && e.message) || e);
+    image_b64 = null;
+  }
+  if (!image_b64) image_b64 = await blobToDataUrl(blob);
   await aiApi.submitPage(jobId, { file_id: Number(fileId), page: 1, image_b64 });
   if (opts.onProgress) opts.onProgress({ done: 1, total: 1, page: 1 });
   return { submitted: 1, total: 1, pages_total: 1 };

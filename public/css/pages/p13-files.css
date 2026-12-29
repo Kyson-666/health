@@ -1,6 +1,6 @@
 /*
  * P13 附件库（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
- * 分类 chip 6 个 68/61/55/61/61/61 h30 r15 @y0 + 批量下载 96×30 r6 @1056,0；
+ * 分类 chip 6 个 68/61/55/61/61/61 h30 r15 @y0 + 批量下载 96×30 r6 @1056,0 + 批量删除 96×30 @952,0；
  * 卡片网格 270×226 r10 白底 + 1px border @x0/284/568/852，y44/284（步进 284/240）；
  * 卡内缩略图 242×96 r6 bg-subtle @+14,+42（含 1px 描边补偿 → CSS +13,+41）；
  * 卡内：cb 18×18 @+14,+13、kind chip 36×20 r10 brand @+40,+12、大小 10px 右对齐、
@@ -67,6 +67,16 @@
 }
 
 .p13-batch:hover { background: #F0FAF9; }
+
+/* 批量删除所选：同尺寸 danger 风格，落 @952,0（下载按钮左侧，间距 8） */
+.p13-batch--danger {
+  left: 952px;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.p13-batch--danger:hover { background: #FDF2F2; }
+.p13-batch--danger:disabled { opacity: 0.5; cursor: default; }
 
 /* ---------------- 附件卡网格 ---------------- */
 

@@ -84,7 +84,7 @@ A：需要一台常开的设备（NAS 功耗最低）。如果只是偶尔记录
 
 - 零依赖：Node.js 内置数据库，无框架、无第三方运行时包，镜像约 60MB
 - 开源协议：MIT（保留上游 [medical-archive](https://github.com/wolfpan/medical-archive) 署名，见 NOTICE）
-- 当前版本：v0.2.1
+- 当前版本：v0.2.2
 
 ## 镜像地址
 

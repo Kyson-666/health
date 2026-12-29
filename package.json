@@ -1,6 +1,6 @@
 {
   "name": "family-health-vault",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "家庭健康档案系统：检查报告归档、指标趋势、费用与保单管理、全文检索（零依赖 Node.js + SQLite）",
   "main": "server.js",

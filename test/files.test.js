@@ -221,3 +221,88 @@ test('files：删除原件仅 owner / admin（member 即使有写权限也 403�
   assert.equal(del.status, 403);
   assert.ok(fileRow(up.data.id), 'member 不得删除原件');
 });
+
+/* ---------------- 批量删除（构造数据：临时 DATA_DIR + 随机字节，无真实患者信息） ---------------- */
+
+test('files：batch-delete 正常批删——复用单删内部逻辑，DB 行 + 磁盘文件消失 + 双审计 + results 逐条正确', async () => {
+  const upA = await uploadFile(owner, { member_id: member.id, name: '批删A.pdf', content: Buffer.from('batch-del-aaa') });
+  const upB = await uploadFile(owner, { member_id: member.id, name: '批删B.pdf', content: Buffer.from('batch-del-bbb') });
+  const upC = await uploadFile(owner, { member_id: member.id, name: '批删C.pdf', content: Buffer.from('batch-del-ccc') });
+  assert.equal(upA.status, 201); assert.equal(upB.status, 201); assert.equal(upC.status, 201);
+  const disk = (up) => path.join(env.config.UPLOAD_DIR, fileRow(up.data.id).stored_name);
+  const diskA = disk(upA); const diskB = disk(upB); const diskC = disk(upC);
+  assert.ok(fs.existsSync(diskA) && fs.existsSync(diskB) && fs.existsSync(diskC), '上传后磁盘应有文件');
+
+  const ghost = Math.max(upA.data.id, upB.data.id, upC.data.id) + 100000;
+  const r = await owner.json('POST', '/api/files/batch-delete', { body: { ids: [upA.data.id, ghost, upB.data.id], confirm: true } });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.data.deleted, 2);
+  assert.equal(r.data.failed, 1, '不存在的 id 计入 failed');
+  assert.equal(r.data.results.length, 3);
+  const byId = Object.fromEntries(r.data.results.map((x) => [String(x.id), x]));
+  assert.equal(byId[String(upA.data.id)].ok, true);
+  assert.equal(byId[String(upA.data.id)].disk_deleted, true);
+  assert.equal(byId[String(upB.data.id)].ok, true);
+  assert.equal(byId[String(ghost)].ok, false);
+  assert.match(byId[String(ghost)].error, /不存在/);
+
+  assert.equal(fileRow(upA.data.id), undefined, '批删后 DB 行应消失');
+  assert.equal(fileRow(upB.data.id), undefined);
+  assert.equal(fs.existsSync(diskA), false, '批删后磁盘原件必须物理消失');
+  assert.equal(fs.existsSync(diskB), false);
+  assert.ok(fileRow(upC.data.id) && fs.existsSync(diskC), '未选中的附件不受影响');
+
+  // 每个成功 id 各写一条 file_delete（与单删共用内部函数），整体再记一条 file_batch_delete
+  for (const id of [upA.data.id, upB.data.id]) {
+    const a = env.db.prepare("SELECT * FROM audit_logs WHERE action = 'file_delete' AND resource_type = 'file' AND resource_id = ?").get(id);
+    assert.ok(a, `id=${id} 应写 file_delete 审计`);
+    assert.match(a.detail, /"disk_deleted":true/);
+  }
+  const batchAudit = env.db.prepare("SELECT * FROM audit_logs WHERE action = 'file_batch_delete' ORDER BY id DESC LIMIT 1").get();
+  assert.ok(batchAudit, '应写 file_batch_delete 汇总审计');
+  assert.match(batchAudit.detail, /"deleted":2/);
+  assert.match(batchAudit.detail, /"failed":1/);
+  assert.match(batchAudit.detail, /"results":\[/, '审计 detail 应含每个 id 的结果摘要');
+
+  // FTS 清理（与单删一致）
+  const s = await owner.json('GET', `/api/search?q=${encodeURIComponent('批删A')}`);
+  assert.ok(!s.data.groups.file.items.some((i) => i.ref_id === upA.data.id), '批删后 FTS 索引应清理');
+});
+
+test('files：batch-delete 校验——无 confirm 400 / viewer 403 / 空 ids 400 / 超 200 上限 400', async () => {
+  const up = await uploadFile(owner, { member_id: member.id, name: '批删守卫.pdf', content: Buffer.from('batch-guard') });
+  assert.equal(up.status, 201);
+
+  const noConfirm = await owner.json('POST', '/api/files/batch-delete', { body: { ids: [up.data.id] } });
+  assert.equal(noConfirm.status, 400);
+  assert.match(noConfirm.data.error, /confirm/, '400 文案应提示 confirm');
+  assert.ok(fileRow(up.data.id), '未确认不得删除');
+  assert.ok(fs.existsSync(path.join(env.config.UPLOAD_DIR, fileRow(up.data.id).stored_name)), '未确认磁盘文件应保留');
+
+  const v = await createUser(owner, { username: 'batchviewer', role: 'viewer' });
+  assert.equal(v.status, 201);
+  const vc = makeClient(env.baseUrl);
+  assert.equal((await login(vc, 'batchviewer', DEFAULT_PW)).status, 200);
+  const denied = await vc.json('POST', '/api/files/batch-delete', { body: { ids: [up.data.id], confirm: true } });
+  assert.equal(denied.status, 403, 'viewer 无 delete_originals 能力');
+  assert.ok(fileRow(up.data.id), 'viewer 请求不得删除');
+
+  const empty = await owner.json('POST', '/api/files/batch-delete', { body: { ids: [], confirm: true } });
+  assert.equal(empty.status, 400);
+  const tooMany = await owner.json('POST', '/api/files/batch-delete', {
+    body: { ids: Array.from({ length: 201 }, (_, i) => 900000 + i), confirm: true },
+  });
+  assert.equal(tooMany.status, 400);
+  assert.match(tooMany.data.error, /200/);
+
+  const badId = await owner.json('POST', '/api/files/batch-delete', { body: { ids: ['abc'], confirm: true } });
+  assert.equal(badId.status, 200, '非法 id 记入逐条结果而非整体失败');
+  assert.equal(badId.data.deleted, 0);
+  assert.equal(badId.data.failed, 1);
+  assert.match(badId.data.results[0].error, /非法/);
+
+  const cleanup = await owner.json('DELETE', `/api/files/${up.data.id}?confirm=true`);
+  assert.equal(cleanup.status, 200, '单删路由（重构后）仍正常');
+  assert.equal(cleanup.data.disk_deleted, true);
+  assert.equal(fileRow(up.data.id), undefined);
+});

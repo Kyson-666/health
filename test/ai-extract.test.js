@@ -1324,3 +1324,73 @@ test('24 提示词瘦身：字典每项别名最多 6 个（归一匹配仍用�
   assert.equal(m.indicator_id, 1);
   assert.equal(m.match, 'alias');
 });
+
+/* ---------------- 25. 抽取段 transcript 质量门禁（构造数据） ---------------- */
+
+// 构造数据：模拟视觉模型吐出的字体流二进制乱码——非空白字符全部落在
+// CJK / ASCII 可打印 / 全角标点之外（looksLikeText 可读占比 ≈ 0），
+// 形态参考 test/pdftext.test.js 的事故夹具 GARBAGE_INCIDENT，无患者信息。
+const GARBAGE_TRANSCRIPT = Array.from({ length: 600 }, (_, i) => String.fromCharCode(0x81 + (i % 0x7F))).join('');
+
+test('25 抽取门禁：乱码 transcript → 422「转录文本疑似乱码」，不发抽取模型，任务 failed 且 error 可见', async () => {
+  // ① 纯函数层：extractFromTranscript 直接拒绝乱码
+  const tNever = makeTransport({ reply: extractReply() });
+  await assert.rejects(
+    extract.extractFromTranscript({ db: env.db, pages: [{ page: 1, text: GARBAGE_TRANSCRIPT }], dictionary: [], transport: tNever }),
+    (e) => e.status === 422 && /转录文本疑似乱码/.test(e.message),
+  );
+  assert.equal(tNever.calls.length, 0, '乱码不得发给抽取模型');
+
+  // ② 端到端：视觉打桩返回乱码 → 抽取 422；正常中文 transcript 不受影响
+  const up = await uploadFile(owner, {
+    member_id: member.id, name: '乱码图片.png', content: pngBytes(), contentType: 'image/png', page_count: 1,
+  });
+  const job = await owner.json('POST', '/api/ai/jobs', { body: { member_id: member.id, file_ids: [up.data.id] } });
+  assert.equal(job.status, 201);
+  provider.setTransport(makeTransport({ reply: JSON.stringify({ page: 1, text: GARBAGE_TRANSCRIPT }) }));
+  const pg = await owner.json('POST', `/api/ai/jobs/${job.data.id}/pages`, {
+    body: { file_id: up.data.id, page: 1, image_b64: PNG_B64 },
+  });
+  assert.equal(pg.status, 200, pg.text);
+  provider.setTransport(null);
+
+  const before = businessCounts();
+  const tExtract = makeTransport({ reply: extractReply() });
+  provider.setTransport(tExtract);
+  const r = await owner.json('POST', `/api/ai/jobs/${job.data.id}/extract`, { body: {} });
+  assert.equal(r.status, 422, r.text);
+  assert.match(r.data.error, /转录文本疑似乱码/);
+  assert.match(r.data.error, /识别模型/);
+  assert.equal(tExtract.calls.length, 0, '门禁应在调抽取模型之前拦截');
+  const d = await owner.json('GET', `/api/ai/jobs/${job.data.id}`);
+  assert.equal(d.data.status, 'failed', '任务应置 failed');
+  assert.match(d.data.error, /转录文本疑似乱码/, '前端可见错误应为门禁文案而非泛化 502');
+  assert.equal(d.data.transcript.length, 1, 'transcript 保留供重试转录');
+  assert.deepEqual(businessCounts(), before, '门禁拦截不得写任何业务表');
+
+  // ③ 同任务重试转录为正常中文 → 抽取恢复 200（门禁不误伤正常文本）
+  provider.setTransport(makeTransport({
+    reply: '{"page":1,"text":"检验报告单：尿酸 UA 458 umol/L，参考区间 208-428，结果偏高。建议低嘌呤饮食、多饮水，两周后复查血尿酸；空腹血糖 5.4 mmol/L 正常。"}',
+  }));
+  const pg2 = await owner.json('POST', `/api/ai/jobs/${job.data.id}/pages`, {
+    body: { file_id: up.data.id, page: 1, image_b64: PNG_B64 },
+  });
+  assert.equal(pg2.status, 200, pg2.text);
+  provider.setTransport(makeTransport({ reply: extractReply() }));
+  const ex = await owner.json('POST', `/api/ai/jobs/${job.data.id}/extract`, { body: {} });
+  assert.equal(ex.status, 200, ex.text);
+  assert.equal(ex.data.stage, 'ready');
+  assert.equal(ex.data.draft.items.length, 7);
+  provider.setTransport(null);
+});
+
+test('25b assertTranscriptReadable：中文/英文正常文本通过，空文本与事故乱码拒绝', () => {
+  const cn = [{ page: 1, text: '体检报告结论：血常规、肝功能均在正常范围内；建议清淡饮食，两周后复查。' }];
+  assert.doesNotThrow(() => extract.assertTranscriptReadable(cn));
+  const en = [{ page: 1, text: 'Complete Blood Count: Hemoglobin 135 g/L, Platelets 245 x10^9/L.' }];
+  assert.doesNotThrow(() => extract.assertTranscriptReadable(en));
+  assert.throws(() => extract.assertTranscriptReadable([{ page: 1, text: GARBAGE_TRANSCRIPT }]),
+    (e) => e.status === 422);
+  assert.throws(() => extract.assertTranscriptReadable([{ page: 1, text: '   ' }]), (e) => e.status === 422);
+  assert.equal(extract.TRANSCRIPT_GATE_CHARS, 5000);
+});

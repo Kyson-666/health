@@ -9,6 +9,8 @@
  * - GET /api/files/zip?ids=：按 id 列表流式打包（zip 内文件名取 original_name，重名追加 (2)/(3)）
  * - GET /api/file/:id：Range、inline/attachment（?download=1 强制附件）、SVG 收紧 CSP
  * - DELETE /api/files/:id：必须 ?confirm=true，仅 owner/admin，写审计 file_delete
+ * - POST /api/files/batch-delete：body { ids, confirm:true }，逐 id 复用 deleteFileInternal
+ *   （与单删同一内部实现），上限 200，整体再记一条 file_batch_delete 审计
  */
 const fs = require('fs');
 const path = require('path');
@@ -54,6 +56,36 @@ function withMissing(row) {
 }
 
 const MAX_ZIP_FILES = 200;   // GET /api/files/zip 单次打包上限
+const MAX_BATCH_DELETE = 200; // POST /api/files/batch-delete 单次删除上限
+
+/**
+ * 删除原件的内部公共实现（单删 / 批删共用，行为完全一致）：
+ * DB 行删除 + FTS 移除 + fs.unlinkSync 物理删盘 + file_delete 审计。
+ * **不做**权限与 confirm 校验（由调用方在进入前完成，与原单删路由顺序一致）。
+ * @returns {{id:number|null, ok:boolean, disk_deleted:boolean, error?:string,
+ *   affected_lab_results?:number, policies_unlinked?:number}}
+ */
+function deleteFileInternal(db, user, id, ip) {
+  const row = id ? getFile(db, id) : null;
+  if (!row) return { id: id || null, ok: false, disk_deleted: false, error: '资源不存在' };
+  // 删除原件会切断指标溯源（lab_results.source_span 指向原件页），需在结果中统计
+  const affectedLab = row.record_id
+    ? Number(db.prepare('SELECT COUNT(*) AS c FROM lab_results WHERE record_id = ?').get(row.record_id).c)
+    : 0;
+  const unlinkedPolicies = Number(db.prepare('SELECT COUNT(*) AS c FROM insurance_policies WHERE attachment_id = ?').get(id).c);
+  db.prepare('DELETE FROM files WHERE id = ?').run(id);   // insurance_policies.attachment_id 由外键置 NULL
+  fts.removeDoc(db, 'file', id);
+  let diskDeleted = false;
+  try { fs.unlinkSync(filePath(row)); diskDeleted = true; } catch { /* 文件可能已不在 */ }
+  writeAudit(db, {
+    user_id: user.id, action: 'file_delete', resource_type: 'file', resource_id: id, ip,
+    detail: {
+      original_name: row.original_name, size: row.size, sha256: row.sha256,
+      disk_deleted: diskDeleted, affected_lab_results: affectedLab,
+    },
+  });
+  return { id, ok: true, disk_deleted: diskDeleted, affected_lab_results: affectedLab, policies_unlinked: unlinkedPolicies };
+}
 
 /** zip 条目名：basename + 替换路径分隔符防穿越；重名追加 " (2)" / " (3)"（保留扩展名） */
 function zipEntryName(originalName, used) {
@@ -272,35 +304,56 @@ const routes = [
     path: '/api/files/:id',
     handler: async (ctx) => {
       const id = toId(ctx.params.id);
-      const row = id ? getFile(ctx.db, id) : null;
-      if (!row) throw new HttpError(404, '资源不存在');
       acl.requireCap(ctx.user, 'delete_originals', '仅 owner / admin 可删除原件');
       if (ctx.u.searchParams.get('confirm') !== 'true') {
         throw new HttpError(400, '删除原件不可恢复，请携带 ?confirm=true 二次确认');
       }
-      // 删除原件会切断指标溯源（lab_results.source_span 指向原件页），需在响应中提示
-      const affectedLab = row.record_id
-        ? Number(ctx.db.prepare('SELECT COUNT(*) AS c FROM lab_results WHERE record_id = ?').get(row.record_id).c)
-        : 0;
-      const unlinkedPolicies = Number(ctx.db.prepare('SELECT COUNT(*) AS c FROM insurance_policies WHERE attachment_id = ?').get(id).c);
-      ctx.db.prepare('DELETE FROM files WHERE id = ?').run(id);   // insurance_policies.attachment_id 由外键置 NULL
-      fts.removeDoc(ctx.db, 'file', id);
-      let diskDeleted = false;
-      try { fs.unlinkSync(filePath(row)); diskDeleted = true; } catch { /* 文件可能已不在 */ }
-      writeAudit(ctx.db, {
-        user_id: ctx.user.id, action: 'file_delete', resource_type: 'file', resource_id: id, ip: ctx.ip,
-        detail: {
-          original_name: row.original_name, size: row.size, sha256: row.sha256,
-          disk_deleted: diskDeleted, affected_lab_results: affectedLab,
-        },
-      });
+      const r = deleteFileInternal(ctx.db, ctx.user, id, ctx.ip);
+      if (!r.ok) throw new HttpError(404, '资源不存在');
       return {
         ok: true,
-        disk_deleted: diskDeleted,
-        affected_lab_results: affectedLab,
-        policies_unlinked: unlinkedPolicies,
-        note: affectedLab > 0 ? `该原件关联 ${affectedLab} 条指标，删除后这些指标将失去原文溯源` : '该原件未关联指标',
+        disk_deleted: r.disk_deleted,
+        affected_lab_results: r.affected_lab_results,
+        policies_unlinked: r.policies_unlinked,
+        note: r.affected_lab_results > 0 ? `该原件关联 ${r.affected_lab_results} 条指标，删除后这些指标将失去原文溯源` : '该原件未关联指标',
       };
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/files/batch-delete',
+    handler: async (ctx) => {
+      // 静态段优先于 /api/files/:id（src/routes/index.js 的 literals 计数），不会被参数路由抢占
+      const b = await readJson(ctx.req);
+      acl.requireCap(ctx.user, 'delete_originals', '仅 owner / admin 可删除原件');
+      const confirmed = b && (b.confirm === true || b.confirm === 'true' || b.confirm === 1 || b.confirm === '1');
+      if (!confirmed) throw new HttpError(400, '删除原件不可恢复，请携带 confirm=true 二次确认');
+      const rawIds = Array.isArray(b.ids) ? b.ids : [];
+      if (!rawIds.length) throw new HttpError(400, 'ids 不能为空');
+      if (rawIds.length > MAX_BATCH_DELETE) throw new HttpError(400, `一次最多删除 ${MAX_BATCH_DELETE} 个文件`);
+
+      const results = [];
+      let deleted = 0;
+      let failed = 0;
+      for (const raw of rawIds) {
+        const id = toId(raw);
+        if (!id) {
+          failed += 1;
+          results.push({ id: raw ?? null, ok: false, disk_deleted: false, error: 'id 非法' });
+          continue;
+        }
+        const r = deleteFileInternal(ctx.db, ctx.user, id, ctx.ip);
+        if (r.ok) deleted += 1; else failed += 1;
+        results.push(r);
+      }
+      writeAudit(ctx.db, {
+        user_id: ctx.user.id, action: 'file_batch_delete', resource_type: 'file', resource_id: null, ip: ctx.ip,
+        detail: {
+          requested: rawIds.length, deleted, failed,
+          results: results.map((r) => ({ id: r.id, ok: r.ok, disk_deleted: r.disk_deleted, error: r.error || undefined })),
+        },
+      });
+      return { results, deleted, failed };
     },
   },
   {
@@ -387,4 +440,4 @@ const routes = [
   },
 ];
 
-module.exports = { routes, getFile, withMissing, mimeFromExt };
+module.exports = { routes, getFile, withMissing, mimeFromExt, deleteFileInternal, MAX_BATCH_DELETE };

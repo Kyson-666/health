@@ -142,6 +142,8 @@ export const files = {
   get: (id) => get(`/api/files/${id}`),
   update: (id, payload) => put(`/api/files/${id}`, payload),
   remove: (id) => del(`/api/files/${id}`, { confirm: 'true' }),
+  /** 批量删除（owner/admin）：后端逐条复用单删逻辑，返回 { results, deleted, failed } */
+  batchDelete: (ids) => post('/api/files/batch-delete', { ids, confirm: true }),
   /** HEAD 探测（存在性 / 大小 / 类型），不取正文 */
   probe: (id) => request('HEAD', `/api/file/${id}`, { expect: 'none' }),
   /** 原件地址（浏览器直连，支持 Range；?download=1 强制附件） */

@@ -5,6 +5,8 @@
  * - 输入只有 transcript 文本（按页组织）+ 指标字典别名表（前 200 项），**禁止**把图片发给抽取模型
  *   （抽取段只看转录文本，保证 source_span 可校验）
  * - 发送前脱敏（复用 desensitize），模型返回后回填再入库
+ * - 发送前质量门禁（assertTranscriptReadable）：transcript 乱码时抛 422 中文提示，
+ *   不把垃圾发给抽取模型（否则模型在 error 字段自述乱码，文案不可行动）
  * - 响应级结构错误（非 JSON / 非对象 / 缺 items / 缺 title）→ 抛 502，路由把任务置 failed 且不写业务表
  * - 条目级必填字段缺失交给 normalize 降级为低置信待确认（不整体失败）
  */
@@ -13,11 +15,18 @@ const provider = require('./provider');
 const prompts = require('./prompts');
 const desensitize = require('./desensitize');
 const normalize = require('./normalize');
+const pdftext = require('./pdftext');
 
 /** 提示词里携带的字典条数上限（v2 §6.1：前 200 项） */
 const MAX_DICT_ITEMS = 200;
 /** 提示词里携带的 transcript 总字数上限（超出截断，降低耗时与超时风险） */
 const MAX_TRANSCRIPT_CHARS = 30000;
+/**
+ * 质量门禁抽样上限：拼接 pages 文本的前 5000 有效字符做 looksLikeText 判定
+ * （背景事故：视觉模型把页图转成字体流二进制乱码时，若直接发给抽取模型，
+ * 模型在 error 字段自述乱码 → 整单失败且文案不可行动；此处改为发送前拦截）。
+ */
+const TRANSCRIPT_GATE_CHARS = 5000;
 
 function parseAliases(raw) {
   if (Array.isArray(raw)) return raw.map((s) => String(s));
@@ -75,6 +84,26 @@ function toPages(transcript) {
   return pages;
 }
 
+/**
+ * 抽取段质量门禁：拼接各页文本（取前 TRANSCRIPT_GATE_CHARS 个有效字符即可），
+ * 复用 pdftext.looksLikeText 判定；乱码时不把垃圾发给抽取模型，直接抛 422
+ * 中文可行动提示（路由 catch → markFailed 会把这句写入 ai_jobs.error，
+ * 前端按 HttpError 状态码 + 原文展示，不再得到泛化 502）。
+ */
+function assertTranscriptReadable(pages) {
+  const parts = [];
+  let eff = 0;
+  for (const p of pages) {
+    const text = String((p && p.text) || '');
+    if (!text) continue;
+    parts.push(text);
+    eff += pdftext.countEffective(text);
+    if (eff >= TRANSCRIPT_GATE_CHARS) break;
+  }
+  if (pdftext.looksLikeText(parts.join('\n'))) return;
+  throw new HttpError(422, '转录文本疑似乱码（常见原因：视觉模型不支持图片或识别异常）。请在设置页确认「识别模型」具备图像识别能力，或对该任务重试转录。');
+}
+
 /** 响应级结构校验：不合格直接抛 502（任务 failed，不写业务表） */
 function validateShape(parsed) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -101,6 +130,7 @@ function validateShape(parsed) {
 async function extractFromTranscript(o = {}) {
   const pages = Array.isArray(o.pages) ? o.pages : [];
   if (!pages.length) throw new HttpError(400, '尚无转录文本，无法抽取');
+  assertTranscriptReadable(pages);
   const dictionary = Array.isArray(o.dictionary) ? o.dictionary : [];
   // 提示词瘦身：transcript 超 30000 字截断（span 校验仍用完整文本）
   const trimmed = truncatePages(pages, o.maxTranscriptChars);
@@ -141,9 +171,11 @@ async function extractAndNormalize(o = {}) {
 module.exports = {
   MAX_DICT_ITEMS,
   MAX_TRANSCRIPT_CHARS,
+  TRANSCRIPT_GATE_CHARS,
   loadDictionary,
   toPages,
   truncatePages,
+  assertTranscriptReadable,
   validateShape,
   extractFromTranscript,
   extractAndNormalize,

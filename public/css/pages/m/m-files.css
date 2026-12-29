@@ -184,11 +184,13 @@
 .mfl-bar__t {
   font-size: var(--fs-12);
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 .mfl-bar__btn {
   width: 84px;
   height: 30px;
   padding: 0;
+  flex: 0 0 auto;               /* 390 基线：label + 84×2 按钮 = 228 ≤ 338 内容宽，禁压缩禁换行 */
   border: 0;
   border-radius: var(--r-8);
   background: var(--brand);
@@ -198,8 +200,10 @@
   font-weight: 500;
   line-height: 30px;
   text-align: center;
+  white-space: nowrap;
   cursor: pointer;
 }
+.mfl-bar__btn--danger { background: var(--danger); }
 
 /* ---------- 预览弹窗（挂在 body） ---------- */
 .mfl-pv { display: flex; flex-direction: column; gap: 8px; }

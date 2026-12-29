@@ -112,4 +112,67 @@ export function blobToDataUrl(blob) {
   });
 }
 
-export default { openPdf, pageCount, renderPage, pageImageBase64, closePdf, blobToDataUrl };
+/**
+ * 图片附件提交前压缩：等比缩到 maxSide（默认 1600，与 PDF 页图口径一致），
+ * 导出 JPEG（quality 0.85，白底铺平透明通道；动图取首帧）的 data URL。
+ * 手机原图 5-12MB，base64 膨胀 4/3 后可能撞服务端 MAX_IMAGE_B64=12MB（413），
+ * 且大图拖慢视觉模型——这里把提交体积压到 ~2MB 以内（超标时降质量再试一次）。
+ * 任何一步失败（createImageBitmap 不支持该格式 / canvas 导出异常）返回 null，
+ * 调用方回退原图直传（保持现行为）。
+ * @param {Blob} blob
+ * @param {{maxSide?: number, quality?: number, maxChars?: number}} [opts]
+ * @returns {Promise<string|null>} data URL 或 null
+ */
+export async function imageFileDownscale(blob, opts = {}) {
+  const { maxSide = 1600, quality = 0.85, maxChars = 2.8 * 1024 * 1024 } = opts;
+  if (!blob || typeof createImageBitmap !== 'function') return null;
+  let bitmap = null;
+  try {
+    bitmap = await createImageBitmap(blob); // GIF/webp 动图取首帧；EXIF 方向由浏览器应用
+  } catch (e) {
+    console.warn('[pdf] createImageBitmap 失败，回退原图直传：', (e && e.message) || e);
+    return null;
+  }
+  try {
+    const w = Number(bitmap.width) || 0;
+    const h = Number(bitmap.height) || 0;
+    if (!w || !h) return null;
+    const scale = Math.min(maxSide / Math.max(w, h), 1);
+    const tw = Math.max(1, Math.round(w * scale));
+    const th = Math.max(1, Math.round(h * scale));
+    let canvas;
+    let ctx;
+    if (typeof OffscreenCanvas === 'function') {
+      canvas = new OffscreenCanvas(tw, th);
+      ctx = canvas.getContext('2d');
+    } else {
+      canvas = document.createElement('canvas');
+      canvas.width = tw;
+      canvas.height = th;
+      ctx = canvas.getContext('2d');
+    }
+    if (!ctx) return null;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, tw, th);
+    ctx.drawImage(bitmap, 0, 0, tw, th);
+
+    const encode = async (q) => {
+      if (typeof canvas.convertToBlob === 'function') {
+        const out = await canvas.convertToBlob({ type: 'image/jpeg', quality: q });
+        return await blobToDataUrl(out);
+      }
+      return canvas.toDataURL('image/jpeg', q);
+    };
+    let dataUrl = await encode(quality);
+    if (dataUrl.length > maxChars) dataUrl = await encode(0.7); // 仍超标时降质量再试一次
+    if (!dataUrl || !/^data:image\/jpeg/.test(dataUrl)) return null;
+    return dataUrl;
+  } catch (e) {
+    console.warn('[pdf] 图片压缩失败，回退原图直传：', (e && e.message) || e);
+    return null;
+  } finally {
+    try { if (bitmap && typeof bitmap.close === 'function') bitmap.close(); } catch { /* 忽略 */ }
+  }
+}
+
+export default { openPdf, pageCount, renderPage, pageImageBase64, closePdf, blobToDataUrl, imageFileDownscale };

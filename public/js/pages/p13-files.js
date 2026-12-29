@@ -4,21 +4,23 @@
  *
  * 口径（m3-3-4 设计决议 §5）：
  *   - 分类 chip 行 y85 h30 r15：6 个 68/61/55/61/61/61 @x264/342/413/478/549/620（全部/报告/保单/发票/影像/其他）
- *     + 「批量下载所选」96×30 r6 白底 + 1px brand 描边 @1320,85。
+ *     + 「批量下载所选」96×30 r6 白底 + 1px brand 描边 @1320,85
+ *     + 「批量删除所选」96×30 r6 白底 + 1px danger 描边 @1216,85（danger 风格，confirmModal 二次确认）。
  *   - 附件卡网格 270×226 r10 白底 + 1px border（BIG）：x=264/548/832/1116（步进 284），y=129/369（步进 240）。
  *   - 缩略图 [x+14,y+42,242,96] r6 bg-subtle（BIG）：PDF 用 pdf.js 渲染首页（scale 自算适配 242×96）、
  *     PNG 用 <img>；渲染失败 / 无页用占位图标，**外框尺寸恒不变**。
  *   - 卡内：doc_kind chip 36×20 r10 brand @+40,+12（文案 10px 白 @+48,+16）；大小 10px NUM faint 右对齐 @+16；
  *     文件名 11px/500 primary @+14,+150；meta 10px faint @+14,+175；操作行 11px @+14,+200
  *     （下载原件 brand 500 / 重命名 muted / 关联病历 muted）。
- *   - 多选 checkbox + 「批量下载所选」→ GET /api/files/zip?ids= → downloadBlob。
+ *   - 多选 checkbox + 「批量下载所选」→ GET /api/files/zip?ids= → downloadBlob；
+ *     「批量删除所选」→ POST /api/files/batch-delete（confirmModal 确认，原件物理删盘）。
  *   - 数据：GET /api/files?limit=1000；超过 12 张 → 纵向滚动 + 底部「加载更多」（v2 §7.7 决议 8）。
  *   - 无 action 热区（侧栏 10 个 nav 由外壳提供）。
  */
 import { el } from '../env.js';
 import { loadPageCss, pageCssFor } from '../css.js';
 import { files as filesApi, records as recordsApi, downloadBlob } from '../api.js';
-import { openModal } from '../components/modal.js';
+import { openModal, confirmModal } from '../components/modal.js';
 import { toastOk, toastWarn, toastError } from '../components/toast.js';
 import { bytes } from '../format.js';
 
@@ -323,16 +325,20 @@ export async function render(ctx) {
     }, [cb, chip, size, thumb, nameEl, metaEl, acts]);
   }
 
-  /* ---------------- 批量下载 ---------------- */
+  /* ---------------- 批量下载 / 批量删除 ---------------- */
 
   const batchLabel = el('span', { text: '批量下载所选' });
   const batchBtn = el('button', { class: 'p13-batch', type: 'button' }, [batchLabel]);
+  const delLabel = el('span', { text: '批量删除所选' });
+  const delBtn = el('button', { class: 'p13-batch p13-batch--danger', type: 'button' }, [delLabel]);
 
   function updateBatchLabel() {
     const n = state.selected.size;
     // 按钮宽 96 固定（基线几何），选中数走 title / aria-label，避免文案溢出
     batchBtn.title = n > 0 ? `已选 ${n} 个附件` : '请先勾选附件';
     batchBtn.setAttribute('aria-label', n > 0 ? `批量下载所选（已选 ${n} 个）` : '批量下载所选');
+    delBtn.title = n > 0 ? `已选 ${n} 个附件` : '请先勾选附件';
+    delBtn.setAttribute('aria-label', n > 0 ? `批量删除所选（已选 ${n} 个）` : '批量删除所选');
   }
 
   async function downloadZip() {
@@ -361,6 +367,42 @@ export async function render(ctx) {
   }
 
   batchBtn.addEventListener('click', downloadZip);
+
+  async function batchDelete() {
+    const ids = [...state.selected];
+    if (!ids.length) { toastWarn('请先勾选要删除的附件'); return; }
+    const yes = await confirmModal({
+      title: '批量删除原件',
+      message: `确定删除已选的 ${ids.length} 个附件？原件将从磁盘物理删除，不可恢复；关联指标会失去溯源。`,
+      okText: `删除 ${ids.length} 个`,
+      danger: true,
+    });
+    if (!yes) return;
+    delBtn.disabled = true;
+    let okCount = 0;
+    let failCount = 0;
+    let apiFailed = false;
+    try {
+      const out = await filesApi.batchDelete(ids);
+      okCount = Number(out && out.deleted) || 0;
+      failCount = Number(out && out.failed) || 0;
+    } catch (e) {
+      console.warn('[p13] 批量删除失败：', e && e.message);
+      toastError((e && e.message) || '批量删除失败');
+      apiFailed = true;
+    } finally {
+      delBtn.disabled = false;
+    }
+    if (!apiFailed) {
+      if (failCount > 0) toastWarn(`已删除 ${okCount} 个，${failCount} 个失败`);
+      else toastOk(`已删除 ${okCount} 个`);
+    }
+    state.selected.clear();
+    await loadAll();
+    paint();
+  }
+
+  delBtn.addEventListener('click', batchDelete);
 
   /* ---------------- 绘制 ---------------- */
 
@@ -430,7 +472,8 @@ export async function render(ctx) {
     }
     root.appendChild(chips);
 
-    /* 批量下载所选 96×30 r6 白底 + 1px brand 描边 @1320,85 */
+    /* 批量下载所选 96×30 r6 白底 + 1px brand 描边 @1320,85；批量删除 danger @1216,85 */
+    root.appendChild(delBtn);
     root.appendChild(batchBtn);
 
     /* 附件卡网格 */
