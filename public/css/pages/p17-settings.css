@@ -319,6 +319,17 @@
 .p17-act:hover { text-decoration: underline; }
 .p17-act--del:hover { color: var(--danger); }
 
+/* API Key 行「清除」：绝对定位在输入框右端内侧，不改变行/输入框几何（行宽 764，输入框 142→764） */
+.p17-act--key {
+  position: absolute;
+  left: 706px;
+  top: 8px;
+  height: 16px;
+  line-height: 16px;
+  margin-right: 0;
+  z-index: 1;
+}
+
 .p17-empty {
   padding: 32px 0;
   text-align: center;

@@ -56,7 +56,7 @@ export function createTopbar(opts = {}) {
     class: 'tb-search__input',
     type: 'search',
     name: 'q',
-    placeholder: '搜索报告、指标、费用、保单…',
+    placeholder: '搜索报告、指标…',
     'aria-label': '全局搜索',
     autocomplete: 'off',
   });

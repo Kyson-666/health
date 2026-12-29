@@ -41,7 +41,6 @@ export async function render(ctx) {
   /* logo [28,60,36,36] r10 brand */
   root.appendChild(el('div', { class: 'mlg-logo', 'data-name': 'logo' }, [logoSvg()]));
   root.appendChild(el('div', { class: 'mlg-title', text: '家庭健康档案' }));
-  root.appendChild(el('div', { class: 'mlg-sub', text: '数据存放在你自己的服务器' }));
 
   /* 管理密码 */
   root.appendChild(el('label', { class: 'mlg-label mlg-label--pw', for: 'mlg-password', text: '管理密码' }));
@@ -67,11 +66,6 @@ export async function render(ctx) {
 
   const err = el('div', { class: 'mlg-err', role: 'alert', text: '' });
   root.appendChild(err);
-  const foot = el('div', {
-    class: 'mlg-foot',
-    text: '双重验证保护健康数据；连续 5 次错误将锁定 15 分钟',
-  });
-  root.appendChild(foot);
 
   function setError(msg) {
     err.textContent = msg || '';

@@ -238,6 +238,9 @@
   background: var(--danger-bg);
 }
 
+/* 无错误时整条不可见（保险规则：防绝对定位样式覆盖 UA 默认 [hidden]） */
+.p01__err[hidden] { display: none; }
+
 .p01__err-icon {
   position: absolute;
   left: 10px;

@@ -5,7 +5,7 @@
  * 口径（m3-3-4 设计决议 §9 + v2 §7.7 决议 2）：
  *   - 左 AI 卡 [264,85,796,314] r10（BIG）：head y99（标题 13px/700 + 「测试连接」110×26 r6 bg-chip @934）；
  *     5 个 fld y135/177/219/261/303（步进 42，h32）：label 12px muted @280 + input 622×32 r6 bg-subtle @422
- *     （服务商 / 接口地址 / 识别模型（视觉）/ 问诊模型（文本）/ API Key 打码）；
+ *     （服务商 / 接口地址 / 识别模型（视觉）/ 问诊模型（文本）/ API Key 密码框，可输入替换与清除）；
  *     脱敏开关行 [280,345,764,40] r8 bg-head（BIG）：toggle 36×20 @292,355 + 文案 11px @338,359。
  *   - 左字典卡 [264,413,796,463] r10（BIG）：head y427 + 「+ 添加指标」73×28 r6 brand @971；
  *     thead [280,465,764,30] bg-head（BIG）；行 h34（tr 无 bg 不入门禁）+ 列表内部纵向滚动。
@@ -306,7 +306,6 @@ export async function render(ctx) {
       { label: '接口地址', value: cfg.base || (state.cfgError ? state.cfgError : DASH), key: 'base', ro: !state.cfg },
       { label: '识别模型（视觉）', value: cfg.transcribe_model || DASH, key: 'transcribe_model', ro: !state.cfg },
       { label: '问诊模型（文本）', value: cfg.consult_model || DASH, key: 'consult_model', ro: !state.cfg },
-      { label: 'API Key', value: cfg.key_masked ? `${cfg.key_masked}（打码显示）` : '未配置', ro: true },
     ];
 
     fields.forEach((f, i) => {
@@ -330,6 +329,32 @@ export async function render(ctx) {
         input,
       ]));
     });
+
+    /* API Key 行（fields 第 5 行几何不变：top = 49 + 4*42）：独立处理，字段名为 key，不走 fields 通用 patchConfig 路径 */
+    const keyInput = el('input', {
+      class: 'p17-input', type: 'password', name: 'ai_key', value: '', autocomplete: 'new-password',
+      placeholder: cfg.key_masked ? `已配置 ${cfg.key_masked}，输入新值以替换` : '输入 API Key',
+    });
+    keyInput.readOnly = !state.cfg;
+    keyInput.addEventListener('change', async () => {
+      const v = String(keyInput.value || '').trim();
+      if (!v) { keyInput.value = ''; return; }
+      const ok = await patchConfig({ key: v });
+      if (ok) { toastOk('API Key 已更新'); paint(); }
+    });
+    const keyRow = el('div', { class: 'p17-fld', style: { top: `${49 + 4 * 42}px` } }, [
+      el('span', { class: 'p17-fld__l', text: 'API Key' }),
+      keyInput,
+    ]);
+    if (cfg.key_masked) {
+      const clearKeyBtn = el('button', { class: 'p17-act p17-act--key', type: 'button', text: '清除' });
+      clearKeyBtn.addEventListener('click', async () => {
+        const ok = await patchConfig({ clear_key: true });
+        if (ok) { toastOk('API Key 已清除'); paint(); }
+      });
+      keyRow.appendChild(clearKeyBtn);
+    }
+    card.appendChild(keyRow);
 
     /* 脱敏开关行 */
     toggleEl = el('button', { class: 'p17-toggle', type: 'button', role: 'switch', 'aria-checked': 'false' }, [
@@ -397,7 +422,7 @@ export async function render(ctx) {
 
     const lastBackup = state.settings && state.settings.backup_last_at
       ? `上次备份：${String(state.settings.backup_last_at)}`
-      : '上次备份：暂无记录 · 备份含 archive.db + 全部原件（SHA-256 可校验）';
+      : '';
 
     const exp = el('div', { class: 'p17-exp', style: { top: '136px' } });
     const bJson = el('button', { class: 'p17-link', type: 'button', text: '导出 JSON' });
@@ -414,7 +439,7 @@ export async function render(ctx) {
       el('div', { class: 'p17-cardt', text: '备份与导出' }),
       btn,
       el('div', { class: 'p17-note', style: { top: '92px' }, text: `含数据库快照 + 全部原件（${state.files.length} 个文件 / ${bytes(totalSize)}）` }),
-      el('div', { class: 'p17-note', style: { top: '109px' }, text: lastBackup }),
+      ...(lastBackup ? [el('div', { class: 'p17-note', style: { top: '109px' }, text: lastBackup })] : []),
       exp,
     ]);
   }

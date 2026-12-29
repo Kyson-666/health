@@ -87,20 +87,77 @@ export async function render(ctx) {
       el('span', { class: 'ms-kv__k', text: k }),
       el('span', { class: 'ms-kv__v', text: v || DASH }),
     ]);
+    const statusVal = el('span', { class: 'ms-kv__v', text: c.configured ? '已配置' : '未配置' });
+    const keyVal = el('span', { class: 'ms-kv__v', text: c.key_masked || '未配置' });
+    const keyIn = el('input', {
+      class: 'fh-input fh-input--sm', type: 'password', name: 'ai_key', value: '',
+      autocomplete: 'new-password',
+      placeholder: c.key_masked ? `已配置 ${c.key_masked}，输入新值以替换` : '输入 API Key',
+    });
+    const saveKeyBtn = el('button', { class: 'fh-btn fh-btn--primary fh-btn--sm', type: 'button', text: '保存密钥' });
+    const clearKeyBtn = c.key_masked
+      ? el('button', { class: 'fh-btn fh-btn--ghost fh-btn--sm', type: 'button', text: '清除' })
+      : null;
+    const keyBox = el('div', { class: 'ms-key' }, [
+      el('div', { class: 'ms-kv' }, [el('span', { class: 'ms-kv__k', text: '密钥' }), keyVal]),
+      keyIn,
+      el('div', { class: 'ms-key__btns' }, clearKeyBtn ? [saveKeyBtn, clearKeyBtn] : [saveKeyBtn]),
+    ]);
     const msg = el('div', { class: 'ms-kv__v', text: '' });
     const testBtn = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '测试连接' });
     const body = el('div', { class: 'ms-about' }, [
-      row('状态', c.configured ? '已配置' : '未配置'),
+      el('div', { class: 'ms-kv' }, [el('span', { class: 'ms-kv__k', text: '状态' }), statusVal]),
       row('接口地址', c.base || ''),
       row('抽取模型', c.extract_model || c.transcribe_model || ''),
       row('问诊模型', c.consult_model || ''),
-      row('密钥', c.key_masked || ''),
+      keyBox,
       row('脱敏发送', c.desensitize ? '开启' : '关闭'),
       row('发送页图', c.send_images || c.ai_send_images ? '开启' : '关闭'),
       msg,
       el('div', { class: 'ms-about__foot' }, [testBtn]),
     ]);
     const modal = openModal({ title: 'AI 服务配置', body, width: 340 });
+
+    /* 密钥：PUT /api/ai/config {key} 替换 / {clear_key} 清除；空值不发请求 */
+    let keyBusy = false;
+    async function submitKey(patch) {
+      if (keyBusy) return;
+      keyBusy = true;
+      saveKeyBtn.disabled = true;
+      if (clearKeyBtn) clearKeyBtn.disabled = true;
+      try {
+        const r = await aiApi.updateConfig(patch);
+        const masked = (r && r.key_masked) || '';
+        const configured = !!(r && r.configured);
+        keyVal.textContent = masked || '未配置';
+        keyIn.placeholder = masked ? `已配置 ${masked}，输入新值以替换` : '输入 API Key';
+        keyIn.value = '';
+        if (clearKeyBtn) clearKeyBtn.hidden = !masked;
+        if (r && typeof r.configured === 'boolean') statusVal.textContent = configured ? '已配置' : '未配置';
+        if (aiCfg) { aiCfg.key_masked = masked; aiCfg.configured = configured; }
+        return true;
+      } catch (e) {
+        console.warn('[m-settings] 密钥保存失败：', e && e.message);
+        toastError((e && e.message) || '保存失败');
+        return false;
+      } finally {
+        keyBusy = false;
+        saveKeyBtn.disabled = false;
+        if (clearKeyBtn) clearKeyBtn.disabled = false;
+      }
+    }
+
+    saveKeyBtn.addEventListener('click', async () => {
+      const v = String(keyIn.value || '').trim();
+      if (!v) return;
+      if (await submitKey({ key: v })) toastOk('API Key 已更新');
+    });
+    if (clearKeyBtn) {
+      clearKeyBtn.addEventListener('click', async () => {
+        if (await submitKey({ clear_key: true })) toastOk('API Key 已清除');
+      });
+    }
+
     let busy = false;
     testBtn.addEventListener('click', async () => {
       if (busy) return;

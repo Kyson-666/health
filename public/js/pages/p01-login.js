@@ -8,7 +8,8 @@
  * 门禁要点：
  *   - 唯一热区是标题容器 [912,269,40,29]（不是登录按钮）→ 标题容器绑定 click 触发同一提交 handler。
  *   - 两个 input 必须带 name="username" / name="password"（impl.js prefill 依赖）。
- *   - 错误条 [912,509,336,32] 始终渲染（无错误时文案为空、图标隐藏）→ 门禁块几何恒定。
+ *   - 错误条 [912,509,336,32] 常驻渲染但无错误时 hidden（不显示空红条）；有错误时显示图标与文案。
+ *   - subtitle / hint 说明小字仅 needSetup（初始化）模式渲染，登录模式不渲染。
  *   - 阴影副本是真实绝对定位 div + filter:blur（box-shadow 不会被采集为块）。
  */
 import { el } from '../env.js';
@@ -30,7 +31,6 @@ const FEATS = [
   ['搜得到也溯源', '每个数值可定位到原件第几页'],
 ];
 
-const HINT_LOGIN = '忘记密码：在服务器运行 node scripts/seed-demo.js 重建演示库，或联系管理员重置';
 const HINT_SETUP = '密码至少 8 位；初始化完成后用该账号登录';
 
 /**
@@ -80,10 +80,10 @@ export async function render(ctx) {
     class: 'p01__title', role: 'button', tabindex: '0',
     text: needSetup ? '初始化' : '登录',
   });
-  const subtitle = el('div', {
-    class: 'p01__subtitle',
-    text: needSetup ? '首次启动：创建管理员（owner）账号' : '账号 + 密码登录，数据存放在自己的服务器上',
-  });
+  /* subtitle 仅初始化模式渲染（登录模式下删除对用户无用的说明小字） */
+  const subtitle = needSetup
+    ? el('div', { class: 'p01__subtitle', text: '首次启动：创建管理员（owner）账号' })
+    : null;
 
   const userInput = el('input', {
     class: 'p01__input', name: 'username', type: 'text',
@@ -106,13 +106,14 @@ export async function render(ctx) {
   const errIcon = el('span', { class: 'p01__err-icon', 'aria-hidden': 'true', html: ERR_SVG });
   errIcon.hidden = true;
   const errText = el('span', { class: 'p01__err-text', text: '' });
-  const errBar = el('div', { class: 'p01__err', role: 'alert' }, [errIcon, errText]);
+  const errBar = el('div', { class: 'p01__err', role: 'alert', hidden: true }, [errIcon, errText]);
 
   const submitBtn = el('button', { class: 'p01__submit', type: 'button' }, [
     el('span', { class: 'p01__submit-label', text: needSetup ? '创建账号' : '登 录' }),
   ]);
 
-  const hint = el('div', { class: 'p01__hint', text: needSetup ? HINT_SETUP : HINT_LOGIN });
+  /* hint 仅初始化模式渲染（登录模式删除「忘记密码 / seed-demo」说明小字） */
+  const hint = needSetup ? el('div', { class: 'p01__hint', text: HINT_SETUP }) : null;
 
   const card = el('div', { class: 'p01__card' }, [title, subtitle, f1, f2, errBar, submitBtn, hint]);
   const shadow = el('div', { class: 'p01__shadow', 'aria-hidden': 'true' });
@@ -127,6 +128,7 @@ export async function render(ctx) {
   function showError(msg) {
     errText.textContent = String(msg || '');
     errIcon.hidden = !msg;
+    errBar.hidden = !msg;
   }
 
   async function submit() {
