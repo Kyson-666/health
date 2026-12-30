@@ -1,6 +1,6 @@
 # 家庭健康档案 · 二次开发交接文档
 
-- 日期：2026-12-29（v0.2.2 发布后）
+- 日期：2026-12-30（v0.3.0 已提交 main，**未打 tag / 未推镜像**）
 - 接收对象：下一个接手二次开发与功能复核的模型 / 开发者
 - 项目根：`D:/文档/github/health`（唯一项目根，禁止触碰 `D:/文档/github/` 下其他目录）
 - 远端：`https://github.com/Kyson-666/health.git`（公开），GitHub Wiki 与 Release 已同步
@@ -15,19 +15,20 @@
 
 - 技术栈：**零依赖** Node.js ≥24（`node:sqlite`）+ 原生 ESM 前端（无框架、无内联脚本，CSP `script-src 'self'`）
 - 部署：Docker（`docker-compose.yml`，镜像 `ghcr.io/kyson-666/health` / `kyson666/health` 双源）
-- 测试：`npm test`（node:test，**185 用例**，Node v22 下 node:sqlite 可直接 require）
+- 测试：`npm test`（node:test，**201 用例**，Node v22 下 node:sqlite 可直接 require）
 - 上游：fork 自 `wolfpan/medical-archive`（MIT，保留 NOTICE 署名）
 
 ## 1. 当前状态快照（截至本文件）
 
 | 项 | 值 |
 |---|---|
-| 最新 tag / 镜像 | v0.2.2 = main `878773f`，双源 digest `sha256:2b56ef99…`（amd64） |
-| 测试基线 | 185 pass / 0 fail（`npm test` ≈14s） |
+| main HEAD | `92b3ed6`（v0.3.0，**未打 tag、未推镜像**，等用户授权发布） |
+| 最新已发布 tag / 镜像 | v0.2.2 = `878773f`，双源 digest `sha256:2b56ef99…`（amd64） |
+| 测试基线 | 201 pass / 0 fail（`npm test` ≈14s） |
 | Release | v0.2.1、v0.2.2 均附离线 `health-<版本>.tar`（群晖「从文件添加」用） |
 | Wiki | `health.wiki` 仓库已推 6 页（用户向）；本地源 `wiki/`，改动后需手工同步 |
 | 用户向文档 | README 已重写为小白向（特性/部署/FAQ），含商务邮箱 `117314728@qq.com` |
-| **用户明确指示** | **下一版改动完成前不要推送镜像/打 tag**（用户 17:42 指示）。本地提交 main 可以，发布必须等用户点头 |
+| **用户明确指示** | **发布（打 tag / 推镜像）必须等用户点头**。本地提交 main 可以 |
 
 ## 2. 目录与代码地图（读码顺序）
 
@@ -176,7 +177,8 @@ ai_jobs 表字段：status(queued/running/done/failed) / stage(upload/transcribe
 | v0.2.0 | M3-M4：26 帧前端、移动 18 屏、打印版式、发布门禁（tag `9811a14`） |
 | v0.2.1 | UI 修复包：API Key 可输入/清除、登录页去红条小字、搜索框截断（`28257fd`）+ README/Wiki 用户向重写 |
 | v0.2.2 | 扫描 PDF 字体流乱码修复（双层防线）、图片附件压缩、附件批量删除（`878773f`） |
+| v0.3.0 | 待核对闭环、趋势口径受 verified 约束、病历/成员删除入口、D4 新建字典项、移除内置默认模型、问诊 record_id 绑定、PC/移动统一、零依赖红线修复（`92b3ed6`，未发版） |
 
 ---
 
-*本文件由主对话于 2026-12-29 编写；下一个里程碑完成后请同步更新 §1/§8/§10。*
+*本文件由主对话于 2026-12-29 编写、2026-12-30 更新；下一个里程碑完成后请同步更新 §1/§8/§10。*
