@@ -2,7 +2,8 @@
  * P18a-1 移动端首页（#/overview，tabbar overview 变体由 m-shell 提供）。
  *
  * 几何：根元素 `.m-overview` 390×800（= 844 − 状态栏 44），CSS 内 top 均为「基线 y − 44」。
- * 数据：`GET /api/overview`（cards / reminders / recent_uploads）
+ * 数据：`GET /api/overview`（cards / reminders）
+ *      + `GET /api/records?verified=0`（待核对卡）
  *      + `GET /api/costs/summary?year=`（近 6 个月柱图、年度合计）
  *      + `GET /api/costs?from=本月1日&to=今日`（本月费用构成，同桌面 P02 口径）。
  * 热区：本页只提供内容区；tabbar 5 个 nav 热区由 m-shell 提供（内容区不得越过 y=772，
@@ -10,8 +11,8 @@
  */
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
-import { overview as overviewApi, costs as costsApi } from '../../api.js';
-import { money, monthLabel, costCategoryLabel } from '../../format.js';
+import { overview as overviewApi, costs as costsApi, records as recordsApi } from '../../api.js';
+import { money, monthLabel, costCategoryLabel, date } from '../../format.js';
 
 /** 金额：整数不带小数 */
 function moneyAuto(v, opts = {}) {
@@ -56,14 +57,16 @@ export async function render(ctx) {
   let ov = null;
   let summary = null;
   let monthCosts = [];
+  let pendingRecs = [];
   try {
     ov = await overviewApi();
     const today = String((ov && ov.today) || '').slice(0, 10);
     const year = Number(today.slice(0, 4)) || new Date().getFullYear();
     const monthStr = today.slice(0, 7) || `${year}-01`;
-    [summary, monthCosts] = await Promise.all([
+    [summary, monthCosts, pendingRecs] = await Promise.all([
       costsApi.summary({ year }),
       costsApi.list({ from: `${monthStr}-01`, to: today || undefined, limit: 1000 }),
+      recordsApi.list({ verified: 0, limit: 3 }).catch((e) => { console.warn('[m-overview] 待核对列表失败：', e && e.message); return []; }),
     ]);
   } catch (e) {
     console.warn('[m-overview] 首页数据加载失败：', e && e.message);
@@ -73,7 +76,6 @@ export async function render(ctx) {
 
   const cards = ov.cards || {};
   const rem = ov.reminders || { total: 0, overdue: 0, soon: 0, policy_expiring: 0 };
-  const ups = Array.isArray(ov.recent_uploads) ? ov.recent_uploads : [];
   const months = Array.isArray(summary && summary.months) ? summary.months : [];
   const today = String(ov.today || '').slice(0, 10);
   const year = Number(today.slice(0, 4)) || new Date().getFullYear();
@@ -120,16 +122,16 @@ export async function render(ctx) {
   const moreLink = el('a', { class: 'mo-card__more', href: '#/records', text: '全部 ›' });
   pendingCard.appendChild(moreLink);
 
-  const pendingRows = ups.slice(0, 3);
+  const pendingRows = Array.isArray(pendingRecs) ? pendingRecs.slice(0, 3) : [];
   if (!pendingRows.length) pendingCard.appendChild(el('div', { class: 'mo-empty', text: '暂无待核对报告' }));
-  pendingRows.forEach((u, i) => {
-    const href = u.record_id ? `#/records/${u.record_id}` : '#/records';
-    const title = u.record_title || u.original_name || '未命名文件';
-    const meta = `${u.member_name || '—'} · ${u.doc_kind || '其他'}`;
+  pendingRows.forEach((r, i) => {
+    const href = `#/records/${r.id}`;
+    const title = r.title || '未命名病历';
+    const meta = `${r.member_name || '—'} · ${r.category || '其他'}${date(r.visit_date) ? ` · ${date(r.visit_date)}` : ''}`;
     const row = el('a', { class: 'mo-prow', href, style: { top: `${40 + i * 48}px` } }, [
       el('span', { class: 'mo-prow__t', text: title, title }),
       el('span', { class: 'mo-prow__m', text: meta }),
-      el('span', { class: 'mo-prow__go', text: u.record_id ? '去核对' : '…' }),
+      el('span', { class: 'mo-prow__go', text: '去核对' }),
     ]);
     pendingCard.appendChild(row);
   });

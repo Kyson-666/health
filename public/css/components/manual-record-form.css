@@ -1,0 +1,85 @@
+/* 手工录入病历弹窗（共享组件）。布局只负责表单排版，外观沿用 fh-input / fh-select / fh-btn 等基础类。 */
+
+.mrf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mrf-sec {
+  font-size: var(--fs-12);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.mrf-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mrf-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mrf-row > .fh-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.mrf-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mrf-entry {
+  border: 1px solid var(--border);
+  border-radius: var(--r-8);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mrf-entry__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mrf-entry__idx {
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.mrf-entry__del {
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: var(--fs-12);
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.mrf-entry__del:hover { color: var(--danger-text); }
+
+.mrf-error {
+  font-size: var(--fs-12);
+  color: var(--danger-text);
+  min-height: 16px;
+}
+
+.mrf-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .mrf-row > .fh-field { flex-basis: 100%; }
+}

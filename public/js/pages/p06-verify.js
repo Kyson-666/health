@@ -15,6 +15,7 @@
 import { el } from '../env.js';
 import { loadPageCss, pageCssFor } from '../css.js';
 import { ai as aiApi, files as filesApi } from '../api.js';
+import { retryJob, resumeRecognition } from '../ai.js';
 import { toastOk, toastError, toastWarn } from '../components/toast.js';
 import { numTrim, num } from '../format.js';
 
@@ -32,6 +33,29 @@ const CHEV_L = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria
   + '<path d="M7.6 2.4L4 6l3.6 3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHEV_R = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">'
   + '<path d="M4.4 2.4L8 6l-3.6 3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+/**
+ * 识别阶段 → 中文短文案（不外露英文 stage 名）。
+ * 取值集合严格取 src/routes/ai.js:36 `const STAGES = ['upload','transcribe','extract','normalize','ready']`，
+ * 后端增删阶段时这里要同步（未命中的取值走 fallback「识别中」，不会白屏）。
+ * 导出给移动端 m-verify.js 复用，保证两端阶段文案同源（任务卡：PC/移动统一）。
+ */
+export const STAGE_TEXT = {
+  upload: '上传中…',
+  transcribe: '转录中',
+  extract: '抽取中…',
+  normalize: '归一中…',
+  ready: '整理中…',
+};
+export const STAGE_FALLBACK = '识别中';
+
+/** job → 阶段中文短标签（transcribe 带「X/Y 页」）；m-verify 复用同源句式，两端一致 */
+export function stageLabel(job) {
+  const base = STAGE_TEXT[job && job.stage] || STAGE_FALLBACK;
+  const donePages = Number(job && job.pages_done) || 0;
+  const totalPages = Number(job && job.pages_total) || 0;
+  return job && job.stage === 'transcribe' && totalPages ? `${base} ${donePages}/${totalPages} 页` : base;
+}
 
 function errorState(title, desc, code) {
   return el('div', { class: 'fh-todo' }, [
@@ -211,6 +235,24 @@ export async function render(ctx) {
   const record = (draft.record && typeof draft.record === 'object' && !Array.isArray(draft.record)) ? draft.record : {};
   const cost = (draft.cost && typeof draft.cost === 'object' && !Array.isArray(draft.cost)) ? draft.cost : null;
 
+  function buildRetryBtn(label) {
+    const btn = el('button', { class: 'p06-retry', type: 'button' }, [el('span', { text: label || '重试识别' })]);
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try {
+        await retryJob(jobId);
+        await resumeRecognition(jobId, {});
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      } catch (e) {
+        console.warn('[p06] 重试识别失败：', e && e.message);
+        toastError((e && e.message) || '重试识别失败');
+        btn.disabled = false;
+      }
+    });
+    return btn;
+  }
+
   if (draft.committed) {
     root.classList.add('p06--error');
     root.appendChild(errorState('该任务已确认入库', `识别结果已确认入库（病历 #${draft.record_id ?? '—'}），无需重复核对。`, hash));
@@ -219,12 +261,13 @@ export async function render(ctx) {
   if (job.status === 'failed') {
     root.classList.add('p06--error');
     root.appendChild(errorState('识别失败', job.error || '识别任务执行失败，请返回「添加资料」重新上传。', hash));
+    root.appendChild(buildRetryBtn('重试识别'));
     return root;
   }
-  if (!items.length || !record.title || job.stage !== 'ready') {
+  if (job.stage !== 'ready' || !record.title) {
     root.classList.add('p06--error');
-    const stageText = job.stage ? `${job.stage}（已完成 ${Number(job.pages_done) || 0}/${Number(job.pages_total) || 0} 页）` : '未知';
-    root.appendChild(errorState('尚未完成抽取', `该识别任务尚未产出可核对的抽取结果，当前阶段：${stageText}。请等待抽取完成后刷新本页。`, hash));
+    root.appendChild(errorState('尚未完成抽取', `${stageLabel(job)}，请稍候。`, hash));
+    root.appendChild(buildRetryBtn('重试识别'));
     return root;
   }
 
@@ -256,14 +299,28 @@ export async function render(ctx) {
     || null;
 
   /* ================= 状态条 [264,85,1152,50] ================= */
-  const statusText = `AI 识别完成，共提取 ${items.length} 项指标与 ${costCount} 笔费用。黄色为低置信项（${lowCount}），请优先核对后再确认入库。`
-    + (draft.truncated ? `内容过长，仅抽取了前 ${Number(draft.prompt_chars) || 0} 字。` : '');
-  const btnAll = el('button', { class: 'p06-all', type: 'button' }, [el('span', { text: '全部确认' })]);
+  const zeroItems = items.length === 0;
+  const overSix = items.length > 6;
+  // 精简短句（保留关键数字：指标数 / 费用数 / 低置信数；与移动端 m-verify 提醒条同口径）
+  const statusText = `已提取 ${items.length} 项指标 · ${costCount} 笔费用 · 低置信 ${lowCount}`
+    + (draft.truncated ? `（内容过长，仅抽取前 ${Number(draft.prompt_chars) || 0} 字）` : '');
+  const btnAll = el('button', { class: 'p06-all', type: 'button' }, [el('span', { text: `全部确认（${items.length} 项）` })]);
   root.appendChild(el('div', { class: 'p06-status' }, [
     el('span', { class: 'p06-status__ico', 'aria-hidden': 'true', html: WARN_SVG }),
     el('span', { class: 'p06-status__t', text: statusText, title: statusText }),
     btnAll,
   ]));
+
+  // 状态条文字右边缘与按钮左边缘留 8px 间距；按钮按文案变宽时，文字宽度按按钮实际位置收窄
+  function fitStatusText() {
+    const t = root.querySelector('.p06-status__t');
+    const btn = root.querySelector('.p06-all');
+    if (t && btn) {
+      const avail = btn.offsetLeft - 41 - 8;
+      if (avail > 0) t.style.width = `${avail}px`;
+    }
+  }
+  fitStatusText();
 
   /* ================= 三栏 ================= */
   const col1 = el('div', { class: 'p06-col p06-col--pv' });
@@ -444,24 +501,26 @@ export async function render(ctx) {
   /* ---------------- 栏 3：指标费用核对 ---------------- */
   const indTitle = el('span', { class: 'p06-indtitle', text: `指标核对（${items.length}）` });
   const indMeta = el('span', { class: 'p06-indmeta', text: `低置信 ${lowCount} · 待归一 ${pendingCount}` });
-  col3.appendChild(el('div', { class: 'p06-ckhead' }, [indTitle, indMeta]));
+  const indToggle = el('button', { class: 'p06-indtoggle', type: 'button', text: `展开全部指标（${items.length}）` });
+  col3.appendChild(el('div', { class: 'p06-ckhead' }, [indTitle, indMeta, indToggle]));
 
-  const checkBtns = [];
-  const shown = items.slice(0, 6);
-  shown.forEach((it, i) => {
+  const indBox = el('div', { class: 'p06-indbox' });
+  col3.appendChild(indBox);
+
+  function buildRow(it, idx) {
     const tone = itemRowTone(it);
     const tag = itemTag(it);
     const tagW = 16 + String(tag.text).length * 9;
-    const chk = el('button', { class: 'p06-check', type: 'button', 'aria-pressed': 'false' }, [
+    const initialOn = checked.has(idx);
+    const chk = el('button', { class: `p06-check${initialOn ? ' is-on' : ''}`, type: 'button', 'aria-pressed': initialOn ? 'true' : 'false' }, [
       el('span', { class: 'p06-check__box', 'aria-hidden': 'true', html: CHECK_SVG }),
     ]);
     chk.addEventListener('click', () => {
-      if (checked.has(i)) { checked.delete(i); chk.classList.remove('is-on'); chk.setAttribute('aria-pressed', 'false'); }
-      else { checked.add(i); chk.classList.add('is-on'); chk.setAttribute('aria-pressed', 'true'); }
+      if (checked.has(idx)) { checked.delete(idx); chk.classList.remove('is-on'); chk.setAttribute('aria-pressed', 'false'); }
+      else { checked.add(idx); chk.classList.add('is-on'); chk.setAttribute('aria-pressed', 'true'); }
     });
-    checkBtns.push(chk);
 
-    const name = it.indicator_name || it.std_name || it.raw_name || `指标 ${i + 1}`;
+    const name = it.indicator_name || it.std_name || it.raw_name || `指标 ${idx + 1}`;
     const loc = el('span', { class: 'p06-loc', text: '定位原文' });
     loc.addEventListener('click', () => {
       const p = Number(it.page);
@@ -472,10 +531,7 @@ export async function render(ctx) {
       }
     });
 
-    const row = el('div', {
-      class: `p06-ind p06-ind--${tone}`,
-      style: { top: `${42 + i * 63}px` },
-    }, [
+    const row = el('div', { class: `p06-ind p06-ind--${tone}` }, [
       el('div', { class: 'p06-ind__c1' }, [
         el('span', { class: 'p06-ind__n', text: name, title: name }),
         el('div', { class: 'p06-ind__meta' }, [
@@ -489,8 +545,33 @@ export async function render(ctx) {
       ]),
       chk,
     ]);
-    col3.appendChild(row);
+    return { row, chk };
+  }
+
+  let indOpen = false;
+  function renderRows() {
+    indBox.textContent = '';
+    if (zeroItems) {
+      indBox.appendChild(el('div', { class: 'p06-indempty', text: '未识别到指标' }));
+      return;
+    }
+    const list = items.map((it, idx) => ({ it, idx }));
+    const view = indOpen ? list : list.slice(0, 6);
+    view.forEach(({ it, idx }, i) => {
+      const { row } = buildRow(it, idx);
+      if (!indOpen) row.style.top = `${42 + i * 63}px`;
+      indBox.appendChild(row);
+    });
+  }
+  renderRows();
+
+  indToggle.addEventListener('click', () => {
+    indOpen = !indOpen;
+    indBox.classList.toggle('is-open', indOpen);
+    indToggle.textContent = indOpen ? '收起指标列表' : `展开全部指标（${items.length}）`;
+    renderRows();
   });
+  indToggle.style.display = overSix ? '' : 'none';
 
   // cost-box [1072,572,328,85] r8 bg --bg-head（BIG）
   const costBox = el('div', { class: 'p06-costbox' }, [

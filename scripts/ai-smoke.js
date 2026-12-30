@@ -7,7 +7,7 @@
  * 行为：
  *   1. 从**仓库之外**的 ai.env 读取 AI_BASE / AI_KEY（默认 C:/Users/19625/AppData/Local/Temp/health-proto/ai.env，
  *      可用 AI_ENV_FILE 覆盖；该文件禁止 add / commit）
- *   2. 用临时 DATA_DIR 起进程内服务 → setup owner → PUT /api/ai/config（模型 ling-3.1-flash，脱敏开启）
+ *   2. 用临时 DATA_DIR 起进程内服务 → setup owner → PUT /api/ai/config（模型取 AI_SMOKE_MODEL，无默认值；脱敏开启）
  *   3. 建成员 + 病历 → 上传仿真报告图（图片附件，page_count=1）→ 建任务 → 提交页图（PNG → base64）
  *   4. 打印：转录前 300 字与总字数、耗时、pages_done/pages_total、status/stage、data/ 目录文件清单
  *
@@ -20,7 +20,12 @@ const http = require('http');
 
 const ENV_FILE = process.env.AI_ENV_FILE || 'C:/Users/19625/AppData/Local/Temp/health-proto/ai.env';
 const IMAGE = process.env.AI_SMOKE_IMAGE || 'C:/Users/19625/AppData/Local/Temp/health-proto/fake-report.png';
-const MODEL = process.env.AI_SMOKE_MODEL || 'ling-3.1-flash';
+const MODEL = String(process.env.AI_SMOKE_MODEL || '').trim();
+// 项目「不内置任何默认模型」：未显式指定模型时直接报错退出，不回落任何模型名
+if (!MODEL) {
+  console.error('[冒烟] 请设置 AI_SMOKE_MODEL 环境变量（本脚本不提供默认模型）');
+  process.exit(1);
+}
 const PW = 'password123';
 
 /* ------------------------------ env ------------------------------ */

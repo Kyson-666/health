@@ -104,7 +104,7 @@ export async function render(ctx) {
       const ai = el('button', { class: 'mr-row__ai', type: 'button', text: '问 AI' });
       ai.addEventListener('click', (e) => {
         e.stopPropagation();
-        goto('#/consult');
+        goto(`#/consult?record_id=${item.id || ''}&member_id=${item.member_id || ''}`);
       });
       row.appendChild(ai);
     } else {
@@ -112,7 +112,7 @@ export async function render(ctx) {
     }
 
     row.addEventListener('click', () => {
-      if (isPolicy) goto('#/policies');
+      if (isPolicy) goto(`#/policies?policy_id=${item.id || ''}&member_id=${item.member_id || ''}`);
       else if (item.id != null) goto(`#/records/${item.id}`);
     });
     return row;

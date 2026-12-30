@@ -15,6 +15,7 @@ import {
   costs as costsApi, policies as policiesApi, indicators as indicatorsApi,
 } from '../../api.js';
 import { money, date, numTrim } from '../../format.js';
+import { openMemberModal, openDeleteMemberModal, canDeleteMember } from '../p03-members.js';
 
 const DASH = '—';
 
@@ -65,9 +66,131 @@ export async function render(ctx) {
     ]));
   }
 
+  const navigate = (ctx && typeof ctx.navigate === 'function') ? ctx.navigate : (h) => { location.hash = h; };
+
   let member = null;
-  try {
+  let records = [];
+  let labs = [];
+  let policies = [];
+  let inds = [];
+  let summary = null;
+
+  async function load() {
     member = await membersApi.get(id);
+    const today = todayStr();
+    const [recordsRaw, labsRaw, policiesRaw, indsRaw] = await Promise.all([
+      recordsApi.list({ member_id: member.id, limit: 1000 }).catch((e) => { console.warn('[m-member] records 失败：', e && e.message); return []; }),
+      labApi.list({ member_id: member.id, limit: 1000 }).catch((e) => { console.warn('[m-member] lab 失败：', e && e.message); return []; }),
+      policiesApi.list({ member_id: member.id }).catch(() => []),
+      indicatorsApi.list().catch(() => []),
+    ]);
+    records = Array.isArray(recordsRaw) ? recordsRaw : [];
+    labs = Array.isArray(labsRaw) ? labsRaw : [];
+    policies = Array.isArray(policiesRaw) ? policiesRaw : [];
+    inds = Array.isArray(indsRaw) ? indsRaw : [];
+    const latestYear = records.map((r) => Number(String(r.visit_date || '').slice(0, 4))).filter((y) => y > 0).sort((a, b) => b - a)[0];
+    const year = latestYear || Number(today.slice(0, 4));
+    try {
+      summary = await costsApi.summary({ member_id: member.id, year });
+    } catch (e) {
+      console.warn('[m-member] costs/summary 失败：', e && e.message);
+      summary = null;
+    }
+  }
+
+  function paint() {
+    root.textContent = '';
+    const costTotal = (summary && summary.total && Number(summary.total.amount_total)) || 0;
+    const indName = new Map(inds.map((i) => [Number(i.id), i.name_std || i.name || '']));
+
+    /* ---------------- 聚合 ---------------- */
+    const labsByRecord = new Map();
+    for (const l of labs) {
+      const k = Number(l.record_id);
+      if (!labsByRecord.has(k)) labsByRecord.set(k, []);
+      labsByRecord.get(k).push(l);
+    }
+    const abnormalCount = labs.filter((l) => l.flag && l.flag !== 'normal').length;
+
+    /* ---------------- 横幅 [0,44,390,78] ---------------- */
+    const today = todayStr();
+    const age = ageOf(member.birth_date, today);
+    const note = noteBrief(member.notes);
+    const subParts = [member.relationship, member.gender, age !== null ? `${age} 岁` : '', note].filter(Boolean);
+    const editBtn = el('button', { class: 'mm-banner__edit', type: 'button', text: '编辑' });
+    editBtn.addEventListener('click', () => openMemberModal(ctx, member, async () => { await load(); paint(); }));
+    // 删除成员：仅 owner（后端 manage_members 不放 admin）；带 --del 修饰符时姓名/副标题收 48px 让位
+    const delBtn = canDeleteMember(ctx)
+      ? el('button', {
+        class: 'mm-banner__del', type: 'button', text: '删除',
+        onClick: () => openDeleteMemberModal(member, () => navigate('#/members'), {
+          records: records.length, labs: labs.length, policies: policies.length,
+        }),
+      })
+      : null;
+    root.appendChild(el('div', { class: `mm-banner${delBtn ? ' mm-banner--del' : ''}` }, [
+      el('span', { class: 'mm-avatar', 'aria-hidden': 'true' }, [
+        el('span', { class: 'mm-avatar__c', text: String(member.name || DASH).slice(0, 1) }),
+      ]),
+      el('span', { class: 'mm-banner__name', text: member.name || DASH }),
+      el('span', { class: 'mm-banner__sub', text: subParts.join(' · ') || DASH, title: subParts.join(' · ') }),
+      editBtn,
+      delBtn,
+    ]));
+
+    /* ---------------- 4 统计卡 84.5×52 @y132 ---------------- */
+    const stats = [
+      { v: `${records.length} 条`, l: '时间轴' },
+      { v: `${abnormalCount} 异常`, l: '指标' },
+      { v: money(costTotal, { decimals: Number.isInteger(costTotal) ? 0 : 1 }), l: '费用' },
+      { v: `${policies.length} 份`, l: '保单' },
+    ];
+    stats.forEach((s, i) => {
+      root.appendChild(el('div', { class: 'mm-stat', style: { left: `${[14, 107, 199, 292][i]}px` } }, [
+        el('span', { class: 'mm-stat__v', text: s.v }),
+        el('span', { class: 'mm-stat__l', text: s.l }),
+      ]));
+    });
+
+    /* ---------------- 时间轴卡 [14,194,362,636] ---------------- */
+    const policyLink = el('a', {
+      class: 'mm-tl__more',
+      href: `#/policies?member_id=${member.id || ''}`,
+      text: '保单 ›',
+    });
+    const card = el('div', { class: 'mm-tl', 'data-name': '时间轴卡' }, [
+      el('div', { class: 'mm-tl__title', text: '健康时间轴' }),
+      policyLink,
+    ]);
+    const rows = records
+      .slice()
+      .sort((a, b) => String(b.visit_date || '').localeCompare(String(a.visit_date || '')))
+      .slice(0, 8);
+
+    rows.forEach((r, i) => {
+      const abn = (labsByRecord.get(Number(r.id)) || [])
+        .filter((l) => l.flag && l.flag !== 'normal')
+        .map((l) => {
+          const nm = indName.get(Number(l.indicator_id)) || l.indicator_raw || '指标';
+          const flagTxt = l.flag === 'low' ? '偏低' : (l.flag === 'high' ? '偏高' : '异常');
+          return `${nm} ${labValue(l)} ${flagTxt}`;
+        });
+      const abnText = abn.slice(0, 2).join(' · ');
+      const row = el('div', { class: 'mm-row', style: { top: `${37 + i * 44}px` } }, [
+        el('span', { class: 'mm-row__dot', 'aria-hidden': 'true' }),
+        el('span', { class: 'mm-row__date', text: date(r.visit_date) ? date(r.visit_date).slice(5) : DASH }),
+        el('span', { class: 'mm-row__t', text: r.title || '未命名病历', title: r.title || '' }),
+      ]);
+      if (abnText) row.appendChild(el('span', { class: 'mm-row__abn', text: abnText, title: abnText }));
+      card.appendChild(row);
+    });
+
+    if (!rows.length) card.appendChild(el('div', { class: 'mm-none', text: '该成员暂无时间轴记录' }));
+    root.appendChild(card);
+  }
+
+  try {
+    await load();
   } catch (e) {
     console.warn('[m-member] 成员加载失败：', e && e.message);
     errorState('成员不存在', (e && e.message) || '未找到该成员');
@@ -77,96 +200,7 @@ export async function render(ctx) {
     errorState('成员不存在', '未找到该成员');
     return root;
   }
-
-  const [recordsRaw, labsRaw, policiesRaw, indsRaw] = await Promise.all([
-    recordsApi.list({ member_id: member.id, limit: 1000 }).catch((e) => { console.warn('[m-member] records 失败：', e && e.message); return []; }),
-    labApi.list({ member_id: member.id, limit: 1000 }).catch((e) => { console.warn('[m-member] lab 失败：', e && e.message); return []; }),
-    policiesApi.list({ member_id: member.id }).catch(() => []),
-    indicatorsApi.list().catch(() => []),
-  ]);
-  const records = Array.isArray(recordsRaw) ? recordsRaw : [];
-  const labs = Array.isArray(labsRaw) ? labsRaw : [];
-  const policies = Array.isArray(policiesRaw) ? policiesRaw : [];
-  const inds = Array.isArray(indsRaw) ? indsRaw : [];
-  const indName = new Map(inds.map((i) => [Number(i.id), i.name_std || i.name || '']));
-
-  const today = todayStr();
-  const latestYear = records.map((r) => Number(String(r.visit_date || '').slice(0, 4))).filter((y) => y > 0).sort((a, b) => b - a)[0];
-  const year = latestYear || Number(today.slice(0, 4));
-  let summary = null;
-  try {
-    summary = await costsApi.summary({ member_id: member.id, year });
-  } catch (e) {
-    console.warn('[m-member] costs/summary 失败：', e && e.message);
-    summary = null;
-  }
-  const costTotal = (summary && summary.total && Number(summary.total.amount_total)) || 0;
-
-  /* ---------------- 聚合 ---------------- */
-  const labsByRecord = new Map();
-  for (const l of labs) {
-    const k = Number(l.record_id);
-    if (!labsByRecord.has(k)) labsByRecord.set(k, []);
-    labsByRecord.get(k).push(l);
-  }
-  const abnormalCount = labs.filter((l) => l.flag && l.flag !== 'normal').length;
-
-  /* ---------------- 横幅 [0,44,390,78] ---------------- */
-  const age = ageOf(member.birth_date, today);
-  const note = noteBrief(member.notes);
-  const subParts = [member.relationship, member.gender, age !== null ? `${age} 岁` : '', note].filter(Boolean);
-  root.appendChild(el('div', { class: 'mm-banner' }, [
-    el('span', { class: 'mm-avatar', 'aria-hidden': 'true' }, [
-      el('span', { class: 'mm-avatar__c', text: String(member.name || DASH).slice(0, 1) }),
-    ]),
-    el('span', { class: 'mm-banner__name', text: member.name || DASH }),
-    el('span', { class: 'mm-banner__sub', text: subParts.join(' · ') || DASH, title: subParts.join(' · ') }),
-  ]));
-
-  /* ---------------- 4 统计卡 84.5×52 @y132 ---------------- */
-  const stats = [
-    { v: `${records.length} 条`, l: '时间轴' },
-    { v: `${abnormalCount} 异常`, l: '指标' },
-    { v: money(costTotal, { decimals: Number.isInteger(costTotal) ? 0 : 1 }), l: '费用' },
-    { v: `${policies.length} 份`, l: '保单' },
-  ];
-  stats.forEach((s, i) => {
-    root.appendChild(el('div', { class: 'mm-stat', style: { left: `${[14, 107, 199, 292][i]}px` } }, [
-      el('span', { class: 'mm-stat__v', text: s.v }),
-      el('span', { class: 'mm-stat__l', text: s.l }),
-    ]));
-  });
-
-  /* ---------------- 时间轴卡 [14,194,362,636] ---------------- */
-  const card = el('div', { class: 'mm-tl', 'data-name': '时间轴卡' }, [
-    el('div', { class: 'mm-tl__title', text: '健康时间轴' }),
-  ]);
-  const rows = records
-    .slice()
-    .sort((a, b) => String(b.visit_date || '').localeCompare(String(a.visit_date || '')))
-    .slice(0, 8);
-
-  rows.forEach((r, i) => {
-    const abn = (labsByRecord.get(Number(r.id)) || [])
-      .filter((l) => l.flag && l.flag !== 'normal')
-      .map((l) => {
-        const nm = indName.get(Number(l.indicator_id)) || l.indicator_raw || '指标';
-        const flagTxt = l.flag === 'low' ? '偏低' : (l.flag === 'high' ? '偏高' : '异常');
-        return `${nm} ${labValue(l)} ${flagTxt}`;
-      });
-    const abnText = abn.slice(0, 2).join(' · ');
-    const row = el('div', { class: 'mm-row', style: { top: `${37 + i * 44}px` } }, [
-      el('span', { class: 'mm-row__dot', 'aria-hidden': 'true' }),
-      el('span', { class: 'mm-row__date', text: date(r.visit_date) ? date(r.visit_date).slice(5) : DASH }),
-      el('span', { class: 'mm-row__t', text: r.title || '未命名病历', title: r.title || '' }),
-    ]);
-    if (abnText) row.appendChild(el('span', { class: 'mm-row__abn', text: abnText, title: abnText }));
-    card.appendChild(row);
-  });
-
-  if (!rows.length) card.appendChild(el('div', { class: 'mm-none', text: '该成员暂无时间轴记录' }));
-  root.appendChild(card);
-
+  paint();
   return root;
 }
 

@@ -8,7 +8,8 @@
  *   1. 从**仓库之外**的 ai.env 读取 AI_BASE / AI_KEY（默认 C:/Users/19625/AppData/Local/Temp/health-proto/ai.env，
  *      可用 AI_ENV_FILE 覆盖；该文件禁止 add / commit）
  *   2. 临时 DATA_DIR 起进程内服务 → setup owner → PUT /api/ai/config
- *      （模型默认用服务端默认值 deepseek-flash / ling-3.1-flash；可用 AI_SMOKE_*_MODEL 覆盖）
+ *      （服务端**已无内置默认模型**，必须用 AI_SMOKE_TRANSCRIBE_MODEL / AI_SMOKE_EXTRACT_MODEL 指定，
+ *       否则脚本在启动前就退出——空模型调用会被服务端 400「未配置 xx 模型」拦下）
  *   3. **连续两轮**完整跑：建成员 + 病历 → 上传仿真报告图 → 建任务 → 提交页图（转录）→ 抽取 → 归一 → commit，
  *      每轮打印耗时与关键统计；两轮都必须成功
  *
@@ -21,9 +22,9 @@ const http = require('http');
 
 const ENV_FILE = process.env.AI_ENV_FILE || 'C:/Users/19625/AppData/Local/Temp/health-proto/ai.env';
 const IMAGE = process.env.AI_SMOKE_IMAGE || 'C:/Users/19625/AppData/Local/Temp/health-proto/fake-report.png';
-/** 空串 = 不覆盖，用服务端默认模型（抽取 / 问诊 deepseek-flash，转录 ling-3.1-flash） */
-const TRANSCRIBE_MODEL = process.env.AI_SMOKE_TRANSCRIBE_MODEL || '';
-const EXTRACT_MODEL = process.env.AI_SMOKE_EXTRACT_MODEL || '';
+/** 服务端无内置默认模型：模型 ID 必须由冒烟环境变量显式给出（未给 = 直接失败退出，不静默用默认值） */
+const TRANSCRIBE_MODEL = String(process.env.AI_SMOKE_TRANSCRIBE_MODEL || '').trim();
+const EXTRACT_MODEL = String(process.env.AI_SMOKE_EXTRACT_MODEL || '').trim();
 const ROUNDS = Number(process.env.AI_SMOKE_ROUNDS) > 0 ? Number(process.env.AI_SMOKE_ROUNDS) : 2;
 const PW = 'password123';
 
@@ -46,6 +47,11 @@ const AI_BASE = String(envVars.AI_BASE || '').trim();
 const AI_KEY = String(envVars.AI_KEY || '').trim();
 if (!AI_BASE || !AI_KEY) {
   console.error(`[冒烟] ${ENV_FILE} 缺少 AI_BASE / AI_KEY`);
+  process.exit(1);
+}
+if (!TRANSCRIBE_MODEL || !EXTRACT_MODEL) {
+  // 服务端不再内置默认模型（避免调用错误 / 用户设置不生效），冒烟必须自己指定
+  console.error('[冒烟] 服务端无内置默认模型：请设置 AI_SMOKE_TRANSCRIBE_MODEL 与 AI_SMOKE_EXTRACT_MODEL');
   process.exit(1);
 }
 
@@ -324,9 +330,11 @@ async function main() {
       body: { username: 'smoke-owner', password: PW, display_name: '冒烟户主' },
     }), 201, 'setup owner');
 
-    const cfgBody = { base: AI_BASE, key: AI_KEY, desensitize: 1, send_images: 1 };
-    if (TRANSCRIBE_MODEL) cfgBody.transcribe_model = TRANSCRIBE_MODEL;
-    if (EXTRACT_MODEL) { cfgBody.extract_model = EXTRACT_MODEL; cfgBody.consult_model = EXTRACT_MODEL; }
+    // 模型已在上面的启动校验里确保非空（服务端无内置默认模型）
+    const cfgBody = {
+      base: AI_BASE, key: AI_KEY, desensitize: 1, send_images: 1,
+      transcribe_model: TRANSCRIBE_MODEL, extract_model: EXTRACT_MODEL, consult_model: EXTRACT_MODEL,
+    };
     must(await client.json('PUT', '/api/ai/config', { body: cfgBody }), 200, 'PUT /api/ai/config');
     const cfg = must(await client.json('GET', '/api/ai/config'), 200, 'GET /api/ai/config');
     say(`[1] 配置: configured=${cfg.configured} transcribe=${cfg.transcribe_model} extract=${cfg.extract_model} `

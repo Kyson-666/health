@@ -108,33 +108,123 @@ export async function submitImageFile(jobId, fileId, opts = {}) {
   return { submitted: 1, total: 1, pages_total: 1 };
 }
 
+/** transcript 中已成功转录的 (file_id, page) 集合（pdftext 快路径不占页图预算） */
+function transcriptDoneSet(transcript) {
+  const done = new Set();
+  for (const e of Array.isArray(transcript) ? transcript : []) {
+    if (e && e.source !== 'pdftext') done.add(`${e.file_id}::${e.page}`);
+  }
+  return done;
+}
+
 /**
- * 整条链路（不含入库）：建 job → 逐页提交 → 抽取。
+ * 续传识别（断点续传）：只补 transcript 中缺失的页，已有 vision 页不重复提交。
+ * - 进任务前若 status='failed'，先调 retry 清错误态（transcript 保留）；
+ * - 单页失败（网络 / 5xx / 504）不中断整链：记录失败页继续其余页；结束时若仍缺页，
+ *   抛出带 err.missing = [{file_id, page}] 的错误；
+ * - 页齐后调用抽取；draft 已 ready 且未 committed 时跳过重复抽取。
+ * @param {number|string} jobId
+ * @param {{onStage?: (stage:string, info?:object)=>void, signal?: AbortSignal}} [opts]
+ * @returns {Promise<object>} 最新 jobView
+ */
+export async function resumeRecognition(jobId, opts = {}) {
+  const { onStage, signal } = opts;
+  let job = await getJob(jobId);
+  if (job.status === 'failed') {
+    if (onStage) onStage('retry');
+    job = await retryJob(jobId); // transcript 保留、error 清空
+  }
+
+  const doneSet = transcriptDoneSet(job.transcript);
+
+  // 按文件分组：PDF 每个文件只 openPdf 一次，缺失页复用同一 doc；图片文件 1 页
+  const filesPlan = [];
+  for (const f of job.files || []) {
+    if (!f.needs_pages) continue;
+    const isPdf = /\.pdf$/i.test(f.original_name || '');
+    if (isPdf) {
+      const doc = await openPdf(filesApi.url(f.id), { signal });
+      try {
+        const total = pageCount(doc);
+        const pages = [];
+        for (let p = 1; p <= total; p += 1) {
+          if (!doneSet.has(`${f.id}::${p}`)) pages.push(p);
+        }
+        if (pages.length) filesPlan.push({ file_id: f.id, kind: 'pdf', doc, pages, ownedDoc: true });
+        else await closePdf(doc);
+      } catch (e) {
+        await closePdf(doc).catch(() => {});
+        throw e;
+      }
+    } else if (!doneSet.has(`${f.id}::1`)) {
+      filesPlan.push({ file_id: f.id, kind: 'image', pages: [1] });
+    }
+  }
+
+  const failed = [];
+  let submitted = 0;
+  const totalMissing = filesPlan.reduce((m, fp) => m + fp.pages.length, 0);
+  const tasks = [];
+  for (const fp of filesPlan) for (const page of fp.pages) tasks.push({ fp, page });
+
+  async function submitOne(t) {
+    if (signal && signal.aborted) throw new DOMException('已取消', 'AbortError');
+    if (t.fp.kind === 'pdf') {
+      const image_b64 = await pageImageBase64(t.fp.doc, t.page, { maxSide: 1600 });
+      await aiApi.submitPage(jobId, { file_id: t.fp.file_id, page: t.page, image_b64 });
+    } else {
+      const blob = await filesApi.blob(t.fp.file_id);
+      let image_b64 = null;
+      try { image_b64 = await imageFileDownscale(blob, { maxSide: 1600 }); } catch { image_b64 = null; }
+      if (!image_b64) image_b64 = await blobToDataUrl(blob);
+      await aiApi.submitPage(jobId, { file_id: t.fp.file_id, page: t.page, image_b64 });
+    }
+  }
+
+  await runWithConcurrency(tasks, MAX_CONCURRENCY, async (t) => {
+    try {
+      await submitOne(t);
+      submitted += 1;
+      if (onStage) onStage('transcribe:progress', { file_id: t.fp.file_id, page: t.page, done: submitted, total: totalMissing });
+    } catch (e) {
+      failed.push({ file_id: t.fp.file_id, page: t.page });
+      console.warn('[ai] 第', t.page, '页提交失败，继续其余页：', e && e.message);
+    }
+  });
+
+  for (const fp of filesPlan) {
+    if (fp.ownedDoc) await closePdf(fp.doc).catch(() => {});
+  }
+
+  if (failed.length) {
+    const err = new Error(`还有 ${failed.length} 页未提交`);
+    err.missing = failed;
+    err.partial = true;
+    throw err;
+  }
+
+  const fresh = await getJob(jobId);
+  const draft = fresh.draft && typeof fresh.draft === 'object' && !Array.isArray(fresh.draft) ? fresh.draft : {};
+  const alreadyReady = fresh.stage === 'ready' && !draft.committed;
+  if (alreadyReady) {
+    if (onStage) onStage('ready', { job: fresh });
+    return fresh;
+  }
+  if (onStage) onStage('extract');
+  const extracted = await extractJob(jobId);
+  if (onStage) onStage('ready', { job: extracted });
+  return extracted;
+}
+
+/**
+ * 整条链路（不含入库）：建 job → 续传识别 → 抽取。
  * @param {{memberId:number, fileIds:number[], onStage?: (stage:string, info?:object)=>void, signal?: AbortSignal}} o
  */
 export async function runRecognition(o) {
   const { memberId, fileIds, onStage, signal } = o;
   if (onStage) onStage('create');
   const created = await createJob(memberId, fileIds);
-  const jobId = created.id;
-  let job = await getJob(jobId);
-
-  // 文本型 PDF 快路径：服务端已直接写入 transcript（files[].needs_pages=false），无需提交页图
-  const needPages = (job.files || []).filter((f) => f.needs_pages);
-  for (const f of needPages) {
-    if (onStage) onStage('transcribe', { file_id: f.id, page_count: f.page_count });
-    const isPdf = /\.pdf$/i.test(f.original_name || '');
-    const submit = isPdf ? submitPdfPages : submitImageFile;
-    await submit(jobId, f.id, {
-      signal,
-      onProgress: (p) => { if (onStage) onStage('transcribe:progress', { file_id: f.id, ...p }); },
-    });
-  }
-
-  if (onStage) onStage('extract');
-  job = await extractJob(jobId);
-  if (onStage) onStage('ready', { job });
-  return job;
+  return resumeRecognition(created.id, { onStage, signal });
 }
 
 /* ------------------------------ 问诊（SSE） ------------------------------ */
@@ -233,6 +323,6 @@ export const config = {
 };
 
 export default {
-  MAX_BATCH, MAX_CONCURRENCY, createJob, getJob, extractJob, retryJob, commitJob,
+  MAX_BATCH, MAX_CONCURRENCY, createJob, getJob, extractJob, retryJob, resumeRecognition, commitJob,
   submitPdfPages, submitImageFile, runRecognition, consultStream, consultOnce, chats, config,
 };

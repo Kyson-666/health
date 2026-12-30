@@ -344,6 +344,11 @@
   line-height: 1.6;
 }
 
+.p12-del {
+  color: var(--danger);
+  border-color: #F3C6C6;
+}
+
 .p12-detail__file {
   font-family: var(--font-ui);
   font-size: 12px;

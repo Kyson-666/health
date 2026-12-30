@@ -3,8 +3,8 @@
  * OpenAI 兼容调用封装（v2 §5.4 / §6.5）。
  *
  * - base / key / 模型名一律来自 settings（ai_base / ai_key / ai_transcribe_model / ai_extract_model /
- *   ai_consult_model）；本文件**不含任何端点地址或密钥常量**，模型名默认值来自 v2 §6.5「默认建议」，
- *   运行时可被设置覆盖
+ *   ai_consult_model）；本文件**不含任何端点地址、密钥常量与内置默认模型名**（见下「无内置默认模型」）。
+ *   运行时模型只认库内配置，未填写即视为未配置并在调用前报 400
  * - 超时按用途取 config.aiTimeoutFor(purpose)（AI_TIMEOUT_<用途> > AI_TIMEOUT > 默认值）
  * - 超时 / 5xx / 连接错误自动重试 1 次（退避 2s）；重试是幂等的（转录按 {file_id,page} 覆盖，
  *   抽取 / 问诊在成功前不写任何业务表）
@@ -13,17 +13,29 @@
  */
 const config = require('../config');
 const { HttpError } = require('../http');
+const log = require('../log');
+
+/** 截断错误信息（进日志前；不记 key / messages 内容） */
+function errBrief(e) {
+  const s = String((e && e.message) || e || '');
+  return s.length > 300 ? s.slice(0, 300) : s;
+}
 
 /**
- * v2 §6.5 默认建议模型（只有模型名，端点与 Key 由用户运行时提供）。
- * 实测（M2c）：抽取段 deepseek-flash 约 11.5s 且 span 为原文片段，GLM-5.3-Flash 波动大（曾 >120s 超时），
- * 故抽取 / 问诊默认改用 deepseek-flash；转录段保持视觉实测最干净的 ling-3.1-flash。
- * 均可被 PUT /api/ai/config 覆盖。
+ * **无内置默认模型（用户明确要求）**：模型 ID 一律由使用者在「设置 → AI 配置」里事先填写。
+ * 历史上这里曾内置 transcribe/extract/consult 的「默认建议」模型名（v2 §6.5），实测会带来两类问题：
+ *   1. 网关侧同名/近似名模型行为不一致，静默用上默认值 → 用户改的模型「看起来不生效」；
+ *   2. 库内该键为空时仍发出请求，报错来自网关（400 / 模型不存在），难以定位。
+ * 现在：readConfig 的三个模型字段初值为空串；空模型在 resolveCall 里直接抛 400（见 MODEL_LABELS），
+ * 绝不把空模型名发到网关。settings 里显式写入的键仍然是唯一取值来源。
  */
-const DEFAULT_MODELS = {
-  transcribe_model: 'ling-3.1-flash',
-  extract_model: 'deepseek-flash',
-  consult_model: 'deepseek-flash',
+const MISSING_MODEL_HINT = '请先在「设置 → AI 配置」中填写';
+
+/** 各用途的中文模型名（仅用于报错文案，不含任何真实模型标识） */
+const MODEL_LABELS = {
+  transcribe_model: '识别模型（视觉）',
+  extract_model: '抽取模型',
+  consult_model: '问诊模型',
 };
 
 /** 自动重试次数 / 退避（可被 setRetryDefaults 或入参覆盖） */
@@ -42,19 +54,25 @@ const SETTING_KEYS = {
 
 const MODEL_PURPOSES = ['transcribe_model', 'extract_model', 'consult_model'];
 
+/** 模型缺失时的 400（文案含「未配置」+ 用途名，避免用户误以为是网关/模型本身的问题） */
+function missingModelError(purpose) {
+  const p = MODEL_PURPOSES.includes(purpose) ? purpose : 'transcribe_model';
+  return new HttpError(400, `未配置${MODEL_LABELS[p]} ID，${MISSING_MODEL_HINT}`);
+}
+
 /* ------------------------------ 配置 ------------------------------ */
 
 /**
- * 读取 AI 配置（未落库的项用默认值补齐）。
+ * 读取 AI 配置（模型字段无内置默认值：库内未配置即为空串）。
  * @param {import('node:sqlite').DatabaseSync} [db]
  */
 function readConfig(db) {
   const cfg = {
     base: '',
     key: '',
-    transcribe_model: DEFAULT_MODELS.transcribe_model,
-    extract_model: DEFAULT_MODELS.extract_model,
-    consult_model: DEFAULT_MODELS.consult_model,
+    transcribe_model: '',
+    extract_model: '',
+    consult_model: '',
     desensitize: true,
     send_images: true,
   };
@@ -75,9 +93,25 @@ function readConfig(db) {
   return cfg;
 }
 
-/** 是否已具备可调用条件（端点 + Key） */
+/**
+ * 是否已具备可调用条件（**只判端点 + Key，不判模型**）。
+ * 模型缺失由 resolveCall / ensureModel 在真正调用时报精确 400，
+ * 这样「测试连接」按钮不会因为某个用途没填模型而被禁用。
+ */
 function isConfigured(cfg) {
   return !!(cfg && String(cfg.base || '').trim() && String(cfg.key || '').trim());
+}
+
+/**
+ * 校验某用途的模型 ID 是否已填写（空则抛 400，文案含用途名）。
+ * 供路由在写 SSE 头 / 改动任务状态之前做前置门禁，避免留下半成品。
+ * @param {object} cfg readConfig 的返回值
+ * @param {'transcribe_model'|'extract_model'|'consult_model'} purpose
+ */
+function ensureModel(cfg, purpose) {
+  const p = MODEL_PURPOSES.includes(purpose) ? purpose : 'transcribe_model';
+  if (!String((cfg && cfg[p]) || '').trim()) throw missingModelError(p);
+  return p;
 }
 
 /** Key 打码：只回前 3 后 4，过短则全码（不泄露明文） */
@@ -130,14 +164,19 @@ function fixedSampling(model) {
   return /^(kimi-k|gpt-5|o\d)/i.test(String(model || ''));
 }
 
-/** 解析 base / model / key（显式入参覆盖 settings），未配置抛 400 */
+/**
+ * 解析 base / model / key（显式入参覆盖 settings）。
+ * 端点或 Key 缺失 → 「尚未配置 AI 服务」；模型缺失 → 按用途给出「未配置 xx 模型」400。
+ * **绝不把空模型名发给网关**（网关也会回 400，但文案不可读且容易误判成模型/网络问题）。
+ */
 function resolveCall(o) {
   const cfg = readConfig(o.db);
   const purpose = MODEL_PURPOSES.includes(o.purpose) ? o.purpose : 'transcribe_model';
   const base = o.base !== undefined ? String(o.base || '').trim() : cfg.base;
   const model = o.model !== undefined ? String(o.model || '').trim() : cfg[purpose];
   const key = o.key !== undefined ? String(o.key || '').trim() : cfg.key;
-  if (!base || !model || !key) throw new HttpError(400, '尚未配置 AI 服务');
+  if (!base || !key) throw new HttpError(400, '尚未配置 AI 服务');
+  if (!model) throw missingModelError(purpose);
   return { base, model, key, purpose };
 }
 
@@ -155,7 +194,7 @@ function buildRequest(o, stream) {
   // 分用途超时：显式入参 > AI_TIMEOUT_<用途> > AI_TIMEOUT > 默认值
   const timeoutMs = Number(o.timeoutMs) > 0 ? Number(o.timeoutMs) : config.aiTimeoutFor(purpose);
   const transport = typeof o.transport === 'function' ? o.transport : getTransport(stream);
-  return { url, headers, body, timeoutMs, transport };
+  return { url, headers, body, timeoutMs, transport, purpose, model };
 }
 
 /** 带「可重试」标记的 HttpError */
@@ -245,10 +284,20 @@ async function chat(o = {}) {
       if (!isRetryable(lastErr)) break;
       await sleep(plan.delayMs);
     }
+    const t0 = Date.now();
     try {
-      return await chatOnce(req);
+      const out = await chatOnce(req);
+      log.info('ai_model_call', {
+        purpose: req.purpose, model: req.model, status: 'ok', ms: Date.now() - t0,
+        attempt, retryable: false, stream: false,
+      });
+      return out;
     } catch (e) {
       lastErr = e;
+      log.error('ai_model_call', {
+        purpose: req.purpose, model: req.model, status: 'error', ms: Date.now() - t0,
+        attempt, retryable: isRetryable(e), stream: false, error: errBrief(e),
+      });
     }
   }
   throw lastErr;
@@ -351,17 +400,33 @@ async function chatStream(o = {}) {
     if (typeof o.onDelta === 'function') o.onDelta(d);
   };
   let lastErr = null;
+  let logged = false;
   for (let attempt = 0; attempt <= plan.retries; attempt++) {
     if (attempt > 0) {
       const canRetry = isRetryable(lastErr) && !emitted && !(o.signal && o.signal.aborted);
       if (!canRetry) break;
       await sleep(plan.delayMs);
     }
+    const t0 = Date.now();
     try {
-      return await streamOnce(req, o, onDelta);
+      const out = await streamOnce(req, o, onDelta);
+      log.info('ai_model_call', {
+        purpose: req.purpose, model: req.model, status: 'ok', ms: Date.now() - t0,
+        attempt, retryable: false, stream: true,
+      });
+      logged = true;
+      return out;
     } catch (e) {
       lastErr = e;
+      log.error('ai_model_call', {
+        purpose: req.purpose, model: req.model, status: 'error', ms: Date.now() - t0,
+        attempt, retryable: isRetryable(e), stream: true, error: errBrief(e),
+      });
+      logged = true;
     }
+  }
+  if (!logged) {
+    log.warn('ai_model_call', { purpose: req.purpose, model: req.model, status: 'skipped', attempt: 0, stream: true });
   }
   throw lastErr;
 }
@@ -466,12 +531,14 @@ function createProvider(o = {}) {
 }
 
 module.exports = {
-  DEFAULT_MODELS,
+  MODEL_LABELS,
   SETTING_KEYS,
   MAX_RETRIES,
   RETRY_DELAY_MS,
   readConfig,
   isConfigured,
+  ensureModel,
+  missingModelError,
   maskKey,
   isRetryable,
   setRetryDefaults,

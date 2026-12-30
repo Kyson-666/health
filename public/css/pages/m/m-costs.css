@@ -130,6 +130,7 @@
   left: 0;
   width: 362px;
   height: 40px;
+  cursor: pointer;
 }
 .mcf-row__t {
   position: absolute;
@@ -181,4 +182,9 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.mcf-del {
+  color: var(--danger);
+  border-color: #F3C6C6;
 }

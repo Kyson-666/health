@@ -68,7 +68,7 @@ test('lab：CRUD + 单条确认 + 趋势只含 confirmed=1', async () => {
   assert.ok(list.data.every((r) => r.member_id === member.id));
 });
 
-test('indicators：字典写操作仅 owner / admin；重名 409；删除后关联指标进「待归一」', async () => {
+test('indicators：字典写操作仅 owner / admin；重名 400 友好错误；删除后关联指标进「待归一」', async () => {
   const u = await createUser(owner, { username: 'indmember', role: 'member' });
   assert.equal(u.status, 201);
   const c = makeClient(env.baseUrl);
@@ -83,7 +83,9 @@ test('indicators：字典写操作仅 owner / admin；重名 409；删除后关�
   assert.equal(created.data.aliases, '["TX","测试别名"]');
 
   const dup = await owner.json('POST', '/api/indicators', { body: { name_std: '测试指标X' } });
-  assert.equal(dup.status, 409);
+  assert.equal(dup.status, 400, 'E4：字典重名应返回友好 400');
+  assert.match(dup.data.error, /指标名称已存在/);
+  assert.ok(!/UNIQUE constraint failed|SQLITE_/i.test(String(dup.data.error)), '不得透出 SQLite 原始约束报错');
 
   const rec = (await createRecord(owner, member.id, { title: '字典删除用例' })).data;
   const lab = await owner.json('POST', '/api/lab-results', {
@@ -275,4 +277,87 @@ test('search：按 kind 分组 + highlight 片段 + type / member_id 过滤；�
   assert.equal(empty.status, 400);
   const badType = await owner.json('GET', '/api/search?q=尿酸&type=nope');
   assert.equal(badType.status, 400);
+});
+
+/* ------------------------------------------------------------------ *
+ * 任务 1 口径变更：趋势 = l.confirmed = 1 AND r.verified = 1
+ * 构造数据说明（来源标注）：
+ *   - verified=1 病历：人工建档默认值（src/routes/records.js:65 bit(b.verified, 1, 'verified')）
+ *   - verified=0 病历：等价于 AI 入库形态——src/routes/ai.js:784-791 硬编码 verified=0，
+ *     而 lab_results.confirmed 仍按模型输出写入 1（src/routes/ai.js:795-806）→ 即场景 B
+ * 用例用独立成员 + 自建字典项，避免与文件上方「尿酸」趋势用例互相污染。
+ * ------------------------------------------------------------------ */
+test('趋势口径：仅「已核对病历 + 已确认指标」进趋势；列表 / unmatched 不过滤 verified 且带 record_verified', async () => {
+  const m = (await createMember(owner, { name: '趋势口径成员' })).data;
+  const ind = (await owner.json('POST', '/api/indicators', {
+    body: { name_std: '趋势口径指标', aliases: ['TRENDX'], unit_default: 'mg/L', ref_template: '0-10', grp: '其他', chart_sort: 120 },
+  })).data;
+  assert.equal(ind.name_std, '趋势口径指标');
+
+  const recV1 = (await createRecord(owner, m.id, { title: '已核对病历', verified: 1 })).data;
+  const recV0 = (await createRecord(owner, m.id, { title: '待核对病历', verified: 0 })).data;
+  assert.equal(recV1.verified, 1);
+  assert.equal(recV0.verified, 0, '病历应可置为待核对（AI 入库即为此状态）');
+
+  const mkLab = (rec, body) => owner.json('POST', '/api/lab-results', {
+    body: { record_id: rec.id, indicator_id: ind.id, indicator_raw: '趋势口径指标', unit: 'mg/L', ...body },
+  });
+
+  // A 已核对病历 + 已确认指标 → 唯一应出现在 trend 的组合
+  const A = (await mkLab(recV1, { value_num: 11, report_date: '2026-01-10', confirmed: 1 })).data;
+  // B 待核对病历 + 已确认指标 → 不得出现在 trend（本次口径修复的核心场景）
+  const B = (await mkLab(recV0, { value_num: 22, report_date: '2026-02-10', confirmed: 1 })).data;
+  // C 已核对病历 + 未确认指标 → 不得出现在 trend
+  const C = (await mkLab(recV1, { value_num: 33, report_date: '2026-03-10', confirmed: 0 })).data;
+  // D 待核对病历 + 未确认指标 → 不得出现在 trend
+  const D = (await mkLab(recV0, { value_num: 44, report_date: '2026-04-10', confirmed: 0 })).data;
+  assert.equal(B.confirmed, 1, 'B 的指标本身已确认，仅因所属病历待核对被趋势排除');
+  assert.equal(D.confirmed, 0);
+
+  /* ---- 4 场景矩阵：trend 只含 A ---- */
+  const trend = await owner.json('GET', `/api/indicators/${ind.id}/trend?member_id=${m.id}`);
+  assert.equal(trend.status, 200);
+  const ids = trend.data.points.map((p) => p.id);
+  assert.equal(trend.data.count, 1, 'A/B/C/D 四选 1：趋势只保留已核对病历下的已确认指标');
+  assert.deepEqual(ids, [A.id], 'A 应出现在 trend');
+  assert.ok(!ids.includes(B.id), 'B（verified=0 + confirmed=1）不得出现在 trend');
+  assert.ok(!ids.includes(C.id), 'C（verified=1 + confirmed=0）不得出现在 trend');
+  assert.ok(!ids.includes(D.id), 'D（verified=0 + confirmed=0）不得出现在 trend');
+  assert.equal(trend.data.points[0].record_verified, 1, 'trend point 应带 record_verified');
+
+  /* ---- 列表口径：绝不过滤 verified，B / D 必须仍可见 ---- */
+  const list = await owner.json('GET', `/api/lab-results?member_id=${m.id}&indicator_id=${ind.id}`);
+  assert.equal(list.status, 200);
+  const byId = new Map(list.data.map((r) => [r.id, r]));
+  const expectRV = [[A, 1], [B, 0], [C, 1], [D, 0]];
+  for (const [row, rv] of expectRV) {
+    assert.ok(byId.has(row.id), `待核对病历的指标必须留在列表里（否则用户无法核对），缺 id=${row.id}`);
+    assert.ok('record_verified' in byId.get(row.id), 'LAB_SELECT 行必须含 record_verified 字段');
+    assert.equal(byId.get(row.id).record_verified, rv, 'record_verified 应等于所属病历 records.verified');
+  }
+  assert.equal(list.data.length, 4, '列表不得因 records.verified 漏掉任何一行');
+
+  /* ---- unmatched 口径：待核对病历下的待归一指标也必须可见 ---- */
+  const unmatchedLab = (await owner.json('POST', '/api/lab-results', {
+    body: { record_id: recV0.id, indicator_raw: '待归一且待核对指标', value_num: 55, confirmed: 1 },
+  })).data;
+  const unmatched = await owner.json('GET', '/api/lab-results/unmatched');
+  assert.equal(unmatched.status, 200);
+  const hit = unmatched.data.find((r) => r.id === unmatchedLab.id);
+  assert.ok(hit, '/api/lab-results/unmatched 必须仍返回待核对病历的指标');
+  assert.equal(hit.record_verified, 0);
+
+  /* ---- 单条详情（labRow 走同一 LAB_SELECT）也应带 record_verified ---- */
+  const detail = await owner.json('GET', `/api/lab-results/${B.id}`);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.data.record_verified, 0);
+
+  /* ---- 核对病历后（POST /api/records/:id/verify → verified=1）B 才进入趋势 ---- */
+  const verify = await owner.json('POST', `/api/records/${recV0.id}/verify`, { body: { lab_result_ids: [B.id] } });
+  assert.equal(verify.status, 200);
+  assert.equal(verify.data.record.verified, 1);
+  const trend2 = await owner.json('GET', `/api/indicators/${ind.id}/trend?member_id=${m.id}`);
+  assert.deepEqual(trend2.data.points.map((p) => p.id), [A.id, B.id], '病历核对完成后趋势应补齐');
+  assert.ok(trend2.data.points.every((p) => p.record_verified === 1));
+  assert.ok(!trend2.data.points.map((p) => p.id).includes(D.id), 'D 仍未确认，核对病历后依旧不入趋势');
 });

@@ -526,7 +526,8 @@ test('8 commit：单事务写入 + FTS 同步 + confirmed 位 + 审计 + job 收
   const draft = ex.data.draft;
   provider.setTransport(null);
 
-  const body = commitBody(draft, { attach_file_ids: [fileId] });
+  // E1：请求体显式带 verified: 1 也必须被忽略，AI 入库一律待核对
+  const body = commitBody(draft, { attach_file_ids: [fileId], record: { verified: 1 } });
   const r = await owner.json('POST', `/api/ai/jobs/${jobId}/commit`, { body });
   assert.equal(r.status, 201, r.text);
   assert.equal(r.data.ok, true);
@@ -539,7 +540,7 @@ test('8 commit：单事务写入 + FTS 同步 + confirmed 位 + 审计 + job 收
 
   const rec = env.db.prepare('SELECT * FROM records WHERE id = ?').get(recordId);
   assert.equal(rec.source, 'ai');
-  assert.equal(rec.verified, 1);
+  assert.equal(rec.verified, 0, 'AI 入库默认待核对，且不接受前端 verified 覆盖');
   assert.equal(rec.member_id, member.id);
   assert.equal(rec.title, '血生化检验');
   assert.equal(Number(rec.ai_confidence), Number(draft.confidence));
@@ -580,6 +581,33 @@ test('8 commit：单事务写入 + FTS 同步 + confirmed 位 + 审计 + job 收
   assert.ok(s3.data.groups.cost.items.some((i) => i.ref_id === r.data.cost_id), '费用应可检索');
   const s4 = await owner.json('GET', `/api/search?q=${encodeURIComponent('入库.pdf')}`);
   assert.ok(s4.data.groups.file.items.some((i) => i.ref_id === fileId), '原件应可检索');
+
+  // E1 状态流转：标记已核对（lab_result_ids 空数组，不顺带确认指标）→ verified=1；退回待核对 → 0
+  const verify = await owner.json('POST', `/api/records/${recordId}/verify`, { body: { lab_result_ids: [] } });
+  assert.equal(verify.status, 200, verify.text);
+  assert.equal(env.db.prepare('SELECT verified FROM records WHERE id = ?').get(recordId).verified, 1);
+  const back = await owner.json('PUT', `/api/records/${recordId}`, { body: { verified: 0 } });
+  assert.equal(back.status, 200, back.text);
+  assert.equal(env.db.prepare('SELECT verified FROM records WHERE id = ?').get(recordId).verified, 0);
+
+  // 口径变更（趋势 = l.confirmed = 1 AND r.verified = 1）：上方已把病历 PUT 回 verified=0，
+  // 因此「已确认指标」此时也不得出现在趋势中；重新标记核对后才补入。
+  // 待核对病历的指标仍需能在 /api/lab-results 列表看到（见 clinical.test.js 列表口径用例）。
+  const matchedLab = labs.find((l) => l.indicator_id !== null && l.confirmed === 1);
+  if (matchedLab) {
+    const trendPending = await owner.json('GET', `/api/indicators/${matchedLab.indicator_id}/trend`);
+    assert.equal(trendPending.status, 200);
+    assert.ok(!trendPending.data.points.some((p) => p.record_id === recordId),
+      '待核对病历的已确认指标不得出现在趋势中（否则与「待核对」状态自相矛盾）');
+    assert.ok(trendPending.data.points.every((p) => Number(p.record_verified) === 1),
+      '趋势点必须全部来自已核对病历，且带 record_verified');
+
+    const reverify = await owner.json('POST', `/api/records/${recordId}/verify`, { body: {} });
+    assert.equal(reverify.status, 200, reverify.text);
+    const trendVerified = await owner.json('GET', `/api/indicators/${matchedLab.indicator_id}/trend`);
+    assert.ok(trendVerified.data.points.some((p) => p.record_id === recordId),
+      '病历核对完成后，其已确认指标应进入趋势');
+  }
 });
 
 test('8b commit 校验：金额不一致 400；attach_file_ids 越权 400；重复 commit 409；ACL 403/404', async () => {
@@ -694,7 +722,7 @@ test('9 commit 中途失败 → 整体回滚，不留脏数据', async () => {
 
 /* ------------------------------ 10. 趋势只含 confirmed=1 ------------------------------ */
 
-test('10 commit 后趋势接口只含 confirmed=1 的指标', async () => {
+test('10 commit 后趋势接口只含「已核对病历 + confirmed=1」的指标', async () => {
   const { jobId } = await makeJobWithTranscript(owner, { name: '趋势.pdf' });
   // 追加一条「血清尿酸」（尿酸的别名），用于验证未确认项不进趋势
   const baseItems = JSON.parse(extractReply()).items.filter((it) => it.raw_name);
@@ -720,10 +748,23 @@ test('10 commit 后趋势接口只含 confirmed=1 的指标', async () => {
   assert.equal(r.status, 201, r.text);
   assert.equal(r.data.confirmed_items, body.items.length - 1);
 
+  // 口径变更：趋势 = l.confirmed = 1 AND r.verified = 1。AI 入库病历默认待核对，
+  // 故 commit 后趋势里不应出现该病历的任何指标（含 confirmed=1 的）。
+  const trendPending = await owner.json('GET', `/api/indicators/${indicatorId}/trend?member_id=${member.id}`);
+  assert.equal(trendPending.status, 200);
+  assert.ok(!trendPending.data.points.some((p) => p.record_id === r.data.record_id),
+    '待核对（verified=0）的 AI 病历，其已确认指标在核对前不得进入趋势');
+
+  // 标记病历已核对（不带 lab_result_ids，指标 confirmed 位保持不变）→ 已确认项入趋势，未确认项仍排除
+  const verify = await owner.json('POST', `/api/records/${r.data.record_id}/verify`, { body: {} });
+  assert.equal(verify.status, 200, verify.text);
+  assert.equal(verify.data.record.verified, 1);
+
   const trend = await owner.json('GET', `/api/indicators/${indicatorId}/trend?member_id=${member.id}`);
   assert.equal(trend.status, 200);
   assert.ok(trend.data.count >= 1);
   assert.ok(trend.data.points.every((p) => Number(p.value_num) === 458 || Number(p.value_num) === 460));
+  assert.ok(trend.data.points.every((p) => Number(p.record_verified) === 1), '趋势点应全部来自已核对病历');
   const unconfirmed = env.db.prepare('SELECT COUNT(*) AS c FROM lab_results WHERE record_id = ? AND confirmed = 0').get(r.data.record_id).c;
   assert.equal(Number(unconfirmed), 1);
   const inTrend = trend.data.points.filter((p) => Number(p.value_num) === 460);
@@ -869,6 +910,77 @@ test('11c 问诊上下文上限 20000 字：超出截断并在响应里提示', 
   assert.equal(r.data.context_truncated, true);
   assert.ok(r.data.context_chars <= consult.CONTEXT_LIMIT, `上下文应 ≤ ${consult.CONTEXT_LIMIT}，实际 ${r.data.context_chars}`);
   assert.equal(consult.CONTEXT_LIMIT, 20000);
+  provider.setTransport(null);
+});
+
+test('11d 问诊会话强绑定来源病历 record_id：落库 + 列表/详情回传 + 越权 404 + 删病历置 NULL', async () => {
+  provider.setTransport(makeTransport({ reply: '好的，已结合来源病历回答。' }));
+
+  // ① 带 record_id 创建 → 落库、响应回传，record_ids 预选数组语义不变
+  const src = (await createRecord(owner, member.id, { title: '来源病历（绑定）' })).data;
+  const r1 = await owner.json('POST', '/api/ai/consult', {
+    body: { member_id: member.id, record_id: src.id, record_ids: [src.id], message: '这份报告怎么看？' },
+  });
+  assert.equal(r1.status, 200, r1.text);
+  assert.equal(r1.data.record_id, src.id, '创建响应应回传 record_id');
+  const chat = env.db.prepare('SELECT * FROM ai_chats WHERE id = ?').get(r1.data.chat_id);
+  assert.equal(chat.record_id, src.id, 'record_id 应落库');
+  assert.equal(chat.record_ids, JSON.stringify([src.id]), 'record_ids 仍按入参数组存');
+
+  // ② 列表与详情均回传 record_id（供前端展示 / 跳回病历页）
+  const list = await owner.json('GET', '/api/ai/chats');
+  assert.equal(list.status, 200);
+  const row = list.data.find((c) => c.id === r1.data.chat_id);
+  assert.ok(row, '列表应含该会话');
+  assert.equal(row.record_id, src.id, 'GET /api/ai/chats 应回传 record_id');
+  const detail = await owner.json('GET', `/api/ai/chats/${r1.data.chat_id}`);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.data.chat.record_id, src.id, 'GET /api/ai/chats/:id 应回传 record_id');
+
+  // ③ 续聊不改绑定
+  const r2 = await owner.json('POST', '/api/ai/consult', { body: { chat_id: r1.data.chat_id, message: '还需要复查什么？' } });
+  assert.equal(r2.status, 200, r2.text);
+  assert.equal(env.db.prepare('SELECT record_id FROM ai_chats WHERE id = ?').get(r1.data.chat_id).record_id, src.id);
+
+  // ④ 不存在的病历 → 404（且不留会话）
+  const chatsBefore = Number(env.db.prepare('SELECT COUNT(*) AS c FROM ai_chats').get().c);
+  const ghost = await owner.json('POST', '/api/ai/consult', { body: { member_id: member.id, record_id: 999999, message: 'x' } });
+  assert.equal(ghost.status, 404, '不存在的病历 404');
+  assert.match(ghost.data.error, /资源不存在/);
+
+  // ⑤ 越权：受限账号看不到别人的病历 → 统一 404（与 record_ids 越权口径一致）
+  const otherRec = (await createRecord(owner, other.id, { title: '别人的病历（绑定）' })).data;
+  const limited = await createUser(owner, { username: 'bindlimited', role: 'member' });
+  await grantMembers(owner, limited.data.id, [{ member_id: member.id, scope: 'read' }]);
+  const lc = makeClient(env.baseUrl);
+  await login(lc, 'bindlimited', DEFAULT_PW);
+  const cross = await lc.json('POST', '/api/ai/consult', { body: { member_id: member.id, record_id: otherRec.id, message: 'x' } });
+  assert.equal(cross.status, 404, '不可见病历统一 404，不泄露存在性');
+
+  // ⑥ 非法值 400；跨成员绑定 400
+  const badId = await owner.json('POST', '/api/ai/consult', { body: { member_id: member.id, record_id: 'abc', message: 'x' } });
+  assert.equal(badId.status, 400, '非法 record_id 400');
+  const wrongMember = await owner.json('POST', '/api/ai/consult', { body: { member_id: member.id, record_id: otherRec.id, message: 'x' } });
+  assert.equal(wrongMember.status, 400, '病历不属于该成员 400');
+  assert.equal(Number(env.db.prepare('SELECT COUNT(*) AS c FROM ai_chats').get().c), chatsBefore, '校验失败不得留下会话');
+
+  // ⑦ 向后兼容：不带 record_id 仍可创建，record_id 为 null
+  const r3 = await owner.json('POST', '/api/ai/consult', { body: { member_id: member.id, message: '没有来源病历的提问' } });
+  assert.equal(r3.status, 200, r3.text);
+  assert.equal(r3.data.record_id, null);
+  assert.equal(env.db.prepare('SELECT record_id FROM ai_chats WHERE id = ?').get(r3.data.chat_id).record_id, null);
+
+  // ⑧ 病历删除 → record_id 置 NULL，会话与消息保留
+  const delRec = await owner.json('DELETE', `/api/records/${src.id}`);
+  assert.equal(delRec.status, 200, delRec.text);
+  const after = env.db.prepare('SELECT * FROM ai_chats WHERE id = ?').get(r1.data.chat_id);
+  assert.equal(after.record_id, null, '病历删除后 record_id 应变 NULL');
+  assert.equal(after.title, chat.title, '会话本身不得被删除');
+  assert.equal(after.record_ids, chat.record_ids, 'record_ids 数组不受影响');
+  assert.equal(Number(env.db.prepare('SELECT COUNT(*) AS c FROM ai_messages WHERE chat_id = ?').get(r1.data.chat_id).c), 4);
+  const detail2 = await owner.json('GET', `/api/ai/chats/${r1.data.chat_id}`);
+  assert.equal(detail2.status, 200);
+  assert.equal(detail2.data.chat.record_id, null);
   provider.setTransport(null);
 });
 
@@ -1038,34 +1150,95 @@ test('17 问诊失败不留空会话；message 必须为字符串', async () => 
   assert.equal(tooLong.status, 400);
 });
 
-/* ------------------------------ M2c：默认模型 / 分用途超时 / 重试 / prompt 瘦身 ------------------------------ */
+/* ------------------------------ M2c：无内置默认模型 / 分用途超时 / 重试 / prompt 瘦身 ------------------------------ */
 
-test('18 默认模型：抽取与问诊 deepseek-flash、转录 ling-3.1-flash，且可被 PUT 覆盖', async () => {
-  const cfg = provider.readConfig(null);
-  assert.equal(cfg.transcribe_model, 'ling-3.1-flash');
-  assert.equal(cfg.extract_model, 'deepseek-flash');
-  assert.equal(cfg.consult_model, 'deepseek-flash');
-  assert.equal(provider.DEFAULT_MODELS.extract_model, 'deepseek-flash');
-  assert.equal(provider.DEFAULT_MODELS.consult_model, 'deepseek-flash');
+test('18 无内置默认模型：库内未配置即空串 + 调用 AI 接口 400「未配置 xx 模型」且不发请求；显式配置与 PUT 覆盖生效', async () => {
+  // ① provider 不再内置任何默认模型名（用户要求：模型 ID 由使用者事先填写，避免设置不生效）
+  assert.equal(provider.DEFAULT_MODELS, undefined, 'provider 不应再导出 DEFAULT_MODELS');
+  assert.equal(provider.MODEL_LABELS.transcribe_model, '识别模型（视觉）');
+  assert.equal(provider.MODEL_LABELS.extract_model, '抽取模型');
+  assert.equal(provider.MODEL_LABELS.consult_model, '问诊模型');
+  const empty = provider.readConfig(null);
+  assert.equal(empty.transcribe_model, '', '无 db 时识别模型应为空串，不回落默认');
+  assert.equal(empty.extract_model, '');
+  assert.equal(empty.consult_model, '');
+  const dumped = JSON.stringify(empty);
+  for (const legacy of ['flash', 'deepseek', 'ling-3']) {
+    assert.ok(!dumped.includes(legacy), `历史默认模型名 ${legacy} 不得再内置`);
+  }
 
-  // 清空模型设置（空串 = 删除该键）后，GET 应回落到默认
+  // ② 清空库内模型（PUT 空串 = 删除该键）→ 前端拿到空串而非默认值
   const cleared = await owner.json('PUT', '/api/ai/config', {
     body: { transcribe_model: '', extract_model: '', consult_model: '' },
   });
-  assert.equal(cleared.status, 200);
-  assert.equal(cleared.data.transcribe_model, 'ling-3.1-flash');
-  assert.equal(cleared.data.extract_model, 'deepseek-flash');
-  assert.equal(cleared.data.consult_model, 'deepseek-flash');
+  assert.equal(cleared.status, 200, cleared.text);
+  assert.equal(cleared.data.transcribe_model, '');
+  assert.equal(cleared.data.extract_model, '');
+  assert.equal(cleared.data.consult_model, '');
+  assert.equal(cleared.data.configured, true, 'isConfigured 仍只判 base+key（「测试连接」不被误禁用）');
   const get = await owner.json('GET', '/api/ai/config');
-  assert.equal(get.data.extract_model, 'deepseek-flash');
-  assert.equal(get.data.consult_model, 'deepseek-flash');
-  assert.equal(get.data.transcribe_model, 'ling-3.1-flash');
+  assert.deepEqual([get.data.transcribe_model, get.data.extract_model, get.data.consult_model], ['', '', '']);
 
-  // 覆盖生效
+  // ③ 空模型必须明确报错且**不得发请求**（三个用途各自的中文文案）
+  const tNever = makeTransport({ reply: 'SHOULD-NOT-BE-CALLED' });
+  provider.setTransport(tNever);
+  const chatsBefore = Number(env.db.prepare('SELECT COUNT(*) AS c FROM ai_chats').get().c);
+
+  const cs = await owner.json('POST', '/api/ai/consult', { body: { member_id: member.id, message: '未配置模型时的问题' } });
+  assert.equal(cs.status, 400, cs.text);
+  assert.match(cs.data.error, /未配置/, '文案需含「未配置」');
+  assert.match(cs.data.error, /问诊模型/, '文案需含用途名');
+  assert.match(cs.data.error, /设置 → AI 配置/, '文案需指引填写位置');
+  assert.equal(Number(env.db.prepare('SELECT COUNT(*) AS c FROM ai_chats').get().c), chatsBefore, '未配置模型不得留下会话');
+
+  const { jobId } = await makeJobWithTranscript(owner, { name: '空模型抽取.pdf' });
+  const ex = await owner.json('POST', `/api/ai/jobs/${jobId}/extract`, { body: {} });
+  assert.equal(ex.status, 400, ex.text);
+  assert.match(ex.data.error, /未配置抽取模型/);
+  const jobAfter = await owner.json('GET', `/api/ai/jobs/${jobId}`);
+  assert.equal(jobAfter.data.status, 'done', '门禁不得把任务置 failed');
+
+  const up = await uploadFile(owner, {
+    member_id: member.id, name: '空模型转录.png', content: pngBytes(), contentType: 'image/png', page_count: 1,
+  });
+  const job2 = await owner.json('POST', '/api/ai/jobs', { body: { member_id: member.id, file_ids: [up.data.id] } });
+  assert.equal(job2.status, 201, '建任务只要求 base+key（isConfigured 不含模型）');
+  const pg = await owner.json('POST', `/api/ai/jobs/${job2.data.id}/pages`, {
+    body: { file_id: up.data.id, page: 1, image_b64: PNG_B64 },
+  });
+  assert.equal(pg.status, 400, pg.text);
+  assert.match(pg.data.error, /未配置识别模型/);
+  const tst = await owner.json('POST', '/api/ai/test', { body: {} });
+  assert.equal(tst.status, 400, tst.text);
+  assert.match(tst.data.error, /未配置识别模型/);
+  assert.equal(tNever.calls.length, 0, '空模型一律不得发给网关');
+  provider.setTransport(null);
+
+  // ④ 库内显式配置生效（各用途互相独立，填一个不会让另一个可用）
+  const pinned = await owner.json('PUT', '/api/ai/config', { body: { transcribe_model: 'ling-3.1-flash' } });
+  assert.equal(pinned.status, 200);
+  assert.equal(pinned.data.transcribe_model, 'ling-3.1-flash', '显式配置即生效');
+  assert.equal(pinned.data.extract_model, '', '其他用途仍为空');
+  const exStill = await owner.json('POST', `/api/ai/jobs/${jobId}/extract`, { body: {} });
+  assert.equal(exStill.status, 400, '只填识别模型时抽取仍应 400');
+  assert.match(exStill.data.error, /未配置抽取模型/);
+
+  // ⑤ PUT 可覆盖 / 可清空（清空后回落空串，而不是任何内置默认）
   const put = await owner.json('PUT', '/api/ai/config', { body: { extract_model: 'GLM-5.3-Flash' } });
   assert.equal(put.data.extract_model, 'GLM-5.3-Flash');
-  const back = await owner.json('PUT', '/api/ai/config', { body: { extract_model: '' } });
-  assert.equal(back.data.extract_model, 'deepseek-flash', '清空后回落默认');
+  const wipe = await owner.json('PUT', '/api/ai/config', { body: { extract_model: '' } });
+  assert.equal(wipe.data.extract_model, '', '清空后为空串，不回落默认');
+
+  // ⑥ 收尾：恢复夹具配置并实测「配置后正常」
+  const restore = await owner.json('PUT', '/api/ai/config', {
+    body: { transcribe_model: 'ling-3.1-flash', extract_model: 'GLM-5.3-Flash', consult_model: 'GLM-5.3-Flash' },
+  });
+  assert.equal(restore.status, 200, restore.text);
+  provider.setTransport(makeTransport({ reply: extractReply() }));
+  const okEx = await owner.json('POST', `/api/ai/jobs/${jobId}/extract`, { body: {} });
+  assert.equal(okEx.status, 200, okEx.text);
+  assert.equal(okEx.data.draft.model, 'GLM-5.3-Flash', 'draft.model 取库内配置值');
+  provider.setTransport(null);
 });
 
 test('19 分用途超时：transcribe=180000 / extract=300000 / consult=180000；env 覆盖生效', async () => {

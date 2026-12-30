@@ -12,16 +12,34 @@
  *   - 关联费用：costs 前 2 行 + 合计（医保 / 自付）。
  *   - 附件：files 前 2 行；「下载」→ api.files.url(id, {download:true})。
  *   - 三按钮：「AI 解读」→ #/consult?record_id=<id>；「打印带给医生」→ window.print()；「编辑」→ 编辑弹窗（PUT /api/records/:id）。
+ *   - 第四按钮「删除病历」→ confirmModal(danger) + DELETE /api/records/:id（见 deleteRecordFlow）；
+ *     viewer 只读角色（后端 requireWrite 必 403）不渲染入口，位置取头卡空白区 left 803（不改动原三按钮几何）。
  *   - P07 无 action 热区（11 个侧栏 nav 由外壳提供）。
  */
 import { el } from '../env.js';
 import { loadPageCss, pageCssFor } from '../css.js';
 import { records as recordsApi, lab as labApi, files as filesApi } from '../api.js';
-import { openModal } from '../components/modal.js';
+import { openModal, confirmModal } from '../components/modal.js';
 import { toastOk, toastError } from '../components/toast.js';
 import { money, date, numTrim, bytes, categoryShort } from '../format.js';
 
 const CATEGORIES = ['就诊记录', '检查报告', '化验', '诊断分析', '用药记录', '手术记录', '疫苗接种', '体检报告', '其他', '保险文件'];
+
+const LAB_FLAGS = [
+  { v: 'normal', t: '正常' },
+  { v: 'high', t: '偏高' },
+  { v: 'low', t: '偏低' },
+  { v: 'abnormal_text', t: '异常文字' },
+];
+
+/** 数值可解析为数字 → value_num；否则 → value_text */
+function splitLabValue(text) {
+  const s = String(text || '').trim();
+  if (s === '') return { value_num: null, value_text: '' };
+  const n = Number(s);
+  if (Number.isFinite(n)) return { value_num: n, value_text: '' };
+  return { value_num: null, value_text: s };
+}
 
 const FILE_SVG = '<svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">'
   + '<path d="M5.5 2.6h7.3L17.5 7v12.4h-12V2.6Z" stroke="#5C7480" stroke-width="1.4" stroke-linejoin="round"/>'
@@ -144,6 +162,119 @@ function openOriginalModal(files) {
   stage.appendChild(el('div', { class: 'p07-orig__msg', text: '该附件类型暂不支持在线预览，请直接下载查看' }));
 }
 
+/* ------------------------------ 指标编辑弹窗 ------------------------------ */
+
+function openLabEditModal(lab, onDone) {
+  const nameIn = el('input', { class: 'fh-input', name: 'indicator_raw', type: 'text', placeholder: '指标名称', value: lab.indicator_raw || '' });
+  const valueIn = el('input', { class: 'fh-input', name: 'value', type: 'text', placeholder: '数值或文字', value: labValueText(lab) === DASH ? '' : labValueText(lab) });
+  const unitIn = el('input', { class: 'fh-input', name: 'unit', type: 'text', placeholder: '单位', value: lab.unit || '' });
+  const lowIn = el('input', { class: 'fh-input', name: 'ref_low', type: 'text', placeholder: '下限', value: lab.ref_low ?? '' });
+  const highIn = el('input', { class: 'fh-input', name: 'ref_high', type: 'text', placeholder: '上限', value: lab.ref_high ?? '' });
+  const refTextIn = el('input', { class: 'fh-input', name: 'ref_text', type: 'text', placeholder: '参考范围（文字）', value: lab.ref_text || '' });
+  const flagSel = el('select', { class: 'fh-select', name: 'flag' },
+    LAB_FLAGS.map((f) => el('option', { value: f.v, text: f.t })));
+  flagSel.value = LAB_FLAGS.some((f) => f.v === lab.flag) ? lab.flag : 'normal';
+  const dateIn = el('input', { class: 'fh-input', name: 'report_date', type: 'date', value: date(lab.report_date) || '' });
+  const err = el('div', { class: 'fh-error', text: '' });
+
+  const body = el('div', { class: 'p07-form' }, [
+    el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '指标名称' }), nameIn]),
+    el('div', { class: 'p07-form__row' }, [
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '结果' }), valueIn]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '单位' }), unitIn]),
+    ]),
+    el('div', { class: 'p07-form__row' }, [
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '参考下限' }), lowIn]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '参考上限' }), highIn]),
+    ]),
+    el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '参考范围（文字）' }), refTextIn]),
+    el('div', { class: 'p07-form__row' }, [
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '标记' }), flagSel]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '报告日期' }), dateIn]),
+    ]),
+    err,
+  ]);
+
+  const ok = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '保存' });
+  const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
+  const modal = openModal({
+    title: '编辑指标', body, width: 520,
+    foot: el('div', { style: { display: 'contents' } }, [cancel, ok]),
+  });
+  cancel.addEventListener('click', () => modal.close('cancel'));
+
+  let busy = false;
+  const submit = async () => {
+    if (busy) return;
+    const rawName = String(nameIn.value || '').trim();
+    if (!rawName) { err.textContent = '请填写指标名称'; nameIn.focus(); return; }
+    const { value_num, value_text } = splitLabValue(valueIn.value);
+    const payload = {
+      indicator_raw: rawName,
+      value_num,
+      value_text,
+      unit: String(unitIn.value || '').trim(),
+      ref_low: String(lowIn.value || '').trim(),
+      ref_high: String(highIn.value || '').trim(),
+      ref_text: String(refTextIn.value || '').trim(),
+      flag: flagSel.value,
+      report_date: dateIn.value || '',
+    };
+    busy = true;
+    ok.disabled = true;
+    err.textContent = '';
+    try {
+      await labApi.update(lab.id, payload);
+      modal.close('ok');
+      toastOk('指标已保存');
+      if (typeof onDone === 'function') await onDone();
+    } catch (e) {
+      err.textContent = (e && e.message) || '保存失败';
+      ok.disabled = false;
+      busy = false;
+    }
+  };
+  ok.addEventListener('click', submit);
+  return modal;
+}
+
+/** 指标行操作：编辑 / 删除 / 单独确认（confirmed=0 才显示确认） */
+function labActionCluster(lab, onDone) {
+  const acts = el('div', { class: 'p07-labacts' });
+  const editBtn = el('button', { class: 'p07-labacts__btn', type: 'button', text: '编辑' });
+  editBtn.addEventListener('click', () => openLabEditModal(lab, onDone));
+  acts.appendChild(editBtn);
+
+  const delBtn = el('button', { class: 'p07-labacts__btn p07-labacts__btn--danger', type: 'button', text: '删除' });
+  delBtn.addEventListener('click', async () => {
+    const ok = await confirmModal({ title: '删除指标', message: '确定删除该条指标结果吗？', okText: '删除', danger: true });
+    if (!ok) return;
+    try {
+      await labApi.remove(lab.id);
+      toastOk('指标已删除');
+      if (typeof onDone === 'function') await onDone();
+    } catch (e) {
+      toastError((e && e.message) || '删除失败');
+    }
+  });
+  acts.appendChild(delBtn);
+
+  if (Number(lab.confirmed) !== 1) {
+    const confirmBtn = el('button', { class: 'p07-labacts__btn p07-labacts__btn--ok', type: 'button', text: '确认' });
+    confirmBtn.addEventListener('click', async () => {
+      try {
+        await labApi.confirm(lab.id);
+        toastOk('已确认');
+        if (typeof onDone === 'function') await onDone();
+      } catch (e) {
+        toastError((e && e.message) || '操作失败');
+      }
+    });
+    acts.appendChild(confirmBtn);
+  }
+  return acts;
+}
+
 /* ------------------------------ 编辑病历弹窗 ------------------------------ */
 
 function openEditModal(record, onDone) {
@@ -229,6 +360,38 @@ function openEditModal(record, onDone) {
   return modal;
 }
 
+/**
+ * 删除病历（P07 桌面 + m-record 移动共用入口逻辑）。
+ * 后端 DELETE /api/records/:id（acl.requireWrite）的副作用（已核实 src/routes/records.js）：
+ *   - lab_results.record_id ON DELETE CASCADE → 该病历下指标一并删除；
+ *   - files.record_id / costs.record_id ON DELETE SET NULL → **附件原件保留在磁盘**，费用记录保留但解除关联；
+ *   - FTS 清理 + 审计。
+ * 文案必须讲清上述三件事 + 不可恢复（m3 文案决议）。
+ * @param {{id:number|string, title?:string}} record
+ * @param {number} labCount 该病历下的指标条数（用于文案）
+ * @returns {Promise<boolean>} true = 已删除（调用方决定跳转），false = 取消或失败
+ */
+export async function deleteRecordFlow(record, labCount = 0) {
+  const name = String((record && record.title) || '未命名病历');
+  const yes = await confirmModal({
+    title: '删除病历',
+    message: `将删除「${name}」及其下 ${labCount} 项指标（一并删除）。`
+      + '附件原件保留（仅解除关联，不删除磁盘文件），费用记录保留但解除关联。删除后不可恢复。',
+    okText: '删除',
+    danger: true,
+  });
+  if (!yes) return false;
+  try {
+    await recordsApi.remove(record.id);
+    toastOk('病历已删除');
+    return true;
+  } catch (e) {
+    console.warn('[p07] 删除病历失败：', e && e.message);
+    toastError((e && e.message) || '删除失败');
+    return false;
+  }
+}
+
 /* ------------------------------ 页面 ------------------------------ */
 
 function errorState(title, desc, code) {
@@ -252,6 +415,13 @@ export async function render(ctx) {
   }
 
   const root = el('div', { class: 'p07' });
+  let indOpen = false;
+  /**
+   * 删除入口可见性：后端是 acl.requireWrite（owner/admin 全量；member 需 rw 授权；viewer 只读必 403）。
+   * 页面拿不到 record 级 grant，故只按角色隐藏必然 403 的 viewer；member 角色保留入口，失败走 toastError（不静默）。
+   */
+  const role = (ctx && (ctx.role || (ctx.user && ctx.user.role))) || '';
+  const canDelete = role !== 'viewer';
 
   async function paint() {
     const [detail, allLabs] = await Promise.all([
@@ -278,7 +448,10 @@ export async function render(ctx) {
     }
     const trendMap = buildTrendMap(labsAll);
 
-    const abnormal = labs.filter((l) => l.flag && l.flag !== 'normal').slice(0, 4);
+    const abnormalAll = labs.filter((l) => l.flag && l.flag !== 'normal');
+    const otherLabs = labs.filter((l) => !(l.flag && l.flag !== 'normal'));
+    const orderedLabs = [...abnormalAll, ...otherLabs];
+    const shownLabs = indOpen ? orderedLabs : abnormalAll.slice(0, 4);
     const dxLines = String(record.diagnosis || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, 5);
     const totalPages = files.reduce((m, f) => Math.max(m, Number(f.page_count) || 0), 0);
     const findText = String(record.findings || record.notes || '').trim() || '暂无报告原文';
@@ -296,10 +469,30 @@ export async function render(ctx) {
     ];
     const hero = el('div', { class: 'p07-hero' });
     miDefs.forEach((m, i) => {
-      hero.appendChild(el('div', { class: `p07-mi p07-mi--${i + 1}`, style: { left: `${m.left}px` } }, [
+      const wrap = el('div', { class: `p07-mi p07-mi--${i + 1}`, style: { left: `${m.left}px` } }, [
         el('span', { class: 'p07-mi__l', text: m.label }),
-        el('span', { class: `p07-mi__v ${m.cls}`.trim(), text: m.value, title: m.value }),
-      ]));
+      ]);
+      if (m.label === '状态') {
+        const statusBtn = el('button', {
+          class: `p07-mi__v p07-statusbtn ${m.cls}`.trim(),
+          type: 'button',
+          title: m.value,
+        }, [el('span', { text: m.value })]);
+        statusBtn.addEventListener('click', async () => {
+          try {
+            if (verified) await recordsApi.update(record.id, { verified: 0 });
+            else await recordsApi.verify(record.id, []);
+            toastOk(verified ? '已转回待核对' : '已核对');
+            await paint();
+          } catch (e) {
+            toastError((e && e.message) || '操作失败');
+          }
+        });
+        wrap.appendChild(statusBtn);
+      } else {
+        wrap.appendChild(el('span', { class: `p07-mi__v ${m.cls}`.trim(), text: m.value, title: m.value }));
+      }
+      hero.appendChild(wrap);
     });
     hero.appendChild(el('a', { class: 'p07-btn p07-btn--ai', href: `#/consult?record_id=${record.id}` }, [el('span', { text: 'AI 解读' })]));
     const printBtn = el('button', { class: 'p07-btn p07-btn--pr', type: 'button' }, [el('span', { text: '打印带给医生' })]);
@@ -308,6 +501,15 @@ export async function render(ctx) {
     const editBtn = el('button', { class: 'p07-btn p07-btn--ed', type: 'button' }, [el('span', { text: '编辑' })]);
     editBtn.addEventListener('click', () => openEditModal(record, paint));
     hero.appendChild(editBtn);
+    if (canDelete) {
+      const delBtn = el('button', { class: 'p07-btn p07-btn--del', type: 'button' }, [el('span', { text: '删除病历' })]);
+      delBtn.addEventListener('click', async () => {
+        if (await deleteRecordFlow(record, labs.length)) {
+          if (typeof ctx.navigate === 'function') ctx.navigate('#/records');
+        }
+      });
+      hero.appendChild(delBtn);
+    }
     root.appendChild(hero);
 
     /* ================= 左 1：诊断 / 结论 [264,166,796,182] ================= */
@@ -329,9 +531,12 @@ export async function render(ctx) {
 
     /* ================= 左 2：异常指标表 [264,362,796,233] ================= */
     const abCard = el('div', { class: 'p07-card p07-card--ab' }, [
-      el('div', { class: 'p07-card__title', text: `异常指标（${abnormal.length} / ${labs.length}）` }),
-      el('a', { class: 'p07-ablink', href: '#/indicators' }, [el('span', { text: '查看完整指标库 ›' })]),
+      el('div', { class: 'p07-card__title', text: `异常指标（${abnormalAll.length} / ${labs.length}）` }),
     ]);
+    const expandBtn = el('button', { class: 'p07-ablink', type: 'button', text: indOpen ? '收起 ▴' : `展开全部（${labs.length}）` });
+    expandBtn.addEventListener('click', () => { indOpen = !indOpen; paint(); });
+    abCard.appendChild(expandBtn);
+    abCard.appendChild(el('a', { class: 'p07-ablink p07-ablink--lib', href: '#/indicators' }, [el('span', { text: '指标库 ›' })]));
     const thead = el('div', { class: 'p07-thead' }, [
       el('span', { class: 'p07-th', style: { left: '16px' }, text: '指标' }),
       el('span', { class: 'p07-th', style: { left: '226px' }, text: '结果' }),
@@ -341,20 +546,24 @@ export async function render(ctx) {
     ]);
     abCard.appendChild(thead);
 
-    if (!abnormal.length) {
-      abCard.appendChild(el('div', { class: 'p07-empty', text: '本次记录未发现异常指标' }));
+    const labsBody = el('div', { class: `p07-labs__body${indOpen ? ' is-open' : ''}` });
+    if (!orderedLabs.length) {
+      labsBody.appendChild(el('div', { class: 'p07-empty', text: '本次记录未发现指标' }));
     }
-    abnormal.forEach((l, i) => {
+    shownLabs.forEach((l, i) => {
       const nm = (l.indicator_id && nameById.get(Number(l.indicator_id))) || l.indicator_raw || '未命名指标';
       const trend = l.indicator_id ? trendText(trendMap.get(Number(l.indicator_id))) : DASH;
-      abCard.appendChild(el('div', { class: 'p07-tr', style: { top: `${72 + i * 40}px` } }, [
+      const row = el('div', { class: `p07-tr${indOpen ? ' is-flow' : ''}`, style: indOpen ? {} : { top: `${72 + i * 40}px` } }, [
         el('span', { class: 'p07-td p07-td--name', text: nm, title: nm }),
         el('span', { class: 'p07-td p07-td--val', text: labValueText(l) }),
         el('span', { class: 'p07-td p07-td--unit', text: l.unit || DASH }),
         el('span', { class: 'p07-td p07-td--ref', text: refRange(l) }),
         el('span', { class: 'p07-td p07-td--trend', text: trend }),
-      ]));
+        labActionCluster(l, paint),
+      ]);
+      labsBody.appendChild(row);
     });
+    abCard.appendChild(labsBody);
     root.appendChild(abCard);
 
     /* ================= 左 3：报告原文 [264,609,796,267] ================= */

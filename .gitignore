@@ -7,6 +7,7 @@ node_modules/
 *.db
 *.db-wal
 *.db-shm
+logs/
 .env
 prototypes/export/ardot-html/
 prototypes/export/ardot-html-export.zip

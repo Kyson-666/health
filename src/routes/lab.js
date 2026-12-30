@@ -4,7 +4,9 @@
  *
  * - lab_results：CRUD + 单条确认（confirmed=1）+ 待归一列表（indicator_id IS NULL）
  * - indicators：字典 CRUD（写操作仅 owner / admin）
- * - 单指标趋势：GET /api/indicators/:id/trend，仅取 confirmed = 1
+ * - 单指标趋势：GET /api/indicators/:id/trend，仅取 confirmed = 1 且所属病历 verified = 1
+ * - 列表口径不过滤 records.verified：待核对病历的指标必须在 /api/lab-results 与
+ *   /api/lab-results/unmatched 中可见，否则用户无法进入核对流程（行内带 record_verified 供前端区分）
  * - 写路径全部同步 FTS（kind = 'indicator'，应用层写入，不使用触发器）
  */
 const { HttpError, readJson, cleanStr, toId } = require('../http');
@@ -17,7 +19,12 @@ const { isValidDate } = require('../util/dates');
 const FLAGS = ['normal', 'high', 'low', 'abnormal_text'];
 const NOT_FOUND = '资源不存在';
 
-const LAB_SELECT = `SELECT l.*, m.name AS member_name, r.title AS record_title, i.name_std AS indicator_name
+/**
+ * record_verified：所属病历的核对状态（0=待核对 / 1=已核对）。
+ * 契约字段，前端（dev-b）据此在列表上标注「待核对」并在指标页聚合时过滤；
+ * 列表本身不因它过滤行——用户必须能看到待核对病历的指标才能去核对。
+ */
+const LAB_SELECT = `SELECT l.*, m.name AS member_name, r.title AS record_title, r.verified AS record_verified, i.name_std AS indicator_name
   FROM lab_results l
   JOIN members m ON m.id = l.member_id
   JOIN records r ON r.id = l.record_id
@@ -25,6 +32,11 @@ const LAB_SELECT = `SELECT l.*, m.name AS member_name, r.title AS record_title, 
 
 function getLab(db, id) {
   return db.prepare('SELECT * FROM lab_results WHERE id = ?').get(id) || null;
+}
+
+/** 是否为 SQLite 唯一约束冲突（name_std UNIQUE 竞态兜底，避免原始报错透出给用户） */
+function isUniqueConflict(e) {
+  return e && (e.code === 'SQLITE_CONSTRAINT_UNIQUE' || /UNIQUE constraint failed/i.test(String(e && e.message)));
 }
 
 function labRow(db, id) {
@@ -258,11 +270,18 @@ const routes = [
       acl.requireCap(ctx.user, 'manage_ai_indicators', '仅 owner / admin 可维护指标字典');
       const b = await readJson(ctx.req);
       const v = indicatorInput(b, null);
+      // E4：重名 → 友好 400；预检查 + INSERT 竞态兜底，均不得透出 SQLite 原始约束报错
       if (ctx.db.prepare('SELECT 1 FROM indicators WHERE name_std = ?').get(v.name_std)) {
-        throw new HttpError(409, '指标名称已存在');
+        throw new HttpError(400, '指标名称已存在');
       }
-      const info = ctx.db.prepare(`INSERT INTO indicators(name_std, aliases, unit_default, ref_template, grp, chart_sort)
-        VALUES(?,?,?,?,?,?)`).run(v.name_std, v.aliases, v.unit_default, v.ref_template, v.grp, v.chart_sort);
+      let info;
+      try {
+        info = ctx.db.prepare(`INSERT INTO indicators(name_std, aliases, unit_default, ref_template, grp, chart_sort)
+          VALUES(?,?,?,?,?,?)`).run(v.name_std, v.aliases, v.unit_default, v.ref_template, v.grp, v.chart_sort);
+      } catch (e) {
+        if (isUniqueConflict(e)) throw new HttpError(400, '指标名称已存在');
+        throw e;
+      }
       const id = Number(info.lastInsertRowid);
       ctx.status = 201;
       return ctx.db.prepare('SELECT * FROM indicators WHERE id = ?').get(id);
@@ -326,15 +345,19 @@ const routes = [
       if (to && !isValidDate(to)) throw new HttpError(400, 'to 需为 YYYY-MM-DD 格式');
 
       const scope = acl.grantScope(ctx.user, 'l.member_id', 'l.record_id');
-      const where = ['l.indicator_id = ?', 'l.confirmed = 1', scope.sql];
+      // 展示口径：只统计「已核对病历（r.verified = 1）」下的「已确认指标（l.confirmed = 1）」。
+      // lab_results.record_id NOT NULL（migrations.js:257），因此 JOIN records 不会丢行。
+      const where = ['l.indicator_id = ?', 'l.confirmed = 1', 'r.verified = 1', scope.sql];
       const args = [id, ...scope.args];
       if (memberId) { where.push('l.member_id = ?'); args.push(memberId); }
       if (from) { where.push('l.report_date >= ?'); args.push(from); }
       if (to) { where.push('l.report_date <= ?'); args.push(to); }
       const points = ctx.db.prepare(`SELECT l.id, l.record_id, l.member_id, m.name AS member_name, l.report_date,
           l.value_num, l.value_text, l.unit, l.ref_low, l.ref_high, l.ref_text, l.flag, l.abnormal_note,
-          l.source_page, l.source_span
-        FROM lab_results l JOIN members m ON m.id = l.member_id
+          l.source_page, l.source_span, r.verified AS record_verified
+        FROM lab_results l
+        JOIN members m ON m.id = l.member_id
+        JOIN records r ON r.id = l.record_id
         WHERE ${where.join(' AND ')}
         ORDER BY l.report_date ASC, l.id ASC`).all(...args);
       return {

@@ -25,7 +25,7 @@ import {
 } from '../api.js';
 import { createStackBarChart } from '../components/chart-bar-stack.js';
 import { createPagination } from '../components/pagination.js';
-import { openModal } from '../components/modal.js';
+import { openModal, confirmModal } from '../components/modal.js';
 import { toastOk, toastError } from '../components/toast.js';
 import { money, date, monthLabel, numTrim } from '../format.js';
 
@@ -124,15 +124,16 @@ export async function render(ctx) {
   const ratioCard = el('div', { class: 'p11-ratio' });
   root.appendChild(ratioCard);
 
-  addBtn.addEventListener('click', () => openAddModal());
+  addBtn.addEventListener('click', () => openCostModal(null, refreshAll));
 
-  /* ---------------- 记一笔弹窗 ---------------- */
+  /* ---------------- 新增 / 编辑费用弹窗 ---------------- */
 
-  function openAddModal() {
+  function openCostModal(cost, onDone) {
+    const isEdit = !!cost;
     const memberSel = el('select', { class: 'fh-select', name: 'member_id' },
       state.members.map((m) => el('option', { value: String(m.id), text: m.name || '未命名' })));
-    memberSel.value = state.memberId || (state.members[0] ? String(state.members[0].id) : '');
-    const dateIn = el('input', { class: 'fh-input', name: 'pay_date', type: 'date', value: date(new Date().toISOString()) });
+    memberSel.value = cost ? String(cost.member_id) : (state.memberId || (state.members[0] ? String(state.members[0].id) : ''));
+    const dateIn = el('input', { class: 'fh-input', name: 'pay_date', type: 'date' });
     const itemIn = el('input', { class: 'fh-input', name: 'item', type: 'text', placeholder: '项目（如：心内科门诊）' });
     const catSel = el('select', { class: 'fh-select', name: 'category' },
       COST_CATEGORIES.map((c) => el('option', { value: c, text: c })));
@@ -149,6 +150,18 @@ export async function render(ctx) {
     };
     totalIn.addEventListener('input', syncSelf);
     insIn.addEventListener('input', syncSelf);
+
+    if (isEdit) {
+      dateIn.value = cost.pay_date || '';
+      itemIn.value = cost.item || '';
+      catSel.value = cost.category || COST_CATEGORIES[0];
+      hospIn.value = cost.hospital || '';
+      totalIn.value = Number(cost.amount_total) || '';
+      insIn.value = Number(cost.amount_insurance) || '';
+      selfIn.value = Number(cost.amount_self) || '';
+    } else {
+      dateIn.value = date(new Date().toISOString());
+    }
 
     const body = el('div', { class: 'p11-form' }, [
       el('div', { class: 'p11-form__row' }, [
@@ -171,7 +184,7 @@ export async function render(ctx) {
     const ok = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '保存' });
     const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
     const modal = openModal({
-      title: '记一笔费用',
+      title: isEdit ? '编辑费用' : '记一笔费用',
       body,
       width: 520,
       foot: el('div', { style: { display: 'contents' } }, [cancel, ok]),
@@ -188,23 +201,25 @@ export async function render(ctx) {
       const self = Number(selfIn.value || 0);
       if (!Number.isFinite(total) || total <= 0) { err.textContent = '总额需大于 0'; totalIn.focus(); return; }
       if (Math.abs(total - ins - self) > 0.011) { err.textContent = '总额需等于医保 + 自付'; return; }
+      const payload = {
+        member_id: Number(memberSel.value),
+        pay_date: dateIn.value || '',
+        item,
+        category: catSel.value,
+        hospital: String(hospIn.value || '').trim(),
+        amount_total: total,
+        amount_insurance: ins,
+        amount_self: self,
+      };
       busy = true;
       ok.disabled = true;
       err.textContent = '';
       try {
-        await costsApi.create({
-          member_id: Number(memberSel.value),
-          pay_date: dateIn.value || '',
-          item,
-          category: catSel.value,
-          hospital: String(hospIn.value || '').trim(),
-          amount_total: total,
-          amount_insurance: ins,
-          amount_self: self,
-        });
+        if (isEdit) await costsApi.update(cost.id, payload);
+        else await costsApi.create(payload);
         modal.close('ok');
-        toastOk('费用已记入');
-        await refreshAll();
+        toastOk(isEdit ? '费用已保存' : '费用已记入');
+        if (typeof onDone === 'function') await onDone();
       } catch (e) {
         err.textContent = (e && e.message) || '保存失败';
         ok.disabled = false;
@@ -295,6 +310,27 @@ export async function render(ctx) {
         })
         : el('span', { class: 'p11-c p11-c--link is-empty', text: DASH });
 
+      const editBtn = el('button', { class: 'p11-act', type: 'button', text: '编辑' });
+      editBtn.addEventListener('click', () => openCostModal(c, refreshAll));
+      const delBtn = el('button', { class: 'p11-act p11-act--del', type: 'button', text: '删除' });
+      delBtn.addEventListener('click', async () => {
+        const yes = await confirmModal({
+          title: '删除费用记录',
+          message: `「${c.item || '未命名费用'}」删除后不可恢复。`,
+          okText: '删除',
+          danger: true,
+        });
+        if (!yes) return;
+        try {
+          await costsApi.remove(c.id);
+          toastOk('记录已删除');
+          await refreshAll();
+        } catch (e) {
+          toastError((e && e.message) || '删除失败');
+        }
+      });
+      const acts = el('span', { class: 'p11-acts' }, [editBtn, delBtn]);
+
       const row = el('div', { class: 'p11-row', style: { top: `${i * 44}px` } }, [
         el('span', { class: 'p11-c p11-c--date', text: date(c.pay_date) || DASH }),
         el('span', { class: 'p11-c p11-c--item', text: c.item || '未命名费用', title: c.item || '' }),
@@ -304,6 +340,7 @@ export async function render(ctx) {
         el('span', { class: 'p11-c p11-c--ins', text: money(c.amount_insurance, { space: true }) }),
         el('span', { class: 'p11-c p11-c--self', text: money(c.amount_self, { space: true }) }),
         rec,
+        acts,
       ]);
       rowsWrap.appendChild(row);
     });

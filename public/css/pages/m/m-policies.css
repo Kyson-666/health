@@ -214,6 +214,11 @@
 .mp-pv__canvas { display: block; max-width: 100%; border-radius: var(--r-8); }
 .mp-pv__msg { font-size: var(--fs-12); color: var(--text-muted); padding: 12px 0; }
 
+.mp-del {
+  color: var(--danger);
+  border-color: #F3C6C6;
+}
+
 .mp-detail { display: flex; flex-direction: column; gap: 12px; }
 .mp-detail__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 .mp-detail__item { display: flex; flex-direction: column; gap: 2px; }

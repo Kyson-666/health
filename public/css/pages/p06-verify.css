@@ -52,10 +52,11 @@
 
 .p06-all {
   position: absolute;
-  left: 1063px;
+  right: 17px;
   top: 9px;
-  width: 72px;
+  min-width: 72px;
   height: 30px;
+  padding: 0 12px;
   border-radius: 6px;
   border: 0;
   background: var(--warn);
@@ -655,3 +656,65 @@
 
 .p06-back:hover { background: var(--bg-field); }
 .p06-back:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* ---------------- 指标展开 / 空态 / 重试按钮 ---------------- */
+
+.p06-indtoggle {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--brand);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p06-indbox {
+  position: static;
+}
+
+.p06-indbox.is-open {
+  position: absolute;
+  left: 15px;
+  top: 42px;
+  width: 328px;
+  height: 360px;
+  overflow-y: auto;
+}
+
+.p06-indbox.is-open .p06-ind {
+  position: relative;
+  top: auto;
+  left: auto;
+  margin: 0 0 10px;
+}
+
+.p06-indempty {
+  position: absolute;
+  left: 15px;
+  top: 180px;
+  width: 328px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-faint);
+}
+
+.p06-retry {
+  margin-top: 16px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.p06-retry:disabled { opacity: 0.6; cursor: not-allowed; }

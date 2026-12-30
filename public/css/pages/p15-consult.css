@@ -68,7 +68,7 @@
   position: absolute;
   left: 11px;
   top: 11px;
-  width: 228px;
+  width: 204px;
   height: 17px;
   line-height: 17px;
   font-family: var(--font-ui);
@@ -84,7 +84,8 @@
   position: absolute;
   left: 11px;
   top: 29px;
-  width: 228px;
+  /* 204 → 186：给 .p15-sess__rec（会话来源病历链接）让位，超长 meta 省略号而非压到链接下 */
+  width: 186px;
   height: 14px;
   line-height: 14px;
   font-family: var(--font-ui);
@@ -95,6 +96,44 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.p15-sess__del {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.p15-sess:hover .p15-sess__del,
+.p15-sess.is-active .p15-sess__del { opacity: 1; }
+
+.p15-sess__del:hover { color: var(--danger); }
+
+/* 会话列表的来源病历（chat.record_id 非空才渲染；x 194..244，不与 meta 文本 / 删除按钮重叠） */
+.p15-sess__rec {
+  position: absolute;
+  right: 8px;
+  top: 29px;
+  height: 14px;
+  line-height: 14px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--brand-dark);
+  white-space: nowrap;
+  text-decoration: none;
+}
+.p15-sess__rec:hover { text-decoration: underline; }
 
 .p15-nosess {
   position: absolute;
@@ -164,6 +203,17 @@
 .p15-ctx__chip--1 { left: 75px; width: 53px; }
 .p15-ctx__chip--2 { left: 136px; width: 157px; }
 .p15-ctx__chip--3 { left: 301px; width: 104px; }
+
+/* 来源病历（chat.record_id 非空才渲染）：落在 chip3(→405) 与「更换 ∨」(→764) 之间的空白区 */
+.p15-ctx__chip--rec {
+  left: 417px;
+  width: auto;
+  padding: 0 10px;
+  color: var(--brand-dark);
+  text-decoration: none;
+  cursor: pointer;
+}
+.p15-ctx__chip--rec:hover { background: var(--brand-soft); text-decoration: underline; }
 
 .p15-ctx__more {
   position: absolute;

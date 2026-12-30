@@ -19,6 +19,7 @@ const { HttpError, readJson, readJsonBig, toId, cleanStr } = require('../http');
 const acl = require('../acl');
 const fts = require('../fts');
 const { writeAudit } = require('../audit');
+const log = require('../log');
 const provider = require('../ai/provider');
 const prompts = require('../ai/prompts');
 const desensitize = require('../ai/desensitize');
@@ -47,6 +48,28 @@ const SETTING_FIELDS = {
   extract_model: 'ai_extract_model',
   consult_model: 'ai_consult_model',
 };
+
+/** settings key → 配置字段名（日志只记字段名与是否变更，不记 base / key 明文） */
+const FIELD_BY_KEY = {
+  ai_base: 'base',
+  ai_transcribe_model: 'transcribe_model',
+  ai_extract_model: 'extract_model',
+  ai_consult_model: 'consult_model',
+  ai_key: 'key',
+  ai_desensitize: 'desensitize',
+  ai_send_images: 'send_images',
+};
+
+/** 比较新旧值是否变更（脱敏开关按布尔比较）；不回写任何明文值 */
+function changeRecord(key, v, beforeCfg) {
+  const field = FIELD_BY_KEY[key] || key;
+  let changed;
+  if (key === 'ai_key') changed = String(beforeCfg.key || '') !== String(v || '');
+  else if (key === 'ai_desensitize') changed = !!beforeCfg.desensitize !== (v === '1');
+  else if (key === 'ai_send_images') changed = !!beforeCfg.send_images !== (v === '1');
+  else changed = String(beforeCfg[field] || '') !== String(v || '');
+  return { field, changed };
+}
 
 const FILE_COLS = 'id, member_id, record_id, stored_name, original_name, mime_type, size, page_count';
 
@@ -406,6 +429,25 @@ function resolveConsultRecords(db, user, memberId, raw) {
   return out.slice(0, MAX_CONSULT_RECORDS);
 }
 
+/**
+ * 问诊会话的「来源病历」强绑定（ai_chats.record_id，可空）。
+ *
+ * 与 record_ids 语义**互相独立**：record_ids 是「本轮上下文要带哪几份病历」的预选数组，
+ * record_id 只回答「这个会话是从哪份病历发起的」（供前端展示 / 跳回病历页）。
+ * 口径与 record_ids 一致：不存在 / 不可见统一 404（不泄露存在性）；跨成员 400；非法值 400。
+ * 病历被删除时由外键 ON DELETE SET NULL 置空，会话本身保留。
+ * @returns {number|null}
+ */
+function resolveConsultBindRecord(db, user, memberId, raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const id = toId(raw);
+  if (!id) throw new HttpError(400, 'record_id 非法');
+  const row = db.prepare('SELECT id, member_id FROM records WHERE id = ?').get(id);
+  if (!row || !acl.canRead(db, user, { member_id: row.member_id, record_id: row.id })) throw new HttpError(404, NOT_FOUND);
+  if (Number(row.member_id) !== memberId) throw new HttpError(400, 'record_id 不属于该成员');
+  return id;
+}
+
 /* ------------------------------ 路由 ------------------------------ */
 
 const routes = [
@@ -426,6 +468,7 @@ const routes = [
       const b = await readJson(ctx.req);
       if (!b || typeof b !== 'object' || Array.isArray(b)) throw new HttpError(400, '请求体需为 JSON 对象');
 
+      const before = provider.readConfig(ctx.db);
       const writes = [];
       for (const [field, key] of Object.entries(SETTING_FIELDS)) {
         const v = optStr(b[field], field, 200);
@@ -456,6 +499,9 @@ const routes = [
         try { ctx.db.exec('ROLLBACK'); } catch { /* 已回滚 */ }
         throw e;
       }
+      // 只记字段名与是否变更，不记 base / key 明文
+      const writeMap = new Map(writes);
+      log.info('ai_config_change', { changes: [...writeMap].map(([k, v]) => changeRecord(k, v, before)) });
       return configView(ctx.db);
     },
   },
@@ -526,8 +572,9 @@ const routes = [
         }
       }
 
+      const described = describeFiles(rows, textExtracted);
       const payload = { file_ids: fileIds, text_extracted: textExtracted, desensitize: cfg.desensitize };
-      const prog = progressOf(describeFiles(rows, textExtracted), transcript);
+      const prog = progressOf(described, transcript);
       const status = prog.complete ? 'done' : 'queued';
       const stage = prog.complete ? 'transcribe' : 'upload';
       const info = ctx.db.prepare(`INSERT INTO ai_jobs(user_id, member_id, status, stage, pages_total, pages_done, payload, transcript, draft, error)
@@ -536,6 +583,15 @@ const routes = [
 
       const job = ctx.db.prepare('SELECT * FROM ai_jobs WHERE id = ?').get(Number(info.lastInsertRowid));
       const view = jobView(ctx.db, job);
+      log.info('ai_job_create', {
+        job_id: view.id,
+        member_id: memberId,
+        file_ids: fileIds.length,
+        needs_pages: described.filter((f) => f.needs_pages).length,
+        text_extracted: textExtracted.length,
+        status: view.status,
+        stage: view.stage,
+      });
       ctx.status = 201;
       return { id: view.id, status: view.status, stage: view.stage, pages_total: view.pages_total, files: view.files };
     },
@@ -553,9 +609,12 @@ const routes = [
       const b = await readJsonBig(ctx.req);
 
       // 图像通道开关：图片像素无法在服务端脱敏，用户可整体关闭（见文件头注释）
-      if (!provider.readConfig(ctx.db).send_images) {
+      const cfg = provider.readConfig(ctx.db);
+      if (!cfg.send_images) {
         throw new HttpError(400, '已禁用发送原件图像，请使用文本型 PDF 快路径或手工录入');
       }
+      // 无内置默认模型：未填识别模型直接 400，不建/不改任务状态，也不发请求
+      provider.ensureModel(cfg, 'transcribe_model');
 
       const fileId = toId(b.file_id);
       if (!fileId) throw new HttpError(400, 'file_id 非法');
@@ -574,6 +633,7 @@ const routes = [
 
       const session = sessionFor(ctx.db, job, payload);
       let text;
+      const t0 = Date.now();
       try {
         text = await transcribe.runGated(job.id, () => transcribe.transcribePage({
           db: ctx.db,
@@ -582,8 +642,17 @@ const routes = [
           context: target.row.original_name,
           session,
         }));
+        log.info('ai_page_transcribed', {
+          job_id: job.id, file_id: fileId, page, chars: String(text).length,
+          ms: Date.now() - t0, model: cfg.transcribe_model, status: 'ok',
+        });
       } catch (e) {
         markFailed(ctx.db, job.id, e);
+        log.error('ai_page_transcribe_failed', {
+          job_id: job.id, file_id: fileId, page, ms: Date.now() - t0,
+          model: cfg.transcribe_model, status: 'error',
+          reason: String((e && e.message) || e || '').slice(0, 300),
+        });
         throw e;
       }
 
@@ -619,16 +688,37 @@ const routes = [
       const session = sessionFor(ctx.db, job, payload);
       const dictionary = extract.loadDictionary(ctx.db);
       const cfg = provider.readConfig(ctx.db);
+      // 无内置默认模型：未填抽取模型直接 400，且赶在把任务置 running 之前，避免留下半成品状态
+      provider.ensureModel(cfg, 'extract_model');
 
       ctx.db.prepare("UPDATE ai_jobs SET stage = 'extract', status = 'running', error = '', updated_at = datetime('now','localtime') WHERE id = ?")
         .run(job.id);
 
       let out;
+      const t0 = Date.now();
       try {
         // 只发转录文本 + 字典，抽取段禁止看图（v2 §6.2）
         out = await extract.extractAndNormalize({ db: ctx.db, pages, dictionary, session });
+        const stats = out.stats || {};
+        log.info('ai_extract', {
+          job_id: job.id,
+          pages: pages.length,
+          prompt_chars: out.prompt_chars,
+          truncated: !!out.truncated,
+          items: out.items.length,
+          matched: stats.matched || 0,
+          span_ok: stats.span_ok || 0,
+          ms: Date.now() - t0,
+          model: cfg.extract_model,
+          status: 'ok',
+        });
       } catch (e) {
         markFailed(ctx.db, job.id, e);
+        log.error('ai_extract_failed', {
+          job_id: job.id, pages: pages.length, ms: Date.now() - t0,
+          model: cfg.extract_model, status: 'error',
+          reason: String((e && e.message) || e || '').slice(0, 300),
+        });
         throw e;
       }
 
@@ -659,6 +749,7 @@ const routes = [
     method: 'POST',
     path: '/api/ai/jobs/:id/commit',
     handler: async (ctx) => {
+      const t0 = Date.now();
       const job = loadJob(ctx.db, ctx.user, ctx.params.id);
       const b = await readJson(ctx.req);
       const draft = parseJson(job.draft, {});
@@ -690,12 +781,13 @@ const routes = [
 
       ctx.db.exec('BEGIN');
       try {
+        // E1：AI 入库一律默认「待核对」(verified=0)；请求体里的 verified 一律忽略，不接受前端覆盖
         const info = ctx.db.prepare(`INSERT INTO records(member_id, category, title, visit_date, hospital, doctor, chief_complaint,
             findings, diagnosis, treatment, notes, next_visit_date, department, exam_item, source, ai_confidence, verified)
           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
           .run(memberId, record.category, record.title, record.visit_date, record.hospital, record.doctor, record.chief_complaint,
             record.findings, record.diagnosis, record.treatment, record.notes, record.next_visit_date, record.department,
-            record.exam_item, 'ai', aiConfidence, 1);
+            record.exam_item, 'ai', aiConfidence, 0);
         const recordId = Number(info.lastInsertRowid);
 
         const itemIds = [];
@@ -752,6 +844,15 @@ const routes = [
           .run(JSON.stringify(newDraft), job.id);
 
         ctx.db.exec('COMMIT');
+        log.info('ai_commit', {
+          job_id: job.id,
+          record_id: recordId,
+          items: itemIds.length,
+          confirmed: confirmedCount,
+          cost: costId ? 1 : 0,
+          files: attachIds.length,
+          ms: Date.now() - t0,
+        });
         ctx.status = 201;
         return {
           ok: true,
@@ -810,6 +911,8 @@ const routes = [
 
       const cfg = provider.readConfig(ctx.db);
       if (!provider.isConfigured(cfg)) throw new HttpError(400, '尚未配置 AI 服务');
+      // 无内置默认模型：未填问诊模型直接 400（赶在建会话之前，SSE 分支也能正常回 JSON 错误）
+      provider.ensureModel(cfg, 'consult_model');
 
       let chat;
       const chatId = toId(b.chat_id);
@@ -824,8 +927,10 @@ const routes = [
         acl.requireRead(ctx.db, ctx.user, { member_id: memberId });
         if (!ctx.db.prepare('SELECT 1 FROM members WHERE id = ?').get(memberId)) throw new HttpError(404, NOT_FOUND);
         const recordIds = resolveConsultRecords(ctx.db, ctx.user, memberId, b.record_ids);
-        const info = ctx.db.prepare("INSERT INTO ai_chats(member_id, title, record_ids, kind) VALUES(?, ?, ?, 'chat')")
-          .run(memberId, question.slice(0, 30), JSON.stringify(recordIds));
+        // record_id：从病历页发起问诊时的来源绑定（可空，不影响 record_ids 预选语义）
+        const bindRecordId = resolveConsultBindRecord(ctx.db, ctx.user, memberId, b.record_id);
+        const info = ctx.db.prepare("INSERT INTO ai_chats(member_id, title, record_ids, record_id, kind) VALUES(?, ?, ?, ?, 'chat')")
+          .run(memberId, question.slice(0, 30), JSON.stringify(recordIds), bindRecordId);
         chat = ctx.db.prepare('SELECT * FROM ai_chats WHERE id = ?').get(Number(info.lastInsertRowid));
       }
       // 本次新建的会话若最终没落任何消息（模型失败），不留在列表里
@@ -861,6 +966,7 @@ const routes = [
         }
         return {
           chat_id: chat.id,
+          record_id: chat.record_id ?? null,
           reply,
           message_id: messageId,
           context_truncated: ctxInfo.truncated,
@@ -881,7 +987,7 @@ const routes = [
         if (res.writableEnded) return;
         try { res.write(`data: ${JSON.stringify(obj)}\n\n`); } catch { /* 连接已断 */ }
       };
-      send({ chat_id: chat.id, context_truncated: ctxInfo.truncated, context_chars: ctxInfo.chars });
+      send({ chat_id: chat.id, record_id: chat.record_id ?? null, context_truncated: ctxInfo.truncated, context_chars: ctxInfo.chars });
 
       let closed = false;
       const ctrl = new AbortController();
@@ -937,7 +1043,8 @@ const routes = [
         FROM ai_chats c JOIN members m ON m.id = c.member_id
         WHERE ${where.join(' AND ')}
         ORDER BY c.updated_at DESC, c.id DESC LIMIT 200`).all(...args);
-      return rows.map((c) => ({ ...c, record_ids: parseIdList(c.record_ids) }));
+      // record_id = 会话的来源病历（可空）；record_ids = 上下文预选数组，两者语义独立
+      return rows.map((c) => ({ ...c, record_ids: parseIdList(c.record_ids), record_id: c.record_id ?? null }));
     },
   },
   {
@@ -955,7 +1062,8 @@ const routes = [
       const records = ids.length
         ? ctx.db.prepare(`SELECT id, title, visit_date, category FROM records WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids)
         : [];
-      return { chat: { ...chat, record_ids: ids }, messages, records };
+      // record_id = 来源病历（可空，随病历删除变 NULL）；record_ids = 上下文预选数组
+      return { chat: { ...chat, record_ids: ids, record_id: chat.record_id ?? null }, messages, records };
     },
   },
   {

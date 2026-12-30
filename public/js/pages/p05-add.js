@@ -9,14 +9,15 @@
  *   - 队列卡外框 [1056,125,360,751] 恒定；队列区固定 3 槽（272px），「下一步」按钮钉在 y=442。
  *     队列空态渲染 3 个槽位占位块 + 2 条空轨道（主对话裁定：UI 空态设计，非假数据）；
  *     有文件时槽位被真实队列项替换，几何完全一致。
- *   - 上传走 createUploadQueue 的 XHR 真实进度；AI 模式上传完成后调 ai.runRecognition，
- *     成功跳 #/verify/<jobId>；AI 未配置时 toastWarn 提示并保留队列，不跳转。
+ *   - 上传走 createUploadQueue 的 XHR 真实进度；AI 模式上传完成后建 job 并调 ai.resumeRecognition，
+ *     成功跳 #/verify/<jobId>；中断保留队列与 jobId，可「继续识别」续传。
  */
 import { el } from '../env.js';
 import { loadPageCss, pageCssFor } from '../css.js';
 import { members as membersApi, ai as aiApi } from '../api.js';
 import { createUploadQueue } from '../components/upload-queue.js';
-import { runRecognition } from '../ai.js';
+import { createJob, resumeRecognition, getJob } from '../ai.js';
+import { openManualRecordModal } from '../components/manual-record-form.js';
 import { toastWarn } from '../components/toast.js';
 import { bytes as fmtBytes } from '../format.js';
 
@@ -56,6 +57,7 @@ export async function render(ctx) {
   };
   let uploading = false;
   let jobId = null;
+  let jobMeta = null;
   const uploader = createUploadQueue({});
 
   const root = el('div', { class: 'p05' });
@@ -111,7 +113,7 @@ export async function render(ctx) {
   const dropzone = el('div', { class: 'p05-drop', role: 'button', tabindex: '0', 'aria-label': '选择或拖拽文件上传' }, [
     el('span', { class: 'p05-upi', 'aria-hidden': 'true' }, [el('span', { class: 'p05-upi__box', html: UP_SVG })]),
     el('span', { class: 'p05-drop__t', text: '拖拽文件到此处，或点击选择' }),
-    el('span', { class: 'p05-drop__s', text: '支持 PDF（含扫描件）、JPG/PNG/HEIC 照片，单个 ≤ 200MB' }),
+    el('span', { class: 'p05-drop__s', text: '支持 PDF（含扫描件）、JPG/PNG/WEBP 照片，单个 ≤ 200MB' }),
     pickBtn,
     fileInput,
   ]);
@@ -159,16 +161,26 @@ export async function render(ctx) {
 
   root.appendChild(dropzone);
 
+  /* ---------------- 下一步按钮（队列区引用，先声明供模式卡同步文案） ---------------- */
+  const nextBtn = el('button', { class: 'p05-next', type: 'button' }, [
+    el('span', { text: '下一步：核对识别结果' }),
+  ]);
+  const nextLabel = nextBtn.querySelector('span');
+  function setNextLabel(text) { nextLabel.textContent = text; }
+  function syncNextLabel() {
+    setNextLabel(state.mode === 'man' ? '填写病历信息' : '下一步：核对识别结果');
+  }
+
   /* ---------------- 底部模式卡 [264,813,382,63] / [658,813,382,63] ---------------- */
   const aiTitle = el('span', { class: 'p05-mode__t', text: 'AI 智能识别（推荐）' });
   const manTitle = el('span', { class: 'p05-mode__t', text: '手工录入' });
   const aiCard = el('button', { class: 'p05-mode__card p05-mode__card--ai', type: 'button' }, [
     aiTitle,
-    el('span', { class: 'p05-mode__s', text: '整份阅读并转录，自动生成结构化病历、指标与费用草稿' }),
+    el('span', { class: 'p05-mode__s', text: '转录生成病历·指标·费用' }),
   ]);
   const manCard = el('button', { class: 'p05-mode__card p05-mode__card--man', type: 'button' }, [
     manTitle,
-    el('span', { class: 'p05-mode__s', text: '直接填写病历信息并上传附件（视频等无法识别的文件）' }),
+    el('span', { class: 'p05-mode__s', text: '手工填表，视频等也可上传' }),
   ]);
   aiCard.addEventListener('click', () => { state.mode = 'ai'; paintChips(); paintModeCards(); });
   manCard.addEventListener('click', () => { state.mode = 'man'; paintChips(); paintModeCards(); });
@@ -181,6 +193,7 @@ export async function render(ctx) {
     manCard.classList.toggle('is-idle', aiOn);
     aiTitle.classList.toggle('is-on', aiOn);
     manTitle.classList.toggle('is-on', !aiOn);
+    syncNextLabel();
   }
   paintModeCards();
 
@@ -190,18 +203,27 @@ export async function render(ctx) {
   const queueCount = el('span', { class: 'p05-queue__t', text: '本次上传队列（0）' });
   const clearBtn = el('button', { class: 'p05-queue__clear', type: 'button' }, [el('span', { text: '清空' })]);
   const qList = el('div', { class: 'p05-ql' });
-  const nextBtn = el('button', { class: 'p05-next', type: 'button' }, [
-    el('span', { text: '下一步：核对识别结果' }),
-  ]);
 
   clearBtn.addEventListener('click', () => {
     if (uploading) { toastWarn('上传进行中，请稍候'); return; }
     state.items = [];
     jobId = null;
+    jobMeta = null;
+    syncNextLabel();
     renderQueue();
   });
 
-  nextBtn.addEventListener('click', () => {
+  nextBtn.addEventListener('click', async () => {
+    if (state.mode === 'man') {
+      const failed = state.items.filter((it) => it.state === 'error');
+      if (failed.length) { toastWarn('有文件上传失败，请移除后重试'); return; }
+      const busyItems = state.items.filter((it) => ['pending', 'uploading', 'recognizing'].includes(it.state));
+      if (uploading || busyItems.length) { toastWarn('上传进行中，请稍候'); return; }
+      if (!state.memberId) { toastWarn('请先选择归档成员'); return; }
+      const fileIds = state.items.filter((it) => it.result).map((it) => Number(it.result.id));
+      await openManualRecordModal({ memberId: state.memberId, fileIds, navigate: ctx.navigate });
+      return;
+    }
     if (!state.items.length) { toastWarn('请先选择要上传的文件'); return; }
     const failed = state.items.filter((it) => it.state === 'error');
     if (failed.length) { toastWarn('有文件上传失败，请移除后重试'); return; }
@@ -209,9 +231,29 @@ export async function render(ctx) {
       toastWarn('AI 识别未配置：文件已保留在队列中，请先在「设置」中配置 AI');
       return;
     }
-    if (jobId) { ctx.navigate(`#/verify/${jobId}`); return; }
-    const pending = state.items.filter((it) => it.state === 'pending' || it.state === 'uploading' || it.state === 'recognizing');
+    if (jobId) {
+      nextBtn.disabled = true;
+      try {
+        const fresh = await getJob(jobId);
+        jobMeta = fresh;
+        if (fresh.stage !== 'ready') {
+          await resumeRecognition(jobId, {});
+        }
+        ctx.navigate(`#/verify/${jobId}`);
+      } catch (e) {
+        toastWarn(`继续识别失败：${(e && e.message) || '未知错误'}`);
+        nextBtn.disabled = false;
+      }
+      return;
+    }
+    const pending = state.items.filter((it) => it.state === 'pending' || it.state === 'uploading' || it.state === 'recognizing' || it.state === 'partial');
     if (pending.length) { toastWarn('上传/识别尚未完成，请稍候'); return; }
+    if (!jobId) {
+      // 文件已上传但 job 未建成：重新建 job + 续传（等价重试）
+      nextBtn.disabled = true;
+      await maybeRecognize();
+      return;
+    }
     toastWarn('当前批次没有可核对的识别结果');
   });
 
@@ -238,6 +280,7 @@ export async function render(ctx) {
     if (it.state === 'pending') return { text: '排队中', tone: 'faint' };
     if (it.state === 'uploading') return { text: `上传中 ${Math.round((it.progress || 0) * 100)}%`, tone: 'brand' };
     if (it.state === 'recognizing') return { text: '识别中', tone: 'brand' };
+    if (it.state === 'partial') return { text: it.errorText || '部分完成', tone: 'warn' };
     if (it.state === 'error') return { text: it.errorText || '上传失败', tone: 'danger' };
     return { text: '已完成 · 待核对', tone: 'warn' };
   }
@@ -316,22 +359,56 @@ export async function render(ctx) {
       toastWarn('AI 识别未配置：文件已上传并保留在队列中，可在「设置 → AI」配置后重试');
       return;
     }
+    const fileIds = ready.map((it) => Number(it.result.id));
     for (const it of ready) it.state = 'recognizing';
     renderQueue();
     try {
-      const job = await runRecognition({
-        memberId: state.memberId,
-        fileIds: ready.map((it) => Number(it.result.id)),
+      const created = await createJob(state.memberId, fileIds);
+      jobId = Number(created.id);
+      await resumeRecognition(jobId, {
+        onStage: (stage, info) => {
+          if (stage === 'transcribe:progress' && info) {
+            for (const it of ready) it.errorText = `已转录 ${info.done}/${info.total} 页`;
+            renderQueue();
+          }
+        },
       });
-      jobId = job && job.id ? Number(job.id) : null;
-      for (const it of ready) it.state = 'done';
-      renderQueue();
-      if (jobId) ctx.navigate(`#/verify/${jobId}`);
-      else toastWarn('识别任务未返回 jobId，已保留在队列中');
+      const fresh = await getJob(jobId);
+      jobMeta = fresh;
+      if (fresh.stage === 'ready') {
+        for (const it of ready) it.state = 'done';
+        renderQueue();
+        ctx.navigate(`#/verify/${jobId}`);
+      } else {
+        for (const it of ready) {
+          it.state = 'partial';
+          it.errorText = `已转录 ${Number(fresh.pages_done) || 0}/${Number(fresh.pages_total) || 0} 页`;
+        }
+        renderQueue();
+        setNextLabel('继续识别');
+        nextBtn.disabled = false;
+      }
     } catch (e) {
-      for (const it of ready) it.state = 'done';
+      const msg = (e && e.message) || '未知错误';
+      if (!jobId) {
+        // 建 job 失败：已上传项保持 done 态，可由「下一步」重新建 job + 续传
+        for (const it of ready) {
+          it.state = 'done';
+          it.errorText = `识别中断（${msg}）`;
+        }
+        renderQueue();
+        nextBtn.disabled = false;
+        toastWarn(`AI 任务创建失败：${msg}`);
+        return;
+      }
+      for (const it of ready) {
+        it.state = 'partial';
+        it.errorText = `识别中断（${msg}）`;
+      }
       renderQueue();
-      toastWarn(`AI 识别失败：${(e && e.message) || '未知错误'}`);
+      setNextLabel('继续识别');
+      nextBtn.disabled = false;
+      toastWarn(`AI 识别中断：${msg}`);
     }
   }
 

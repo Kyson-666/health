@@ -316,6 +316,23 @@
   height: 24px;
 }
 
+.p09-relate {
+  position: absolute;
+  left: 801px;
+  top: 10px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--brand-soft);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--brand-dark);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .p09-empty {
   position: absolute;
   left: 0;
@@ -351,3 +368,24 @@
 }
 
 .p09-more__btn:hover { text-decoration: underline; }
+
+/* ---------------- 归一 / 新建字典项弹窗（挂 document.body，不入门禁几何） ---------------- */
+
+.p09-form { display: flex; flex-direction: column; gap: 10px; }
+
+/* 「匹配字典指标」下拉 + 「+ 新建」同行；下拉吃满剩余宽度，按钮 ghost 与主按钮「归一」区分 */
+.p09-indrow { display: flex; align-items: center; gap: 8px; }
+.p09-indrow > .fh-select { flex: 1 1 auto; min-width: 0; }
+.p09-newind {
+  flex: 0 0 auto;
+  height: 42px;
+  padding: 0 12px;
+  border-color: var(--border);
+  color: var(--text-secondary);
+  font-size: var(--fs-12);
+}
+
+/* 二级弹窗（新建字典项）：字段纵向 10px，单位 / 分组两列 */
+.p09-dform { display: flex; flex-direction: column; gap: 10px; }
+.p09-dform__row { display: flex; gap: 12px; }
+.p09-dform__row > .fh-field { flex: 1 1 0; min-width: 0; }

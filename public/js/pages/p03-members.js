@@ -10,6 +10,8 @@
  *   - 底部保单条：policies 总数 + reminders.counts.policy_expiring。
  *
  * 热区：「添加成员」[1312,87.5,104,36] 是 action 型 → 打开成员表单弹窗，提交后刷新列表，不跳路由。
+ * 删除成员：仅 owner（canDeleteMember）在成员卡右上角渲染「删除」→ openDeleteMemberModal（输入姓名确认）；
+ *          成功后刷新列表。删除按钮挂在 <a> 卡片内，preventDefault + stopPropagation 保证不触发跳转（同 P09 归一按钮写法）。
  */
 import { el } from '../env.js';
 import { loadPageCss, pageCssFor } from '../css.js';
@@ -133,6 +135,91 @@ export function openMemberModal(ctx, member, onDone) {
   return modal;
 }
 
+/* ------------------------------ 删除成员弹窗 ------------------------------ */
+
+/**
+ * 删除成员（P03 / P04 / m-member / m-members 四处共用）。
+ * 后端 DELETE /api/members/:id = acl.requireCap('manage_members') → **仅 owner**（admin 也会 403），
+ * 所以入口只在 role === 'owner' 时渲染（见 canDeleteMember），不让用户点了才吃 403。
+ * 级联（src/routes/members.js 已核实）：records / lab_results / costs / insurance_policies 外键 CASCADE；
+ * files 行显式删除并 **从磁盘 unlink 原件**（与「删病历」不同，附件原件不保留）；FTS 清理 + 审计。
+ * confirmModal 不支持输入确认，故用 openModal 自建「输入成员姓名」门槛。
+ * @param {{id:number|string, name?:string}} member
+ * @param {Function} [onDone] 删除成功后的回调（刷新列表 / 跳转）
+ * @param {{records?:number, labs?:number, costs?:number, policies?:number, files?:number}} [stats] 已知数量（有值才写进文案）
+ */
+export async function openDeleteMemberModal(member, onDone, stats = {}) {
+  // P04 / m-member / m-members 不加载本页 CSS，这里补一次（loadPageCss 幂等，失败不影响功能）
+  await loadPageCss(pageCssFor('p03-members'));
+  const name = String((member && member.name) || '未命名成员');
+  const lines = [
+    `将永久删除成员「${name}」及其名下全部档案：`,
+    stats.records !== undefined ? `· 病历 ${stats.records} 条（含其下指标）` : '· 全部病历与其下指标',
+    stats.costs !== undefined || stats.policies !== undefined
+      ? `· 费用 ${stats.costs ?? 0} 笔 · 保单 ${stats.policies ?? 0} 份`
+      : '· 全部费用记录与保险文件',
+    stats.files !== undefined ? `· 附件 ${stats.files} 个（原件从磁盘物理删除）` : '· 全部附件（原件从磁盘物理删除）',
+    '附件原件会一并从磁盘删除，不保留、不可恢复。',
+  ];
+  const note = el('div', { class: 'p03-delnote' }, lines.map((t) => el('div', { class: 'p03-delnote__l', text: t })));
+  const nameIn = el('input', {
+    class: 'fh-input', name: 'confirm_name', type: 'text', autocomplete: 'off',
+    placeholder: `输入成员姓名「${name}」以确认`,
+  });
+  const err = el('div', { class: 'fh-error', text: '' });
+  const body = el('div', { class: 'p03-form' }, [
+    note,
+    el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '姓名确认' }), nameIn]),
+    err,
+  ]);
+
+  const ok = el('button', { class: 'fh-btn fh-btn--danger', type: 'button', text: '删除成员' });
+  const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
+  const modal = openModal({
+    title: '删除成员', body, width: 420,
+    foot: el('div', { style: { display: 'contents' } }, [cancel, ok]),
+  });
+  cancel.addEventListener('click', () => modal.close('cancel'));
+
+  let busy = false;
+  const syncEnabled = () => { ok.disabled = busy || String(nameIn.value || '').trim() !== name; };
+  nameIn.addEventListener('input', () => { if (!busy) err.textContent = ''; syncEnabled(); });
+  syncEnabled();
+
+  const submit = async () => {
+    if (busy) return;
+    if (String(nameIn.value || '').trim() !== name) {
+      err.textContent = `请输入成员姓名「${name}」`;
+      nameIn.focus();
+      return;
+    }
+    busy = true;
+    ok.disabled = true;
+    err.textContent = '';
+    try {
+      await membersApi.remove(member.id);
+      modal.close('ok');
+      toastOk('成员已删除');
+      if (typeof onDone === 'function') await onDone();
+    } catch (e) {
+      // 失败不静默：错误显示在弹窗内，弹窗保持打开
+      console.warn('[p03] 删除成员失败：', e && e.message);
+      err.textContent = (e && e.message) || '删除失败';
+      busy = false;
+      syncEnabled();
+    }
+  };
+  ok.addEventListener('click', submit);
+  nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+  return modal;
+}
+
+/** 是否渲染「删除成员」入口：仅 owner（后端 manage_members 不放 admin） */
+export function canDeleteMember(ctx) {
+  const role = (ctx && (ctx.role || (ctx.user && ctx.user.role))) || '';
+  return role === 'owner';
+}
+
 /* ------------------------------ 页面 ------------------------------ */
 
 /**
@@ -172,6 +259,7 @@ export async function render(ctx) {
     ]));
 
     /* ---------- 成员网格 [264,142, ...] 4×270 + gap 16（右侧余 24） ---------- */
+    const canDel = canDeleteMember(ctx);
     const grid = el('div', { class: 'p03-grid' });
     memberList.forEach((m, i) => {
       const s = sums[i];
@@ -193,6 +281,19 @@ export async function render(ctx) {
         ]),
       ]);
       grid.appendChild(card);
+      if (canDel) {
+        const delBtn = el('button', { class: 'p03-card__del', type: 'button', text: '删除', title: '删除成员' });
+        delBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openDeleteMemberModal(m, paint, {
+            records: Number(m.record_count) || 0,
+            files: Number(m.file_count) || 0,
+          });
+        });
+        // 卡片本身是 <a>（跳详情），按钮挂在卡内并用 preventDefault + stopPropagation 拦住导航
+        card.appendChild(delBtn);
+      }
     });
     if (!memberList.length) grid.appendChild(el('div', { class: 'p03-empty', text: '还没有家庭成员，点击右上角「添加成员」开始' }));
     root.appendChild(grid);

@@ -7,7 +7,8 @@
  *     5 个 fld y135/177/219/261/303（步进 42，h32）：label 12px muted @280 + input 622×32 r6 bg-subtle @422
  *     （服务商 / 接口地址 / 识别模型（视觉）/ 问诊模型（文本）/ API Key 密码框，可输入替换与清除）；
  *     脱敏开关行 [280,345,764,40] r8 bg-head（BIG）：toggle 36×20 @292,355 + 文案 11px @338,359。
- *   - 左字典卡 [264,413,796,463] r10（BIG）：head y427 + 「+ 添加指标」73×28 r6 brand @971；
+ *   - 左字典卡 [264,413,796,463] r10（BIG）：head y427 + 「+ 添加指标」73×28 r6 brand @971
+ *     （写入口含行内编辑/删除按角色隐藏：后端 manage_ai_indicators = owner/admin，同 p09）；
  *     thead [280,465,764,30] bg-head（BIG）；行 h34（tr 无 bg 不入门禁）+ 列表内部纵向滚动。
  *   - 右三卡：备份 340×181 @1076,85、安全 340×155 @1076,280、关于 340×427 @1076,449（bg-head），全 BIG。
  *     备份卡：一键完整备份（ZIP）308×38 r8 brand @1092,128 + 说明 + 导出 JSON / CSV。
@@ -23,7 +24,7 @@ import { loadPageCss, pageCssFor } from '../css.js';
 import {
   ai as aiApi, settings as settingsApi, indicators as indicatorsApi,
   users as usersApi, files as filesApi, costs as costsApi,
-  backup as backupApi, exportData, downloadBlob,
+  backup as backupApi, exportData, downloadBlob, auth as authApi,
 } from '../api.js';
 import { openModal, confirmModal } from '../components/modal.js';
 import { toastOk, toastError, toastWarn } from '../components/toast.js';
@@ -54,6 +55,15 @@ export async function render(ctx) {
   await loadPageCss(pageCssFor('p17-settings'));
 
   const root = el('div', { class: 'p17' });
+
+  /**
+   * 指标字典写入口可见性：后端 POST/PUT/DELETE /api/indicators 均为
+   * acl.requireCap('manage_ai_indicators')（src/routes/lab.js:270/304/323，仅 owner / admin），
+   * 非授权角色隐藏「+ 添加指标」与行内「编辑 / 删除」，口径同 p09-indicators.js canManageIndicators。
+   */
+  const role = (ctx && (ctx.role || (ctx.user && ctx.user.role))) || '';
+  const canManageIndicators = role === 'owner' || role === 'admin';
+
   const state = {
     cfg: null,
     cfgError: '',
@@ -73,11 +83,16 @@ export async function render(ctx) {
   /* ---------------- 数据 ---------------- */
 
   async function loadAll() {
+    // 必然 403 的请求不发（消除浏览器资源错误日志；行为与 catch 降级完全一致）：
+    //   GET /api/ai/config = manage_ai_indicators（src/routes/ai.js:459，仅 owner/admin，同 canManageIndicators）
+    //   GET /api.users     = manage_users（src/routes/users.js:28，仅 owner）
     const [cfgR, stR, indR, usrR, fileR, costR] = await Promise.all([
-      aiApi.config().then((r) => ({ ok: true, r })).catch((e) => ({ ok: false, e })),
+      canManageIndicators
+        ? aiApi.config().then((r) => ({ ok: true, r })).catch((e) => ({ ok: false, e }))
+        : Promise.resolve({ ok: false, quiet: true, e: { message: '仅 owner / admin 可查看 AI 配置' } }),
       settingsApi.get().catch(() => ({ settings: {} })),
       indicatorsApi.list().catch(() => []),
-      usersApi.list().catch(() => null),
+      role === 'owner' ? usersApi.list().catch(() => null) : Promise.resolve(null),
       filesApi.list({ limit: 1000 }).catch(() => []),
       costsApi.list({ limit: 1000 }).catch(() => []),
     ]);
@@ -85,7 +100,7 @@ export async function render(ctx) {
     else {
       state.cfg = null;
       state.cfgError = (cfgR.e && cfgR.e.message) || '无法读取 AI 配置';
-      console.warn('[p17] ai/config 失败：', state.cfgError);
+      if (!cfgR.quiet) console.warn('[p17] ai/config 失败：', state.cfgError);
     }
     state.settings = (stR && stR.settings) || {};
     state.indicators = Array.isArray(indR) ? indR : [];
@@ -239,6 +254,61 @@ export async function render(ctx) {
     }
   }
 
+  /* ---------------- 修改密码 ---------------- */
+
+  function openPasswordModal() {
+    const oldIn = el('input', { class: 'fh-input', type: 'password', autocomplete: 'current-password', placeholder: '当前密码' });
+    const newIn = el('input', { class: 'fh-input', type: 'password', autocomplete: 'new-password', placeholder: '新密码（8-128 位）' });
+    const confIn = el('input', { class: 'fh-input', type: 'password', autocomplete: 'new-password', placeholder: '确认新密码' });
+    const err = el('div', { class: 'fh-error', text: '' });
+
+    const body = el('div', { class: 'p17-form' }, [
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '当前密码' }), oldIn]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '新密码' }), newIn]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '确认新密码' }), confIn]),
+      err,
+    ]);
+
+    const ok = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '保存' });
+    const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
+    const modal = openModal({
+      title: '修改密码',
+      body,
+      width: 420,
+      foot: el('div', { style: { display: 'contents' } }, [cancel, ok]),
+    });
+    cancel.addEventListener('click', () => modal.close('cancel'));
+
+    let busy = false;
+    const submit = async () => {
+      if (busy) return;
+      const old = String(oldIn.value || '');
+      const next = String(newIn.value || '');
+      const conf = String(confIn.value || '');
+      if (!old) { err.textContent = '请输入当前密码'; oldIn.focus(); return; }
+      if (next.length < 8) { err.textContent = '新密码至少 8 位'; newIn.focus(); return; }
+      if (next.length > 128) { err.textContent = '新密码不能超过 128 位'; newIn.focus(); return; }
+      if (next !== conf) { err.textContent = '两次输入的密码不一致'; confIn.focus(); return; }
+      busy = true;
+      ok.disabled = true;
+      err.textContent = '';
+      try {
+        await authApi.changePassword(old, next);
+        modal.close('ok');
+        toastOk('密码已修改');
+        oldIn.value = '';
+        newIn.value = '';
+        confIn.value = '';
+      } catch (e) {
+        err.textContent = (e && e.message) || '修改失败';
+        ok.disabled = false;
+        busy = false;
+      }
+    };
+    ok.addEventListener('click', submit);
+    body.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+  }
+
   /* ---------------- 备份 / 导出 ---------------- */
 
   async function doBackup(btn, labelEl) {
@@ -375,7 +445,8 @@ export async function render(ctx) {
     addBtn.addEventListener('click', () => openIndicatorModal(null));
     card.appendChild(el('div', { class: 'p17-head p17-head--dict' }, [
       el('div', { class: 'p17-head__t', text: `指标字典（内置 ${inds.length} 项 · 自定义 0 项）` }),
-      addBtn,
+      // 仅 owner / admin 可见（后端 manage_ai_indicators）；其它角色隐藏入口，点了必 403
+      canManageIndicators ? addBtn : null,
     ]));
 
     /* thead [280,465,764,30] bg-head（BIG） */
@@ -388,6 +459,8 @@ export async function render(ctx) {
     ];
     const thead = el('div', { class: 'p17-thead' });
     for (const c of cols) {
+      // 非 owner/admin 隐藏「操作」列头（行内按钮同口径隐藏，见下）
+      if (c.label === '操作' && !canManageIndicators) continue;
       thead.appendChild(el('span', { class: 'p17-th', style: { left: `${c.left}px` }, text: c.label }));
     }
     card.appendChild(thead);
@@ -397,16 +470,21 @@ export async function render(ctx) {
     for (const it of inds) {
       const aliases = parseAliases(it.aliases);
       const aliasText = aliases.length ? `${aliases.slice(0, 3).join(', ')}${aliases.length > 3 ? ' …' : ''}` : DASH;
-      const editBtn = el('button', { class: 'p17-act', type: 'button', text: '编辑' });
-      editBtn.addEventListener('click', () => openIndicatorModal(it));
-      const delBtn = el('button', { class: 'p17-act p17-act--del', type: 'button', text: '删除' });
-      delBtn.addEventListener('click', () => { removeIndicator(it); });
+      const actCells = [];
+      if (canManageIndicators) {
+        // 仅 owner / admin 渲染「编辑 / 删除」（后端 manage_ai_indicators）；其它角色隐藏入口，点了必 403
+        const editBtn = el('button', { class: 'p17-act', type: 'button', text: '编辑' });
+        editBtn.addEventListener('click', () => openIndicatorModal(it));
+        const delBtn = el('button', { class: 'p17-act p17-act--del', type: 'button', text: '删除' });
+        delBtn.addEventListener('click', () => { removeIndicator(it); });
+        actCells.push(editBtn, delBtn);
+      }
       rows.appendChild(el('div', { class: 'p17-tr' }, [
         el('span', { class: 'p17-td p17-td--name', text: it.name_std || DASH, title: it.name_std || '' }),
         el('span', { class: 'p17-td p17-td--alias', text: aliasText, title: aliases.join(', ') }),
         el('span', { class: 'p17-td p17-td--unit', text: it.unit_default || '' }),
         el('span', { class: 'p17-td p17-td--grp', text: it.grp || DASH, title: it.grp || '' }),
-        el('span', { class: 'p17-td p17-td--act' }, [editBtn, delBtn]),
+        el('span', { class: 'p17-td p17-td--act' }, actCells),
       ]));
     }
     if (!inds.length) rows.appendChild(el('div', { class: 'p17-empty', text: '指标字典为空' }));
@@ -449,7 +527,7 @@ export async function render(ctx) {
     const acctVal = n === null ? '管理 ›' : `${n} 个账号 · 管理 ›`;
 
     const rows = [
-      { k: '登录密码', v: '已设置（scrypt 加盐）' },
+      { k: '登录密码', action: true },
       { k: '账号与权限', v: acctVal, link: '#/settings/accounts' },
       { k: '登录失败锁定', v: '5 次失败锁定 15 分钟' },
       { k: 'HTTPS', v: FAILED_HTTPS_TEXT },
@@ -460,7 +538,11 @@ export async function render(ctx) {
       const row = el('div', { class: 'p17-secrow', style: { top: `${42 + i * 27}px` } }, [
         el('span', { class: 'p17-secrow__k', text: r.k }),
       ]);
-      if (r.link) {
+      if (r.action) {
+        const b = el('button', { class: 'p17-secrow__v p17-secrow__v--link', type: 'button', text: '修改 ›' });
+        b.addEventListener('click', openPasswordModal);
+        row.appendChild(b);
+      } else if (r.link) {
         const a = el('a', { class: 'p17-secrow__v p17-secrow__v--link', href: r.link, text: r.v });
         row.appendChild(a);
       } else {

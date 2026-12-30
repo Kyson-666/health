@@ -82,16 +82,19 @@ export async function render(ctx) {
 
     if (isPolicy) {
       const btn = el('button', { class: 'p16-btn p16-btn--policy', type: 'button', text: '查看保单' });
-      btn.addEventListener('click', () => goto('#/policies'));
+      btn.addEventListener('click', () => goto(`#/policies?policy_id=${item.id || ''}&member_id=${item.member_id || ''}`));
       row.appendChild(btn);
     } else {
       const btn = el('button', {
         class: `p16-btn p16-btn--ai p16-btn--${tone}`, type: 'button', text: '问 AI',
       });
-      btn.addEventListener('click', () => {
-        goto('#/consult');
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        goto(`#/consult?record_id=${item.id || ''}&member_id=${item.member_id || ''}`);
       });
       row.appendChild(btn);
+      row.addEventListener('click', () => goto(`#/records/${item.id}`));
+      row.style.cursor = 'pointer';
     }
     return row;
   }

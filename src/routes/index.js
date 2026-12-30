@@ -15,6 +15,17 @@ const config = require('../config');
 const dbLayer = require('../db');
 const { HttpError, sendJSON } = require('../http');
 const auth = require('../auth');
+const log = require('../log');
+
+/** 截断到 n 字符（错误信息 / 堆栈进日志前） */
+function truncateText(v, n) {
+  const s = String(v == null ? '' : v);
+  return s.length > n ? s.slice(0, n) : s;
+}
+
+function errMessage(e) {
+  return truncateText((e && e.message) || e, 300);
+}
 
 const MODULES = [
   require('./auth'),
@@ -105,6 +116,7 @@ function clientIp(req) {
  * @returns {Promise<boolean>} 是否已处理
  */
 async function handle(req, res, u) {
+  const t0 = Date.now();
   const matched = matchRoute(req.method, u.pathname);
   if (!matched) return false;
   const { route, params } = matched;
@@ -112,6 +124,7 @@ async function handle(req, res, u) {
 
   let session = null;
   try { session = auth.authenticate(db, req); } catch { session = null; }
+  req.fhvUser = session ? session.user : null;
   if (!route.public && !session) {
     sendJSON(res, 401, { error: '未登录或会话已过期' });
     return true;
@@ -143,14 +156,26 @@ async function handle(req, res, u) {
     const out = await route.handler(ctx);
     if (out !== undefined) sendJSON(res, ctx.status || 200, out);
   } catch (e) {
+    const base = {
+      method: req.method,
+      route: route.path,
+      status: e && Number.isInteger(e.status) ? e.status : 500,
+      ms: Date.now() - t0,
+      user_id: ctx.user ? ctx.user.id : null,
+      ip: ctx.ip,
+    };
     if (res.headersSent) {
+      log.warn('route_after_headers', { ...base, message: errMessage(e) });
       try { res.end(); } catch { /* 已结束 */ }
-      console.error('响应已发出后出错:', e);
       return true;
     }
     if (e instanceof HttpError) {
+      // 4xx 业务/参数类 → warn；5xx → error
+      if (e.status >= 500) log.error('route_error', { ...base, message: errMessage(e) });
+      else log.warn('route_warn', { ...base, message: errMessage(e) });
       sendJSON(res, e.status, { error: e.message });
     } else {
+      log.error('route_error', { ...base, message: errMessage(e), stack: truncateText(e && e.stack, 2000) });
       console.error('接口异常:', e);
       sendJSON(res, 500, { error: '服务器内部错误' });
     }

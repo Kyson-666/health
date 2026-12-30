@@ -10,8 +10,11 @@
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
 import { ai as aiApi } from '../../api.js';
+import { retryJob, resumeRecognition } from '../../ai.js';
 import { numTrim } from '../../format.js';
 import { toastOk, toastWarn, toastError } from '../../components/toast.js';
+// 阶段中文文案与句式与桌面 P06 同源（STAGES 值集合见 src/routes/ai.js:36），移动端不外露英文 stage
+import { STAGE_TEXT, STAGE_FALLBACK, stageLabel } from '../p06-verify.js';
 
 const DASH = '—';
 
@@ -135,23 +138,43 @@ export async function render(ctx) {
   const record = (draft.record && typeof draft.record === 'object' && !Array.isArray(draft.record)) ? draft.record : {};
   const cost = (draft.cost && typeof draft.cost === 'object' && !Array.isArray(draft.cost)) ? draft.cost : null;
 
+  function buildRetryBtn(label) {
+    const btn = el('button', { class: 'mvf-retry', type: 'button' }, [el('span', { text: label || '重试识别' })]);
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try {
+        await retryJob(jobId);
+        await resumeRecognition(jobId, {});
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      } catch (e) {
+        console.warn('[m-verify] 重试识别失败：', e && e.message);
+        toastError((e && e.message) || '重试识别失败');
+        btn.disabled = false;
+      }
+    });
+    return btn;
+  }
+
   if (draft.committed) {
     root.appendChild(errorPanel('该任务已确认入库', `识别结果已确认入库（病历 #${draft.record_id ?? DASH}），无需重复核对。`, hash));
     return root;
   }
   if (job.status === 'failed') {
     root.appendChild(errorPanel('识别失败', job.error || '识别任务执行失败，请返回「添加资料」重新上传。', hash));
+    root.appendChild(buildRetryBtn('重试识别'));
     return root;
   }
-  if (!items.length || !record.title || job.stage !== 'ready') {
-    const stageText = job.stage ? `${job.stage}（已完成 ${Number(job.pages_done) || 0}/${Number(job.pages_total) || 0} 页）` : '未知';
-    root.appendChild(errorPanel('尚未完成抽取', `该识别任务尚未产出可核对的抽取结果，当前阶段：${stageText}。`, hash));
+  if (job.stage !== 'ready' || !record.title) {
+    // 与桌面 p06 同句式（STAGE_TEXT 映射，不直接外露 job.stage 英文值）：「转录中 3/12 页，请稍候。」
+    root.appendChild(errorPanel('尚未完成抽取', `${stageLabel(job)}，请稍候。`, hash));
+    root.appendChild(buildRetryBtn('重试识别'));
     return root;
   }
 
   const files = Array.isArray(job.files) ? job.files : [];
-  const lowCount = items.filter((it) => it.needs_review || it.band === 'yellow' || it.band === 'red').length;
-  const highCount = items.filter((it) => rowTone(it) === 'white').length;
+  // 低置信计数口径与桌面 p06 一致：只算 needs_review（band 只影响行底色 / 徽标，不参与计数）
+  const lowCount = items.filter((it) => it.needs_review).length;
   const costCount = cost ? 1 : 0;
 
   /* ================= 头部 ================= */
@@ -184,24 +207,24 @@ export async function render(ctx) {
   root.appendChild(head);
 
   /* ================= 提醒条 ================= */
+  const zeroItems = items.length === 0;
+  // 与桌面 p06 状态条同句式短句（保留关键数字；两端一致）
   root.appendChild(el('div', {
     class: 'mvf-warn',
     'data-name': '提醒条',
-    text: `${lowCount} 项低置信，优先核对；点数值可定位原件`,
+    text: `已提取 ${items.length} 项指标 · ${costCount} 笔费用 · 低置信 ${lowCount}`,
   }));
 
-  /* ================= 指标 3 行 ================= */
+  /* ================= 指标行（折叠 3 行，可展开全部） ================= */
   const sorted = items.map((it, idx) => ({ it, idx }))
     .sort((a, b) => (TONE_ORDER[rowTone(a.it)] - TONE_ORDER[rowTone(b.it)]) || (a.idx - b.idx));
-  const shown = sorted.slice(0, 3);
-  const restCount = Math.max(0, items.length - shown.length);
-  const restHigh = Math.max(0, highCount - shown.filter((s) => rowTone(s.it) === 'white').length);
 
   const confirmed = new Set();
   const rowEls = [];
-  const rowsBox = el('div');
+  const rowsBox = el('div', { class: 'mvf-rows' });
   root.appendChild(rowsBox);
-  shown.forEach((entry, i) => {
+
+  function buildRow(entry) {
     const it = entry.it;
     const tone = rowTone(it);
     const page = Number(it.page);
@@ -214,11 +237,12 @@ export async function render(ctx) {
     const refText = String(it.ref_text || (typeof it.ref === 'string' ? it.ref : '') || '').trim();
     const flagDanger = it.flag === 'high' || it.flag === 'low';
 
+    const initialOn = confirmed.has(entry.idx);
     const row = el('button', {
       class: `mvf-row${tone === 'danger' ? ' mvf-row--danger' : (tone === 'warn' ? ' mvf-row--warn' : '')}`,
       type: 'button',
+      'aria-pressed': initialOn ? 'true' : 'false',
       'data-name': '指标行',
-      style: { top: `${132 + i * 63}px` },
     }, [
       el('span', { class: 'mvf-row__n', text: it.raw_name || it.std_name || it.indicator_name || `指标 ${entry.idx + 1}`, title: it.raw_name || '' }),
       el('span', { class: 'mvf-row__loc', text: tone === 'white' ? `${locText} · 高置信` : locText }),
@@ -233,22 +257,44 @@ export async function render(ctx) {
     }
     row.appendChild(el('span', { class: `mvf-row__v${flagDanger ? '' : ' is-normal'}`, text: `${value}${unit}` }));
     if (refText) row.appendChild(el('span', { class: 'mvf-row__r', text: `参考 ${refText}` }));
-    const okDot = el('span', { class: 'mvf-row__ok' });
+    const okDot = el('span', { class: `mvf-row__ok${initialOn ? ' is-on' : ''}` });
     row.appendChild(okDot);
     row.addEventListener('click', () => {
       if (confirmed.has(entry.idx)) { confirmed.delete(entry.idx); okDot.classList.remove('is-on'); }
       else { confirmed.add(entry.idx); okDot.classList.add('is-on'); }
       refreshCommitText();
     });
-    rowEls.push({ entry, okDot });
-    rowsBox.appendChild(row);
-  });
+    return { row, okDot };
+  }
 
+  let rowsOpen = false;
+  function renderRows() {
+    rowsBox.textContent = '';
+    rowEls.length = 0;
+    if (zeroItems) {
+      rowsBox.appendChild(el('div', { class: 'mvf-indempty', text: '未识别到指标' }));
+      return;
+    }
+    const view = rowsOpen ? sorted : sorted.slice(0, 3);
+    view.forEach((entry, i) => {
+      const { row, okDot } = buildRow(entry);
+      if (!rowsOpen) row.style.top = `${132 + i * 63}px`;
+      rowsBox.appendChild(row);
+      rowEls.push({ entry, okDot });
+    });
+  }
+  renderRows();
+
+  const restCount = Math.max(0, sorted.length - 3);
   if (restCount > 0) {
-    root.appendChild(el('div', {
-      class: 'mvf-more',
-      text: `… 其余 ${restCount} 项（${restHigh} 项高置信）`,
-    }));
+    const moreBtn = el('button', { class: 'mvf-more mvf-more--btn', type: 'button' }, [el('span', { text: `展开全部（${items.length}）` })]);
+    moreBtn.addEventListener('click', () => {
+      rowsOpen = !rowsOpen;
+      rowsBox.classList.toggle('is-open', rowsOpen);
+      moreBtn.querySelector('span').textContent = rowsOpen ? '收起列表' : `展开全部（${items.length}）`;
+      renderRows();
+    });
+    root.appendChild(moreBtn);
   }
 
   /* ================= 其它两个 tab 的面板 ================= */
@@ -309,7 +355,8 @@ export async function render(ctx) {
   root.appendChild(foot);
   const footMsg = el('div', { class: 'mvf-kv', style: { margin: '0 14px', padding: '0' } }, [
     el('span', { class: 'mvf-kv__k', text: '任务' }),
-    el('span', { class: 'mvf-kv__v', text: `#${job.id} · ${job.stage} · 共 ${Number(job.pages_total) || 0} 页` }),
+    // 阶段走 STAGE_TEXT 中文映射（同桌面 P06），不外露 job.stage 英文值
+    el('span', { class: 'mvf-kv__v', text: `#${job.id} · ${STAGE_TEXT[job.stage] || STAGE_FALLBACK} · 共 ${Number(job.pages_total) || 0} 页` }),
   ]);
   foot.appendChild(footMsg);
 

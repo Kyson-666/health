@@ -265,3 +265,48 @@ test('更早版本上游库（缺 findings / ai_chats.kind）升级后补列且�
   assert.equal(db.prepare('SELECT kind FROM ai_chats WHERE id=1').get().kind, 'chat');
   assert.equal(db.prepare('SELECT title FROM records WHERE id=1').get().title, '旧记录');
 });
+
+/* ---------------- v8：ai_chats.record_id（问诊会话 ← 来源病历强绑定） ---------------- */
+
+test('v8 ai_chats.record_id：旧库补列不丢数据、重放幂等、外键 SET NULL 生效', (t) => {
+  const db = openDb(tmpDb(t, 'fhv-v8-'));
+  t.after(() => db.close());
+
+  // 未升级的上游库（UPSTREAM_DDL 里没有 record_id）+ 既有会话数据
+  db.exec(UPSTREAM_DDL);
+  db.prepare("INSERT INTO members(id,name) VALUES(1,'张三')").run();
+  db.prepare("INSERT INTO records(id,member_id,title) VALUES(1,1,'胸部CT'),(2,1,'门诊')").run();
+  db.prepare("INSERT INTO ai_chats(id,member_id,title,record_ids,kind) VALUES(1,1,'旧会话','[1]','chat')").run();
+  assert.equal(columnExists(db, 'ai_chats', 'record_id'), false, '升级前不应存在 record_id');
+
+  runMigrations(db);
+
+  // 1) 列与索引就位，既有行拿到 NULL、原数据不变
+  assert.ok(MIGRATIONS.some((m) => m.version === 8), 'MIGRATIONS 应包含 v8');
+  assert.ok(columnExists(db, 'ai_chats', 'record_id'), 'v8 应补上 ai_chats.record_id');
+  assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_ai_chats_record'").get(), '索引 idx_ai_chats_record 应就位');
+  const upgraded = db.prepare('SELECT * FROM ai_chats WHERE id=1').get();
+  assert.equal(upgraded.record_id, null, '既有会话默认未绑定来源病历');
+  assert.equal(upgraded.title, '旧会话', '既有会话数据不得丢失');
+  assert.equal(upgraded.record_ids, '[1]', 'record_ids 预选数组语义不变');
+  assert.ok(db.prepare('SELECT 1 FROM schema_migrations WHERE version = 8').get(), 'schema_migrations 应记录已应用 v8');
+
+  // 2) 外键：合法值可写，不存在的病历被拒绝（口径与路由层 404 互为兜底）
+  db.prepare('UPDATE ai_chats SET record_id = 1 WHERE id = 1').run();
+  assert.equal(db.prepare('SELECT record_id FROM ai_chats WHERE id=1').get().record_id, 1);
+  assert.throws(() => db.prepare('UPDATE ai_chats SET record_id = 999 WHERE id = 1').run(), /FOREIGN KEY/);
+
+  // 3) 幂等：直接重放 v8（绕过版本表）不得报 duplicate column，也不得重复建索引
+  const v8 = MIGRATIONS.find((m) => m.version === 8);
+  assert.doesNotThrow(() => v8.up(db), 'v8 第二次执行应跳过 ADD COLUMN');
+  assert.doesNotThrow(() => v8.up(db), 'v8 第三次执行仍应无副作用');
+  assert.equal(db.prepare('PRAGMA table_info(ai_chats)').all().filter((c) => c.name === 'record_id').length, 1);
+
+  // 4) 病历删除 → record_id 置 NULL，会话与消息保留（ON DELETE SET NULL）
+  db.prepare("INSERT INTO ai_messages(id,chat_id,role,content) VALUES(1,1,'user','我最近咳嗽')").run();
+  db.exec('DELETE FROM records WHERE id = 1');
+  const after = db.prepare('SELECT * FROM ai_chats WHERE id = 1').get();
+  assert.equal(after.record_id, null, '病历删除后 record_id 应自动置 NULL');
+  assert.equal(after.title, '旧会话', '病历删除不得连带删除会话');
+  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM ai_messages WHERE chat_id=1').get().c, 1, '消息不得被连带删除');
+});

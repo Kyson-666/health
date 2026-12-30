@@ -336,6 +336,20 @@ function upSeedIndicators(db) {
   seedIndicators(db);
 }
 
+/* ------------------------------------------------------------------ */
+/* v8：问诊会话与病历的强绑定（ai_chats.record_id）                          */
+/*                                                                     */
+/* - record_id = 「该会话从哪份病历发起」的来源绑定，可空；与 record_ids       */
+/*   （上下文预选数组）语义独立，后者不变                                     */
+/* - ON DELETE SET NULL：病历删除时会话保留、来源置空（依赖 PRAGMA foreign_keys） */
+/* - ADD COLUMN 在 SQLite 里不是幂等的（重复执行报 duplicate column），        */
+/*   故必须走 addColumn 的 columnExists 前置判断；旧库升级不丢既有行（新列取 NULL） */
+/* ------------------------------------------------------------------ */
+function upConsultRecordBinding(db) {
+  addColumn(db, 'ai_chats', 'record_id', 'INTEGER REFERENCES records(id) ON DELETE SET NULL');
+  createIndex(db, 'idx_ai_chats_record', 'CREATE INDEX idx_ai_chats_record ON ai_chats(record_id);');
+}
+
 const MIGRATIONS = [
   { version: 1, name: 'upstream_base', up: upUpstreamBase },
   { version: 2, name: 'upstream_ext_columns', up: upUpstreamExt },
@@ -344,6 +358,7 @@ const MIGRATIONS = [
   { version: 5, name: 'clinical_indicators_lab_costs_policies', up: upClinical },
   { version: 6, name: 'docs_fts', up: upDocsFts },
   { version: 7, name: 'seed_indicators', up: upSeedIndicators },
+  { version: 8, name: 'ai_chats_record_binding', up: upConsultRecordBinding },
 ];
 
 function ensureMigrationsTable(db) {

@@ -5,14 +5,15 @@
  *      3 模式 chip @94/156/218,256；AI/手工两卡 358×52 @16,359/419；
  *      进度卡 358×47 @16,483 + 轨道 334×5 @28,515 + 填充 200×5 brand；上传按钮 358×46 @16,542。
  * 功能：选文件（拍照 / 相册 / PDF / 拖拽）→ createUploadQueue 真实进度上传 →
- *      AI 模式调 ai.runRecognition（AI 端点不可达时 toastWarn，保留队列不跳转）。
+ *      AI 模式建 job 后调 resumeRecognition 续传；失败保留 jobId/文件，按钮转「继续识别/重试识别」。
  *      进度条初始宽度按基线 200px（未开始时的占位），上传中按真实 ratio 更新。
  */
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
 import { members as membersApi } from '../../api.js';
 import { createUploadQueue } from '../../components/upload-queue.js';
-import { runRecognition } from '../../ai.js';
+import { createJob, resumeRecognition, getJob } from '../../ai.js';
+import { openManualRecordModal } from '../../components/manual-record-form.js';
 import { toastOk, toastWarn, toastError } from '../../components/toast.js';
 
 const MAX_FILES = 3;
@@ -68,12 +69,14 @@ export async function render(ctx) {
   let files = [];
   let mode = 'ai';
   let busy = false;
+  let jobId = null;
+  let uploadedFileIds = [];
 
   /* ---------- 拖拽卡 + 3 个模式 chip ---------- */
   const drop = el('div', { class: 'mad-drop', 'data-name': '拖拽卡' }, [
     el('span', { class: 'mad-drop__ico', 'aria-hidden': 'true' }),
     el('span', { class: 'mad-drop__tip', text: '拖拽文件到此处，或点下方选择方式' }),
-    el('span', { class: 'mad-drop__hint', text: '支持多页 PDF / 扫描件 / HEIC，≤200MB' }),
+    el('span', { class: 'mad-drop__hint', text: '支持 PDF（含扫描件）、JPG/PNG/WEBP 照片，单个 ≤ 200MB' }),
   ]);
   root.appendChild(drop);
 
@@ -122,7 +125,7 @@ export async function render(ctx) {
   const optAi = el('button', { class: 'mad-opt mad-opt--ai is-active', type: 'button' }, [
     el('span', { class: 'mad-opt__radio', 'aria-hidden': 'true' }),
     el('span', { class: 'mad-opt__t', text: 'AI 智能识别（推荐）' }),
-    el('span', { class: 'mad-opt__d', text: '自动转录 + 指标 + 费用草稿' }),
+    el('span', { class: 'mad-opt__d', text: '自动转录+指标+费用草稿' }),
   ]);
   const optManual = el('button', { class: 'mad-opt mad-opt--manual', type: 'button' }, [
     el('span', { class: 'mad-opt__radio', 'aria-hidden': 'true' }),
@@ -192,7 +195,7 @@ export async function render(ctx) {
   submitBtn.addEventListener('click', () => {
     if (busy) return;
     if (!member) { toastError('请先选择归档成员'); return; }
-    if (!files.length) { toastWarn('请先选择要上传的文件（拍照 / 相册 / PDF）'); return; }
+    if (!files.length && !jobId && mode !== 'manual') { toastWarn('请先选择要上传的文件（拍照 / 相册 / PDF）'); return; }
     doRun().catch((e) => {
       console.warn('[m-add] 上传流程异常：', e && e.message);
       toastError((e && e.message) || '上传失败');
@@ -201,9 +204,52 @@ export async function render(ctx) {
     });
   });
 
+  async function startRecognition() {
+    const fileIds = uploadedFileIds;
+    if (!fileIds.length) throw new Error('没有可识别的已上传文件');
+    if (!jobId) {
+      progRight.textContent = `${files.length} 完成 · 创建识别任务`;
+      const created = await createJob(member.id, fileIds);
+      jobId = Number(created.id);
+    }
+    progRight.textContent = `${files.length} 完成 · 识别中…`;
+    await resumeRecognition(jobId, {
+      onStage: (stage, info) => {
+        if (stage === 'transcribe:progress' && info) {
+          progRight.textContent = `${files.length} 完成 · 转录第 ${info.page} 页`;
+        }
+      },
+    });
+    const fresh = await getJob(jobId);
+    if (fresh.stage !== 'ready') {
+      throw new Error(`已转录 ${Number(fresh.pages_done) || 0}/${Number(fresh.pages_total) || 0} 页`);
+    }
+  }
+
   async function doRun() {
     busy = true;
     submitBtn.disabled = true;
+
+    // 已有 job：直接续传，不重复上传
+    if (jobId) {
+      try {
+        await startRecognition();
+        busy = false;
+        submitBtn.disabled = false;
+        toastOk('识别完成，正在打开核对页');
+        navigate(`#/verify/${jobId}`);
+      } catch (e) {
+        const msg = (e && e.message) || 'AI 识别不可用';
+        console.warn('[m-add] 继续识别失败：', msg);
+        progRight.textContent = `${files.length} 完成 · 识别中断`;
+        submitBtn.textContent = '继续识别';
+        toastWarn(`AI 识别中断：${msg}`);
+        busy = false;
+        submitBtn.disabled = false;
+      }
+      return;
+    }
+
     queueBox.textContent = '';
     queue = createUploadQueue();
     const total = files.length;
@@ -216,7 +262,7 @@ export async function render(ctx) {
     const res = await queue.start();
     // 真实进度：queue 内部逐项上传，用结果回填总数
     done = res.results.length;
-    fill.style.width = `${Math.round((done / total) * 334)}px`;
+    if (total > 0) fill.style.width = `${Math.round((done / total) * 334)}px`;
     if (res.errors.length) {
       progRight.textContent = `失败 ${res.errors.length} / ${total}`;
       const msg = (res.errors[0] && res.errors[0].message) || '上传失败';
@@ -227,32 +273,18 @@ export async function render(ctx) {
       return;
     }
 
-    const fileIds = res.results.map((r) => Number((r && r.id) || 0)).filter((n) => n > 0);
+    uploadedFileIds = res.results.map((r) => Number((r && r.id) || 0)).filter((n) => n > 0);
     progRight.textContent = `${done} 完成`;
     if (mode === 'manual') {
-      toastOk('已上传，可在档案列表中查看并补填信息');
       busy = false;
       submitBtn.disabled = false;
-      files = [];
-      refreshCount();
-      navigate('#/records');
+      await openManualRecordModal({ memberId: member.id, fileIds: uploadedFileIds, navigate });
       return;
     }
 
-    // AI 识别：端点不可达 → 保留队列、不跳转、给可见提示
-    progRight.textContent = `${done} 完成 · 识别中…`;
+    // AI 识别：失败保留队列与 jobId，按钮转为「继续识别」
     try {
-      const job = await runRecognition({
-        memberId: member.id,
-        fileIds,
-        onStage: (stage, info) => {
-          if (stage === 'create') progRight.textContent = `${done} 完成 · 创建识别任务`;
-          else if (stage === 'extract') progRight.textContent = `${done} 完成 · 抽取中…`;
-          else if (stage === 'transcribe') progRight.textContent = `${done} 完成 · 转录第 ${(info && info.page_count) || 0} 页`;
-        },
-      });
-      const jobId = job && job.id;
-      if (!jobId) throw new Error('识别任务未返回编号');
+      await startRecognition();
       busy = false;
       submitBtn.disabled = false;
       toastOk('识别完成，正在打开核对页');
@@ -260,8 +292,9 @@ export async function render(ctx) {
     } catch (e) {
       const msg = (e && e.message) || 'AI 识别不可用';
       console.warn('[m-add] AI 识别不可用：', msg);
-      progRight.textContent = `${done} 完成 · 识别不可用`;
-      toastWarn(`AI 识别暂不可用：${msg}。文件已上传并保留在本批，稍后可重试`);
+      progRight.textContent = jobId ? `${done} 完成 · 识别中断` : `${done} 完成 · 识别不可用`;
+      submitBtn.textContent = jobId ? '继续识别' : '重试识别';
+      toastWarn(jobId ? `AI 识别中断：${msg}` : `AI 识别暂不可用：${msg}`);
       busy = false;
       submitBtn.disabled = false;
     }

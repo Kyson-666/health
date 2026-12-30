@@ -62,7 +62,8 @@
   position: absolute;
   left: 91px;
   top: 50px;
-  max-width: 776px;
+  /* 776 → 700：给新增的 .p04-btn--del（局部 798..874）让出 76px，超长既往史走省略号而不是钻到按钮下 */
+  max-width: 700px;
   height: 17px;
   line-height: 17px;
   font-size: var(--fs-12);
@@ -92,6 +93,16 @@
 .p04-btn--prep { left: 969px; background: var(--bg-chip); color: var(--brand); font-weight: 500; }
 .p04-btn--edit { left: 1055px; background: var(--bg-card); border: 1px solid var(--border-strong); color: var(--text-secondary); font-weight: 400; }
 .p04-btn--edit:hover { background: var(--bg-field); }
+
+/* 删除成员（仅 owner 渲染）：放在「健康趋势」左侧原空白区，不改动原三按钮几何 */
+.p04-btn--del {
+  left: 797px;
+  background: var(--bg-card);
+  border: 1px solid #F3C6C6;
+  color: var(--danger);
+  font-weight: 400;
+}
+.p04-btn--del:hover { background: var(--danger-bg); border-color: var(--danger); }
 
 /* ---------------- 左卡：健康时间轴 [264,189,756,687] ---------------- */
 

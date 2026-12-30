@@ -9,13 +9,16 @@
  * 数据：GET /api/ai/chats（4 条）+ GET /api/ai/chats/:id（messages）+ GET /api/members；
  *       发送用 ai.js 的 consultStream（SSE）。
  * AI 不可达：气泡内错误文案 + toast，不 console.error，页面照常 ready=1。
+ * record_id：从病历 / 提醒页成对带 record_id + member_id 进入时，新建会话上送 record_id
+ *            （record_ids 数组语义不变）；「选择问诊会话」弹窗行内显示可点的「关联病历 #N」
+ *            （390 视口上下文条已满 322px，详情入口走弹窗，避免横向溢出）。
  */
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
 import { ai as aiApi, members as membersApi } from '../../api.js';
-import { consultStream } from '../../ai.js';
-import { toastError, toastWarn } from '../../components/toast.js';
-import { openModal } from '../../components/modal.js';
+import { consultStream, chats } from '../../ai.js';
+import { toastError, toastWarn, toastOk } from '../../components/toast.js';
+import { openModal, confirmModal } from '../../components/modal.js';
 import { date } from '../../format.js';
 
 const DASH = '—';
@@ -43,6 +46,7 @@ export async function render(ctx) {
   await loadPageCss('/css/pages/m/m-consult.css');
 
   const root = el('div', { class: 'm-consult' });
+  const q = (ctx && ctx.query) || {};
   const state = {
     chats: [],
     members: [],
@@ -50,6 +54,8 @@ export async function render(ctx) {
     chat: null,
     messages: [],
     records: [],
+    presetMemberId: Number(q.member_id) || null,
+    presetRecordId: Number(q.record_id) || null,
     sending: false,
     error: '',
     input: '',
@@ -69,7 +75,12 @@ export async function render(ctx) {
     ]);
     state.chats = Array.isArray(chats) ? chats : [];
     state.members = Array.isArray(members) ? members : [];
-    if (state.chatId == null && state.chats.length) state.chatId = state.chats[0].id;
+    if (state.chatId == null) {
+      const scoped = state.presetMemberId
+        ? state.chats.filter((c) => Number(c.member_id) === state.presetMemberId)
+        : state.chats;
+      if (scoped.length) state.chatId = scoped[0].id;
+    }
   }
 
   async function loadChat(id) {
@@ -87,6 +98,21 @@ export async function render(ctx) {
     }
   }
 
+  async function afterDelete(deletedId) {
+    const wasCurrent = Number(state.chatId) === Number(deletedId);
+    await loadAll();
+    if (wasCurrent) {
+      const next = state.chats[0];
+      state.chatId = next ? next.id : null;
+      state.chat = null;
+      state.messages = [];
+      state.records = [];
+      state.error = '';
+      await loadChat(state.chatId);
+    }
+    paint();
+  }
+
   /* ---------------- 发送（SSE） ---------------- */
 
   let inputEl = null;
@@ -94,6 +120,7 @@ export async function render(ctx) {
 
   function activeMemberId() {
     if (state.chat && state.chat.member_id) return Number(state.chat.member_id);
+    if (state.presetMemberId) return Number(state.presetMemberId);
     if (state.chats.length && state.chats[0].member_id) return Number(state.chats[0].member_id);
     if (state.members.length) return Number(state.members[0].id);
     return null;
@@ -107,6 +134,17 @@ export async function render(ctx) {
     if (!memberId) { toastWarn('没有可用成员，无法发起问诊'); return; }
 
     const chat = state.chat;
+    /**
+     * 来源病历绑定（ai_chats.record_id，可空）：入参 / 响应字段名以 src/routes/ai.js 为准。
+     * 仅在「新建会话 + 从病历 / 提醒页同时带了 record_id 与 member_id」时上送 record_id：
+     * 后端 resolveConsultBindRecord 要求 record 属于同一 member_id（否则 400），移动端不加载 records
+     * 列表，无法本地校验归属，故以入口成对参数为准。record_ids（上下文预选数组）语义不变，本页不发送。
+     */
+    const bindRecordId = !chat && state.presetRecordId && state.presetMemberId
+      && Number(memberId) === Number(state.presetMemberId)
+      ? Number(state.presetRecordId)
+      : null;
+
     state.sending = true;
     state.error = '';
     state.input = '';
@@ -126,7 +164,12 @@ export async function render(ctx) {
 
     try {
       const res = await consultStream(
-        { message: text, member_id: memberId, ...(chat ? { chat_id: chat.id } : {}) },
+        {
+          message: text,
+          member_id: memberId,
+          ...(chat ? { chat_id: chat.id } : {}),
+          ...(bindRecordId ? { record_id: bindRecordId } : {}),
+        },
         {
           onMeta: (m) => { if (m && m.chat_id) state.chatId = Number(m.chat_id); },
           onDelta: (t) => {
@@ -164,23 +207,63 @@ export async function render(ctx) {
     if (!state.chats.length) { toastWarn('暂无历史会话'); return; }
     const list = el('div', { class: 'mc-picker' });
     const modal = openModal({ title: '选择问诊会话', body: list, width: 320 });
-    state.chats.forEach((c) => {
-      const row = el('button', {
-        class: `mc-picker__row${state.chatId === c.id ? ' is-active' : ''}`,
-        type: 'button',
-      }, [
-        el('span', { class: 'mc-picker__t', text: c.title || '未命名会话' }),
-        el('span', { class: 'mc-picker__m', text: `${c.member_name || DASH} · ${date(c.updated_at) || DASH}` }),
-      ]);
-      row.addEventListener('click', async () => {
-        modal.close('pick');
-        state.chatId = c.id;
-        state.error = '';
-        await loadChat(c.id);
-        paint();
+
+    function renderRows() {
+      list.textContent = '';
+      if (!state.chats.length) {
+        list.appendChild(el('div', { class: 'mc-picker__empty', text: '暂无历史会话' }));
+        return;
+      }
+      state.chats.forEach((c) => {
+        const info = el('div', { class: 'mc-picker__info' }, [
+          el('span', { class: 'mc-picker__t', text: c.title || '未命名会话' }),
+          el('span', { class: 'mc-picker__m', text: `${c.member_name || DASH} · ${date(c.updated_at) || DASH}` }),
+          // GET /api/ai/chats 每行回传 record_id（可空）→ 有值才渲染；点击跳病历详情（路由 #/records/:id）
+          c.record_id ? el('a', {
+            class: 'mc-picker__rec',
+            href: `#/records/${c.record_id}`,
+            text: `关联病历 #${c.record_id}`,
+            title: `打开来源病历 #${c.record_id}`,
+          }) : null,
+        ]);
+        const del = el('button', { class: 'mc-picker__del', type: 'button', text: '删除' });
+        const row = el('div', {
+          class: `mc-picker__row${state.chatId === c.id ? ' is-active' : ''}`,
+          role: 'button',
+          tabindex: '0',
+        }, [info, del]);
+        row.addEventListener('click', async () => {
+          modal.close('pick');
+          state.chatId = c.id;
+          state.error = '';
+          await loadChat(c.id);
+          paint();
+        });
+        row.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); }
+        });
+        del.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const yes = await confirmModal({
+            title: '删除问诊会话',
+            message: `「${c.title || '未命名会话'}」删除后不可恢复。`,
+            okText: '删除',
+            danger: true,
+          });
+          if (!yes) return;
+          try {
+            await chats.remove(c.id);
+            toastOk('会话已删除');
+            await afterDelete(c.id);
+            renderRows();
+          } catch (err) {
+            toastError((err && err.message) || '删除失败');
+          }
+        });
+        list.appendChild(row);
       });
-      list.appendChild(row);
-    });
+    }
+    renderRows();
   }
 
   function newChat() {
@@ -197,7 +280,11 @@ export async function render(ctx) {
 
   function contextText() {
     const chat = state.chat;
-    const memberName = (chat && chat.member_name) || (state.chats[0] && state.chats[0].member_name) || DASH;
+    let memberName = (chat && chat.member_name) || (state.chats[0] && state.chats[0].member_name) || DASH;
+    if (!chat && state.presetMemberId) {
+      const m = state.members.find((x) => Number(x.id) === state.presetMemberId);
+      if (m) memberName = m.name || DASH;
+    }
     const rec = state.records && state.records.length ? state.records[0] : null;
     const scope = rec ? `${rec.title || '病历'}（全文）` : '全部病历（全文）';
     return `范围：${memberName} · ${scope}`;

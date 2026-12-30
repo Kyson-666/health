@@ -2,10 +2,25 @@
  * 命令式弹窗：openModal({title, body, foot}) → { el, panel, close }。
  * 挂到 document.body（不在 #app 内），因此不影响页面几何与像素基线采集。
  * Esc / 点击遮罩关闭；关闭后自动移除节点并解绑监听。
+ *
+ * Esc 走「模块级单监听 + 弹窗栈」：同一节点（document）上的多个 capture 监听会按注册顺序
+ * 全部执行，stopPropagation 拦不住同节点的其它监听，所以「每个弹窗各自注册 Esc 监听」的写法
+ * 在两级弹窗嵌套（P09 归一 → 新建字典项）时会被按 Esc 一次关掉两个。改为只关栈顶（最上层）。
  */
 import { el } from '../env.js';
 
 let openCount = 0;
+const stack = [];   // 打开中的弹窗（后入 = 视觉最上层）
+
+function onGlobalKey(e) {
+  if (e.key !== 'Escape') return;
+  const top = stack[stack.length - 1];
+  if (!top || !top.closable) return;
+  if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+  else e.stopPropagation();
+  top.close('escape');
+}
+if (typeof document !== 'undefined') document.addEventListener('keydown', onGlobalKey, true);
 
 export function openModal(opts = {}) {
   const {
@@ -42,18 +57,14 @@ export function openModal(opts = {}) {
   root.appendChild(panel);
 
   let closed = false;
-  const onKey = (e) => {
-    if (e.key === 'Escape' && closable) {
-      e.stopPropagation();
-      close('escape');
-    }
-  };
+  const entry = { closable, close };
   const onBackdrop = () => { if (closeOnBackdrop && closable) close('backdrop'); };
 
   function close(reason = 'api') {
     if (closed) return;
     closed = true;
-    document.removeEventListener('keydown', onKey, true);
+    const i = stack.indexOf(entry);
+    if (i >= 0) stack.splice(i, 1);
     backdrop.removeEventListener('click', onBackdrop);
     root.remove();
     openCount = Math.max(0, openCount - 1);
@@ -63,7 +74,7 @@ export function openModal(opts = {}) {
   }
 
   backdrop.addEventListener('click', onBackdrop);
-  document.addEventListener('keydown', onKey, true);
+  stack.push(entry);
   document.body.appendChild(root);
   openCount += 1;
 

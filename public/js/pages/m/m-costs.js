@@ -13,8 +13,8 @@ import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
 import { costs as costsApi, members as membersApi } from '../../api.js';
 import { createBarChart } from '../../components/chart-bar.js';
-import { openModal } from '../../components/modal.js';
-import { toastOk, toastWarn } from '../../components/toast.js';
+import { openModal, confirmModal } from '../../components/modal.js';
+import { toastOk, toastWarn, toastError } from '../../components/toast.js';
 import { money, date, monthLabel } from '../../format.js';
 
 const DASH = '—';
@@ -80,13 +80,14 @@ export async function render(ctx) {
     if (!Array.isArray(state.summary.months)) state.summary.months = [];
   }
 
-  /* ---------------- 「+ 记一笔」弹窗 ---------------- */
+  /* ---------------- 新增 / 编辑费用弹窗 ---------------- */
 
-  function openAddModal() {
+  function openCostModal(cost, onDone) {
+    const isEdit = !!cost;
     const memberSel = el('select', { class: 'fh-select', name: 'member_id' },
       state.members.map((m) => el('option', { value: String(m.id), text: m.name || '未命名' })));
-    if (state.members.length) memberSel.value = String(state.members[0].id);
-    const dateIn = el('input', { class: 'fh-input', name: 'pay_date', type: 'date', value: todayStr() });
+    memberSel.value = cost ? String(cost.member_id) : (state.members.length ? String(state.members[0].id) : '');
+    const dateIn = el('input', { class: 'fh-input', name: 'pay_date', type: 'date' });
     const itemIn = el('input', { class: 'fh-input', name: 'item', type: 'text', placeholder: '项目（如：心内科门诊）' });
     const catSel = el('select', { class: 'fh-select', name: 'category' },
       COST_CATEGORIES.map((c) => el('option', { value: c, text: c })));
@@ -103,6 +104,17 @@ export async function render(ctx) {
     totalIn.addEventListener('input', syncSelf);
     insIn.addEventListener('input', syncSelf);
 
+    if (isEdit) {
+      dateIn.value = cost.pay_date || '';
+      itemIn.value = cost.item || '';
+      catSel.value = cost.category || COST_CATEGORIES[0];
+      totalIn.value = Number(cost.amount_total) || '';
+      insIn.value = Number(cost.amount_insurance) || '';
+      selfIn.value = Number(cost.amount_self) || '';
+    } else {
+      dateIn.value = todayStr();
+    }
+
     const body = el('div', { class: 'mcf-form' }, [
       el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '成员' }), memberSel]),
       el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '日期' }), dateIn]),
@@ -116,11 +128,12 @@ export async function render(ctx) {
 
     const ok = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '保存' });
     const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
-    const modal = openModal({ title: '记一笔费用', body, width: 340, foot: el('div', { style: { display: 'contents' } }, [cancel, ok]) });
+    const delBtn = el('button', { class: 'fh-btn fh-btn--ghost mcf-del', type: 'button', text: '删除此记录', hidden: !isEdit });
+    const modal = openModal({ title: isEdit ? '编辑费用' : '记一笔费用', body, width: 340, foot: el('div', { style: { display: 'contents' } }, [cancel, delBtn, ok]) });
     cancel.addEventListener('click', () => modal.close('cancel'));
 
     let busy = false;
-    ok.addEventListener('click', async () => {
+    const submit = async () => {
       if (busy) return;
       const item = String(itemIn.value || '').trim();
       if (!item) { err.textContent = '请填写项目'; itemIn.focus(); return; }
@@ -129,29 +142,61 @@ export async function render(ctx) {
       const self = Number(selfIn.value || 0);
       if (!Number.isFinite(total) || total <= 0) { err.textContent = '总额需大于 0'; totalIn.focus(); return; }
       if (Math.abs(total - ins - self) > 0.011) { err.textContent = '总额需等于医保 + 自付'; return; }
+      const payload = {
+        member_id: Number(memberSel.value),
+        pay_date: dateIn.value || '',
+        item,
+        category: catSel.value,
+        amount_total: total,
+        amount_insurance: ins,
+        amount_self: self,
+      };
       busy = true;
       ok.disabled = true;
+      delBtn.disabled = true;
       err.textContent = '';
       try {
-        await costsApi.create({
-          member_id: Number(memberSel.value),
-          pay_date: dateIn.value || '',
-          item,
-          category: catSel.value,
-          amount_total: total,
-          amount_insurance: ins,
-          amount_self: self,
-        });
+        if (isEdit) await costsApi.update(cost.id, payload);
+        else await costsApi.create(payload);
         modal.close('ok');
-        toastOk('费用已记入');
-        await loadAll();
-        paint();
+        toastOk(isEdit ? '费用已保存' : '费用已记入');
+        if (typeof onDone === 'function') await onDone();
       } catch (e) {
         err.textContent = (e && e.message) || '保存失败';
         ok.disabled = false;
+        delBtn.disabled = false;
+        busy = false;
+      }
+    };
+    ok.addEventListener('click', submit);
+
+    delBtn.addEventListener('click', async () => {
+      if (busy) return;
+      const yes = await confirmModal({
+        title: '删除费用记录',
+        message: `「${cost.item || '未命名费用'}」删除后不可恢复。`,
+        okText: '删除',
+        danger: true,
+      });
+      if (!yes) return;
+      busy = true;
+      delBtn.disabled = true;
+      try {
+        await costsApi.remove(cost.id);
+        modal.close('ok');
+        toastOk('记录已删除');
+        if (typeof onDone === 'function') await onDone();
+      } catch (e) {
+        toastError((e && e.message) || '删除失败');
+        delBtn.disabled = false;
         busy = false;
       }
     });
+  }
+
+  async function refresh() {
+    await loadAll();
+    paint();
   }
 
   /* ---------------- 绘制 ---------------- */
@@ -161,7 +206,7 @@ export async function render(ctx) {
 
     /* 页头 + 右上按钮 [304,51,70,30] */
     const addBtn = el('button', { class: 'mcf-add', type: 'button', text: '+ 记一笔' });
-    addBtn.addEventListener('click', openAddModal);
+    addBtn.addEventListener('click', () => openCostModal(null, refresh));
     root.appendChild(el('div', { class: 'mcf-head' }, [
       el('span', { class: 'mcf-head__t', text: '费用记录' }),
       addBtn,
@@ -241,11 +286,13 @@ export async function render(ctx) {
         .slice(0, 11)
       : [];
     rows.forEach((c, i) => {
-      listCard.appendChild(el('div', { class: 'mcf-row', style: { top: `${39 + i * 40}px` } }, [
+      const row = el('div', { class: 'mcf-row', style: { top: `${39 + i * 40}px` } }, [
         el('span', { class: 'mcf-row__t', text: c.item || '未命名项目', title: c.item || '' }),
         el('span', { class: 'mcf-row__s', text: `${c.member_name || DASH} · ${date(c.pay_date) ? date(c.pay_date).slice(5) : DASH}` }),
         el('span', { class: 'mcf-row__v', text: moneyAuto(c.amount_total || 0) }),
-      ]));
+      ]);
+      row.addEventListener('click', () => openCostModal(c, refresh));
+      listCard.appendChild(row);
     });
     if (!rows.length) listCard.appendChild(el('div', { class: 'mcf-none', text: '本月暂无费用记录' }));
     root.appendChild(listCard);

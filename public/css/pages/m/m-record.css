@@ -53,7 +53,7 @@
   position: absolute;
   left: 12px;
   top: 14px;
-  right: 62px;
+  right: 116px;
   font-size: var(--fs-11);
   font-weight: 400;
   color: var(--text-muted);
@@ -62,6 +62,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.mrd-head__status {
+  position: absolute;
+  right: 56px;
+  top: 12px;
+  height: 16px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-4);
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--fs-10);
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mrd-head__status.is-ok { color: var(--brand-dark); }
+.mrd-head__status.is-warn { color: var(--warn-text); }
 .mrd-head__cat {
   position: absolute;
   right: 12px;
@@ -100,13 +118,19 @@
 }
 .mrd-card__more {
   position: absolute;
-  right: 12px;
+  right: 56px;
   top: 12px;
   font-size: var(--fs-11);
   font-weight: 400;
   color: var(--brand);
   line-height: 1.2;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: var(--font-ui);
+  cursor: pointer;
 }
+.mrd-card__more--trend { right: 12px; }
 
 /* 结论行：card-rel 35 + i*18 */
 .mrd-dx {
@@ -158,9 +182,9 @@
 .mrd-arow__v.is-normal { color: var(--text-primary); }
 .mrd-arow__r {
   position: absolute;
-  right: 0;
+  right: 60px;
   top: 4px;
-  max-width: 110px;
+  max-width: 86px;
   font-size: var(--fs-10);
   font-weight: 400;
   color: var(--text-faint);
@@ -170,6 +194,38 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.mrd-labs__body { position: absolute; left: 12px; right: 12px; top: 40px; bottom: 0; }
+.mrd-labs__body.is-open { overflow-y: auto; }
+.mrd-arow.is-flow { position: relative; top: auto; }
+
+.mrd-arow__acts {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mrd-arow__act {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-4);
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
+}
+.mrd-arow__act:hover { background: var(--bg-field); }
+.mrd-arow__act--danger { color: var(--danger); }
+.mrd-arow__act--ok { color: var(--brand-dark); }
+
+.mrd-card__more--trend { right: 12px; }
 .mrd-empty {
   position: absolute;
   left: 12px;
@@ -268,6 +324,26 @@
   border-radius: var(--r-10);
   background: var(--bg-card);
 }
+/* 删除病历（流内，位于 y>540 空白区；宽 362 = 390 − 14×2，不产生横向溢出） */
+.mrd-flow__del {
+  display: block;
+  box-sizing: border-box;
+  width: 362px;
+  height: 40px;
+  margin: 0 14px 12px;
+  padding: 0;
+  border: 1px solid #F3C6C6;
+  border-radius: var(--r-10);
+  background: var(--bg-card);
+  color: var(--danger);
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+  font-weight: 400;
+  line-height: 38px;
+  text-align: center;
+  cursor: pointer;
+}
+.mrd-flow__del:hover { background: var(--danger-bg); border-color: var(--danger); }
 .mrd-raw__t {
   font-size: var(--fs-12);
   font-weight: 700;

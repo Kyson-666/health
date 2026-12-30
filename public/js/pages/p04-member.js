@@ -22,7 +22,7 @@ import {
   indicators as indicatorsApi, costs as costsApi, policies as policiesApi,
 } from '../api.js';
 import { money, date, numTrim, categoryShort, categoryChipClass } from '../format.js';
-import { openMemberModal } from './p03-members.js';
+import { openMemberModal, openDeleteMemberModal, canDeleteMember } from './p03-members.js';
 
 const PERSON_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">'
   + '<circle cx="8" cy="3.6" r="3.2" fill="#fff"/>'
@@ -188,7 +188,7 @@ export async function render(ctx) {
   const notes = String(member.notes || '').trim();
   const histText = notes ? (/^既往史/.test(notes) ? notes : `既往史：${notes}`) : '既往史：暂无记录';
 
-  root.appendChild(el('div', { class: 'p04-hero' }, [
+  const hero = el('div', { class: 'p04-hero' }, [
     el('span', { class: 'p04-hero__avatar', 'aria-hidden': 'true', html: PERSON_SVG }),
     el('span', { class: 'p04-hero__name', text: member.name || '未命名' }),
     el('span', { class: 'p04-hero__tag', text: tagBits.join(' · ') || '—' }),
@@ -198,7 +198,19 @@ export async function render(ctx) {
     el('button', { class: 'p04-btn p04-btn--edit', type: 'button', onClick: () => openMemberModal(ctx, member, () => ctx.navigate(ctx.hash)) }, [
       el('span', { text: '编辑档案' }),
     ]),
-  ]));
+  ]);
+  // 删除成员：仅 owner 可见（后端 manage_members 不放 admin，非 owner 点了必 403）
+  if (canDeleteMember(ctx)) {
+    hero.appendChild(el('button', {
+      class: 'p04-btn p04-btn--del', type: 'button',
+      onClick: () => openDeleteMemberModal(member, () => ctx.navigate('#/members'), {
+        records: recordList.length,
+        labs: labList.length,
+        policies: polList.length,
+      }),
+    }, [el('span', { text: '删除成员' })]));
+  }
+  root.appendChild(hero);
 
   /* ================= 左卡：健康时间轴 [264,189,756,687] ================= */
   const leftCard = el('div', { class: 'p04-timeline-card' });

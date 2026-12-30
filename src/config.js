@@ -13,6 +13,9 @@ const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : pat
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const DB_PATH = path.join(DATA_DIR, 'archive.db');
 const PUBLIC_DIR = path.join(ROOT, 'public');
+const LOG_DIR = process.env.LOG_DIR ? path.resolve(process.env.LOG_DIR) : path.join(DATA_DIR, 'logs');
+const LOG_LEVEL = String(process.env.LOG_LEVEL || 'info').toLowerCase();
+const LOG_MAX_BYTES = Number(process.env.LOG_MAX_BYTES) > 0 ? Number(process.env.LOG_MAX_BYTES) : 32 * 1024 * 1024;
 
 /* 上限与超时 */
 const MAX_JSON = 1024 * 1024;                                              // JSON 请求体上限 1MB
@@ -24,6 +27,8 @@ function numEnv(name, fallback) {
   const v = Number(process.env[name]);
   return Number.isFinite(v) && v > 0 ? v : fallback;
 }
+
+const LOG_RETENTION_DAYS = numEnv('LOG_RETENTION_DAYS', 30);
 
 const AI_TIMEOUT = numEnv('AI_TIMEOUT', 120000);                           // AI 请求超时兜底（ms）
 /**
@@ -57,10 +62,11 @@ const DOC_KINDS = ['报告', '保单', '发票', '影像', '病历截图', '其�
 const COST_CATEGORIES = ['门诊', '住院', '检查', '药品', '疫苗', '体检', '器械', '其他'];
 const POLICY_TYPES = ['医疗险', '重疾险', '意外险', '寿险', '惠民保', '其他'];
 
-/** 确保数据目录与上传目录存在（幂等） */
+/** 确保数据目录、上传目录与日志目录存在（幂等；日志目录创建失败不抛） */
 function ensureDirs() {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-  return { DATA_DIR, UPLOAD_DIR };
+  try { fs.mkdirSync(LOG_DIR, { recursive: true }); } catch { /* 日志目录不可写时静默降级 */ }
+  return { DATA_DIR, UPLOAD_DIR, LOG_DIR };
 }
 
 module.exports = {
@@ -71,6 +77,10 @@ module.exports = {
   UPLOAD_DIR,
   DB_PATH,
   PUBLIC_DIR,
+  LOG_DIR,
+  LOG_LEVEL,
+  LOG_RETENTION_DAYS,
+  LOG_MAX_BYTES,
   MAX_JSON,
   MAX_UPLOAD,
   AI_MAX_BODY,

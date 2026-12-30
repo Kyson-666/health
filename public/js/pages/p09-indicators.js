@@ -12,8 +12,12 @@
  *     单位 / 参考 11px NUM muted、趋势列 createSparkline（SVG，不入门禁）。
  *   - 数据：GET /api/indicators + GET /api/lab-results?limit=1000（前端按 indicator_id 聚合最近 3 年值）；
  *     待归一用 GET /api/lab-results/unmatched。
+ *     聚合口径：**confirmed=1 且 record_verified=1**（与后端趋势接口一致；待核对病历的指标不进表格，
+ *     仅出现在待归一列表——unmatched 不过滤 verified）。
  *   - 行点击 → #/indicators/<id>/trend（带 member_id 查询）；待归一行的指标无 id → 只提示不跳转。
  *   - 无自有 action 热区（搜索框为基线 action 热区）；侧栏 10 个 nav 由外壳提供。
+ *   - 待归一行「归一」弹窗（D4）：下拉选已有字典项 + 「+ 新建」（仅 owner/admin）→ 二级弹窗
+ *     POST /api/indicators；成功后插 state.indicators、重建下拉并自动选中新项，绑定仍由用户点「归一」完成。
  */
 import { el } from '../env.js';
 import { loadPageCss, pageCssFor } from '../css.js';
@@ -21,12 +25,31 @@ import {
   indicators as indApi, lab as labApi, members as membersApi,
 } from '../api.js';
 import { createSparkline } from '../components/sparkline.js';
-import { toastWarn } from '../components/toast.js';
+import { toastWarn, toastOk, toastError } from '../components/toast.js';
+import { openModal } from '../components/modal.js';
 import { numTrim } from '../format.js';
 
 const DASH = '—';
 const UNMATCHED = '__unmatched__';
 const MAX_ROWS = 8;
+
+/**
+ * 指标聚合口径（与后端 GET /api/indicators/:id/trend 一致）：confirmed=1 且 record_verified=1。
+ * record_verified 来自 records.verified（src/routes/lab.js LAB_SELECT，0=待核对 / 1=已核对）：
+ * 待核对病历的指标不出现在本页表格 / 趋势，但仍保留在「待归一」列表（state.unmatched 不过滤）。
+ * 容错：后端字段暂缺（undefined / null，联调期未升级）时按已核对处理并 console.warn 一次，避免整页空白。
+ */
+let p09WarnedMissingVerified = false;
+function labVerifiedOk(l) {
+  if (l.record_verified === undefined || l.record_verified === null) {
+    if (!p09WarnedMissingVerified) {
+      p09WarnedMissingVerified = true;
+      console.warn('[p09] lab_results 行缺少 record_verified 字段（后端未升级？），本页暂不按病历核对状态过滤');
+    }
+    return true;
+  }
+  return Number(l.record_verified) === 1;
+}
 
 /** 指标字典分组（按出现顺序） */
 function buildGroups(indicators, unmatchedCount) {
@@ -88,6 +111,10 @@ export async function render(ctx) {
 
   const root = el('div', { class: 'p09' });
 
+  /** 「+ 新建」字典项可见性：后端 POST /api/indicators = acl.requireCap('manage_ai_indicators')（owner / admin） */
+  const role = (ctx && (ctx.role || (ctx.user && ctx.user.role))) || '';
+  const canManageIndicators = role === 'owner' || role === 'admin';
+
   const state = {
     indicators: [],
     labs: [],
@@ -98,6 +125,143 @@ export async function render(ctx) {
     expanded: false,
     keyword: '',
   };
+
+  /* ---------------- 指标归一模态 ---------------- */
+
+  /**
+   * 新建字典项二级弹窗（D4）。
+   * 后端 POST /api/indicators：acl.requireCap('manage_ai_indicators')（owner / admin），
+   * 重名 → 400「指标名称已存在」（src/routes/lab.js:267）。
+   * 失败时错误写进弹窗内 .fh-error 且 **不关弹窗**；成功后回调（调用方插字典 + 重跑下拉）。
+   * 全部节点走 el() + fh-* 类（项目红线：不写 innerHTML，样式在 p09-indicators.css）。
+   * @param {(row:object)=>void} onCreated
+   */
+  function openNewIndicatorModal(onCreated) {
+    const nameIn = el('input', { class: 'fh-input', name: 'name_std', type: 'text', placeholder: '标准名（必填）', autocomplete: 'off' });
+    const aliasIn = el('input', { class: 'fh-input', name: 'aliases', type: 'text', placeholder: '别名，逗号分隔', autocomplete: 'off' });
+    const unitIn = el('input', { class: 'fh-input', name: 'unit_default', type: 'text', placeholder: '如 μmol/L', autocomplete: 'off' });
+    const grpIn = el('input', { class: 'fh-input', name: 'grp', type: 'text', placeholder: '如 生化 / 血常规', autocomplete: 'off' });
+    const refIn = el('input', { class: 'fh-input', name: 'ref_template', type: 'text', placeholder: '如 208-428', autocomplete: 'off' });
+    const err = el('div', { class: 'fh-error', text: '' });
+    const field = (label, input) => el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: label }), input]);
+
+    const body = el('div', { class: 'p09-dform' }, [
+      field('标准名', nameIn),
+      field('别名（逗号分隔）', aliasIn),
+      el('div', { class: 'p09-dform__row' }, [field('默认单位', unitIn), field('分组', grpIn)]),
+      field('参考范围模板', refIn),
+      err,
+    ]);
+    const ok = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '创建' });
+    const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
+    const modal = openModal({
+      title: '新建字典项', body, width: 460,
+      foot: el('div', { style: { display: 'contents' } }, [cancel, ok]),
+    });
+    cancel.addEventListener('click', () => modal.close('cancel'));
+
+    let busy = false;
+    const submit = async () => {
+      if (busy) return;
+      const nameStd = String(nameIn.value || '').trim();
+      if (!nameStd) { err.textContent = '请填写标准名'; nameIn.focus(); return; }
+      const aliases = String(aliasIn.value || '').split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+      busy = true;
+      ok.disabled = true;
+      err.textContent = '';
+      try {
+        const row = await indApi.create({
+          name_std: nameStd,
+          aliases: JSON.stringify(aliases),
+          unit_default: String(unitIn.value || '').trim(),
+          grp: String(grpIn.value || '').trim(),
+          ref_template: String(refIn.value || '').trim(),
+        });
+        modal.close('ok');
+        if (typeof onCreated === 'function') await onCreated(row || { name_std: nameStd, aliases: JSON.stringify(aliases) });
+      } catch (e) {
+        console.warn('[p09] 新建字典项失败：', e && e.message);
+        err.textContent = (e && e.message) || '创建失败';   // 400 重名 / 403 无权限都显示在这里，弹窗不关
+        busy = false;
+        ok.disabled = false;
+      }
+    };
+    ok.addEventListener('click', submit);
+    nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+    return modal;
+  }
+
+  function openRelateModal(lab, onDone) {
+    const buildOptions = () => {
+      sel.textContent = '';
+      for (const i of state.indicators) {
+        sel.appendChild(el('option', {
+          value: String(i.id),
+          text: `${i.name_std || '未命名'}${i.grp ? `（${i.grp}）` : ''}`,
+        }));
+      }
+    };
+    const sel = el('select', { class: 'fh-select', name: 'indicator_id' });
+    buildOptions();
+    const err = el('div', { class: 'fh-error', text: '' });
+    const newBtn = el('button', { class: 'fh-btn fh-btn--ghost p09-newind', type: 'button', text: '+ 新建' });
+    // 仅 owner / admin 可见（后端 manage_ai_indicators）；其它角色隐藏入口，点了必 403
+    if (canManageIndicators) newBtn.addEventListener('click', () => openNewIndicatorModal(onCreated));
+    const body = el('div', { class: 'p09-form' }, [
+      el('label', { class: 'fh-field' }, [
+        el('span', { class: 'fh-label', text: '匹配字典指标' }),
+        el('div', { class: 'p09-indrow' }, [sel, canManageIndicators ? newBtn : null]),
+      ]),
+      err,
+    ]);
+
+    /**
+     * 新建成功后：插字典 → 重建下拉 → 自动选中新项 → toastOk。
+     * 交互选择「不自动归一」：绑定仍由用户回到一级弹窗点「归一」完成
+     * （删除 / 建字典项都是写操作，拆成两步可避免误建即误绑，也便于继续改下拉选项）。
+     */
+    async function onCreated(row) {
+      const id = Number(row && row.id);
+      if (id && !state.indicators.some((x) => Number(x.id) === id)) {
+        state.indicators = [...state.indicators, { ...row, id }];
+      } else if (!id) {
+        state.indicators = await indApi.list().catch(() => state.indicators);
+      }
+      buildOptions();
+      if (id) sel.value = String(id);
+      toastOk('字典项已创建');
+      paintAll();   // 左侧分组计数 / 字典表格同步（弹窗挂 body，不受重绘影响）
+    }
+
+    const ok = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '归一' });
+    const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
+    const modal = openModal({
+      title: '指标归一', body, width: 480,
+      foot: el('div', { style: { display: 'contents' } }, [cancel, ok]),
+    });
+    cancel.addEventListener('click', () => modal.close('cancel'));
+
+    let busy = false;
+    const submit = async () => {
+      if (busy) return;
+      if (!sel.value) { err.textContent = '请选择字典指标'; return; }
+      busy = true;
+      ok.disabled = true;
+      err.textContent = '';
+      try {
+        await labApi.update(lab.id, { indicator_id: Number(sel.value) });
+        modal.close('ok');
+        toastOk('指标已归一');
+        if (typeof onDone === 'function') await onDone();
+      } catch (e) {
+        err.textContent = (e && e.message) || '归一失败';
+        ok.disabled = false;
+        busy = false;
+      }
+    };
+    ok.addEventListener('click', submit);
+    return modal;
+  }
 
   /* ---------------- 数据加载 ---------------- */
 
@@ -116,7 +280,9 @@ export async function render(ctx) {
 
   /* ---------------- 计算 ---------------- */
 
+  /* 表格 / 计数 / sparkline 共用口径：confirmed=1 且 record_verified=1（与后端趋势接口一致，见 labVerifiedOk） */
   const inScope = (l) => Number(l.confirmed) === 1
+    && labVerifiedOk(l)
     && (!state.memberId || String(l.member_id) === String(state.memberId));
 
   function groupsNow() {
@@ -160,7 +326,7 @@ export async function render(ctx) {
         rows.push({
           key: `u${l.id}`, id: null, name: raw, raw: DASH,
           ys, unit: String(l.unit || '') || DASH, ref: refTextOf(l, null),
-          spark: null, danger: false,
+          spark: null, danger: false, lab: l,
         });
       }
       return rows;
@@ -364,10 +530,14 @@ export async function render(ctx) {
         style: { top: `${i * 44}px` },
       }, cells);
       if (!r.id) {
-        row.addEventListener('click', (e) => {
+        row.addEventListener('click', (e) => e.preventDefault());
+        const act = el('button', { class: 'p09-relate', type: 'button', text: '归一' });
+        act.addEventListener('click', (e) => {
           e.preventDefault();
-          toastWarn('该指标尚未归一，暂不能查看趋势');
+          e.stopPropagation();
+          openRelateModal(r.lab, async () => { await loadAll(); paintAll(); });
         });
+        sparkBox.replaceWith(act);
       }
       rowsWrap.appendChild(row);
     });

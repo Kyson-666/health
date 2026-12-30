@@ -213,6 +213,26 @@
   color: var(--text-faint);
 }
 
+/* 成员卡右上「删除」（仅 owner 渲染）：白色半透明描边片，与头像同一视觉族 */
+.p03-card__del {
+  position: absolute;
+  right: 10px;
+  top: 12px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: var(--r-6);
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 22px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.p03-card__del:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
+
 /* ---------------- 底部保单条 [264,321,1152,41] ---------------- */
 
 .p03-family {
@@ -276,3 +296,18 @@
 }
 
 .p03-form__row > .fh-field { flex: 1 1 0; min-width: 0; }
+
+/* 删除成员弹窗：级联范围说明（danger 底色，逐行不写 innerHTML） */
+.p03-delnote {
+  padding: 10px 12px;
+  border: 1px solid #F3C6C6;
+  border-radius: var(--r-8);
+  background: var(--danger-bg);
+}
+.p03-delnote__l {
+  font-size: var(--fs-12);
+  line-height: 1.6;
+  color: var(--danger-text);
+  word-break: break-word;
+}
+.p03-delnote__l:first-child { font-weight: 700; }

@@ -235,6 +235,24 @@
   white-space: nowrap;
 }
 
+.mi-urow__act {
+  position: absolute;
+  right: 16px;
+  top: 24px;
+  height: 18px;
+  padding: 0 8px;
+  border: 1px solid var(--brand-soft);
+  border-radius: var(--r-6);
+  background: var(--bg-card);
+  color: var(--brand-dark);
+  font-family: var(--font-ui);
+  font-size: var(--fs-10);
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .mi-none {
   position: absolute;
   left: 14px;
@@ -242,3 +260,24 @@
   font-size: var(--fs-11);
   color: var(--text-faint);
 }
+
+/* ---------------- 归一 / 新建字典项弹窗（挂 document.body，不入门禁几何） ---------------- */
+
+/* 一级弹窗 380 → 面板内容宽 380−48=332；二级 340 → 292；均在 390 视口的 max-width(358) 内 */
+.mi-form { display: flex; flex-direction: column; gap: 10px; }
+.mi-indrow { display: flex; align-items: center; gap: 8px; }
+.mi-indrow > .fh-select { flex: 1 1 auto; min-width: 0; }
+.mi-newind {
+  flex: 0 0 auto;
+  height: 42px;
+  padding: 0 10px;
+  border-color: var(--border);
+  color: var(--text-secondary);
+  font-size: var(--fs-12);
+  white-space: nowrap;
+}
+
+/* 二级弹窗（新建字典项）：字段纵向 10px，单位 / 分组两列各占一半 */
+.mi-dform { display: flex; flex-direction: column; gap: 10px; }
+.mi-dform__row { display: flex; gap: 10px; }
+.mi-dform__row > .fh-field { flex: 1 1 0; min-width: 0; }

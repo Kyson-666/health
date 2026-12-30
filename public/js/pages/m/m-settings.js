@@ -12,7 +12,7 @@ import { loadPageCss } from '../../css.js';
 import {
   members as membersApi, records as recordsApi, files as filesApi, policies as policiesApi,
   indicators as indicatorsApi, ai as aiApi, settings as settingsApi, costs as costsApi,
-  backup as backupApi, exportData, downloadBlob,
+  backup as backupApi, exportData, downloadBlob, auth as authApi,
 } from '../../api.js';
 import store from '../../store.js';
 import { openModal } from '../../components/modal.js';
@@ -55,13 +55,20 @@ export async function render(ctx) {
     else location.hash = hash;
   }
 
+  const user = (ctx && ctx.user) || store.getUser() || {};
+  const role = (ctx && ctx.role) || store.getRole() || user.role || '';
+  const displayName = user.display_name || user.username || '访客';
+
+  // GET /api/ai/config = manage_ai_indicators（src/routes/ai.js:459，仅 owner/admin）：
+  // 非授权角色不发必然 403 的请求（消除浏览器资源错误日志；aiCfg=null 与 403 catch 行为一致，同桌面 p17 口径）
+  const canViewAiConfig = role === 'owner' || role === 'admin';
   const [membersR, recordsR, filesR, policiesR, indsR, aiR] = await Promise.all([
     membersApi.list().catch((e) => { console.warn('[m-settings] members 失败：', e && e.message); return []; }),
     recordsApi.list({ limit: 1000 }).catch((e) => { console.warn('[m-settings] records 失败：', e && e.message); return []; }),
     filesApi.list({ limit: 1000 }).catch(() => []),
     policiesApi.list().catch(() => []),
     indicatorsApi.list().catch(() => []),
-    aiApi.config().catch(() => null),
+    canViewAiConfig ? aiApi.config().catch(() => null) : Promise.resolve(null),
   ]);
   await settingsApi.get().catch((e) => { console.warn('[m-settings] settings 失败：', e && e.message); return null; });
 
@@ -71,10 +78,6 @@ export async function render(ctx) {
   const policies = Array.isArray(policiesR) ? policiesR : [];
   const inds = Array.isArray(indsR) ? indsR : [];
   const aiCfg = aiR || null;
-
-  const user = (ctx && ctx.user) || store.getUser() || {};
-  const role = (ctx && ctx.role) || store.getRole() || user.role || '';
-  const displayName = user.display_name || user.username || '访客';
 
   const totalFileBytes = files.reduce((s, f) => s + (Number(f.size) || 0), 0);
   const indGroups = new Set(inds.map((i) => String(i.grp || '其他'))).size;
@@ -233,6 +236,61 @@ export async function render(ctx) {
     openModal({ title: '关于与免责声明', body, width: 340 });
   }
 
+  /* ---------------- 修改密码 ---------------- */
+
+  function openPasswordModal() {
+    const oldIn = el('input', { class: 'fh-input', type: 'password', autocomplete: 'current-password', placeholder: '当前密码' });
+    const newIn = el('input', { class: 'fh-input', type: 'password', autocomplete: 'new-password', placeholder: '新密码（8-128 位）' });
+    const confIn = el('input', { class: 'fh-input', type: 'password', autocomplete: 'new-password', placeholder: '确认新密码' });
+    const err = el('div', { class: 'fh-error', text: '' });
+
+    const body = el('div', { class: 'ms-about' }, [
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '当前密码' }), oldIn]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '新密码' }), newIn]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '确认新密码' }), confIn]),
+      err,
+    ]);
+
+    const ok = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '保存' });
+    const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
+    const modal = openModal({
+      title: '修改密码',
+      body,
+      width: 340,
+      foot: el('div', { style: { display: 'contents' } }, [cancel, ok]),
+    });
+    cancel.addEventListener('click', () => modal.close('cancel'));
+
+    let busy = false;
+    const submit = async () => {
+      if (busy) return;
+      const old = String(oldIn.value || '');
+      const next = String(newIn.value || '');
+      const conf = String(confIn.value || '');
+      if (!old) { err.textContent = '请输入当前密码'; oldIn.focus(); return; }
+      if (next.length < 8) { err.textContent = '新密码至少 8 位'; newIn.focus(); return; }
+      if (next.length > 128) { err.textContent = '新密码不能超过 128 位'; newIn.focus(); return; }
+      if (next !== conf) { err.textContent = '两次输入的密码不一致'; confIn.focus(); return; }
+      busy = true;
+      ok.disabled = true;
+      err.textContent = '';
+      try {
+        await authApi.changePassword(old, next);
+        modal.close('ok');
+        toastOk('密码已修改');
+        oldIn.value = '';
+        newIn.value = '';
+        confIn.value = '';
+      } catch (e) {
+        err.textContent = (e && e.message) || '修改失败';
+        ok.disabled = false;
+        busy = false;
+      }
+    };
+    ok.addEventListener('click', submit);
+    body.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+  }
+
   /* ---------------- 绘制 ---------------- */
 
   /* 头像 52×52 圆 brand @18,54 */
@@ -266,7 +324,7 @@ export async function render(ctx) {
     { t: '指标字典', s: `${inds.length} 项 · ${indGroups} 分组`, act: () => goto('#/indicators') },
     { t: '一键完整备份（ZIP）', s: '含全部原件 · 点击下载', act: doBackup, accent: true },
     { t: '导出 JSON / CSV', s: '费用与档案数据', act: openExportModal },
-    { t: '修改密码 / 二次验证', s: 'scrypt + 成员姓名', act: () => goto('#/settings/accounts') },
+    { t: '修改密码 / 二次验证', s: 'scrypt + 成员姓名', act: openPasswordModal },
     { t: '关于与免责声明', s: 'v1.0 · 不构成医疗建议', act: openAboutModal },
   ];
 

@@ -6,12 +6,14 @@
  *   + 头像 40×40 圆（色序 brand / policy / brand-dark / warn-text）@28,106/192/278/364。
  * 数据：GET /api/members（含 record_count）+ GET /api/costs/summary?member_id=&year=（年度费用）。
  * 卡点击 → #/members/<id>；「+ 添加」复用桌面 P03 的 openMemberModal。
+ * 删除成员：仅 owner 在卡右下角渲染「删除」（preventDefault + stopPropagation 拦住 <a> 导航）→
+ *          openDeleteMemberModal（输入姓名确认）→ 成功后刷新列表。
  */
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
 import { members as membersApi, costs as costsApi } from '../../api.js';
 import { money } from '../../format.js';
-import { openMemberModal } from '../p03-members.js';
+import { openMemberModal, openDeleteMemberModal, canDeleteMember } from '../p03-members.js';
 
 const DASH = '—';
 const AVATAR_BG = ['var(--brand)', 'var(--policy)', 'var(--brand-dark)', 'var(--warn-text)'];
@@ -117,6 +119,18 @@ export async function render(ctx) {
         el('span', { class: 'mmb-card__meta', text: meta }),
         el('span', { class: 'mmb-card__chev', text: '›', 'aria-hidden': 'true' }),
       ]);
+      if (canDeleteMember(ctx)) {
+        const delBtn = el('button', { class: 'mmb-card__del', type: 'button', text: '删除' });
+        delBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openDeleteMemberModal(m, async () => { await loadAll(); paint(); }, {
+            records: Number(m.record_count) || 0,
+            files: Number(m.file_count) || 0,
+          });
+        });
+        card.appendChild(delBtn);
+      }
       root.appendChild(card);
     });
   }

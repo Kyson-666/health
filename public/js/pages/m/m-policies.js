@@ -11,8 +11,8 @@
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
 import { policies as policiesApi, members as membersApi, files as filesApi } from '../../api.js';
-import { openModal } from '../../components/modal.js';
-import { toastOk } from '../../components/toast.js';
+import { openModal, confirmModal } from '../../components/modal.js';
+import { toastOk, toastError } from '../../components/toast.js';
 import { money, date } from '../../format.js';
 
 const DASH = '—';
@@ -78,7 +78,20 @@ export async function render(ctx) {
   await loadPageCss('/css/pages/m/m-policies.css');
 
   const root = el('div', { class: 'm-policies' });
-  const state = { policies: [], members: [], showAll: false };
+  const q = (ctx && ctx.query) || {};
+  const state = {
+    policies: [],
+    members: [],
+    showAll: false,
+    filterMemberId: Number(q.member_id) || null,
+    presetPolicyId: Number(q.policy_id) || null,
+  };
+
+  function visiblePolicies() {
+    return state.filterMemberId
+      ? state.policies.filter((p) => Number(p.member_id) === state.filterMemberId)
+      : state.policies;
+  }
 
   async function loadAll() {
     const [list, members] = await Promise.all([
@@ -167,15 +180,44 @@ export async function render(ctx) {
         el('div', { class: 'mp-detail__text', text: p.notes || '—' }),
       ]),
     ]);
-    openModal({ title: p.product_name || '保单详情', body, width: 340 });
+
+    const editBtn = el('button', { class: 'fh-btn', type: 'button', text: '编辑' });
+    const delBtn = el('button', { class: 'fh-btn fh-btn--ghost mp-del', type: 'button', text: '删除' });
+    const close = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '关闭' });
+    const modal = openModal({
+      title: p.product_name || '保单详情',
+      body,
+      width: 340,
+      foot: el('div', { style: { display: 'contents' } }, [editBtn, delBtn, close]),
+    });
+    close.addEventListener('click', () => modal.close('close'));
+    editBtn.addEventListener('click', () => { modal.close('close'); openPolicyModal(p, refresh); });
+    delBtn.addEventListener('click', async () => {
+      const yes = await confirmModal({
+        title: '删除保单',
+        message: `「${p.product_name || '未命名保单'}」删除后不可恢复。`,
+        okText: '删除',
+        danger: true,
+      });
+      if (!yes) return;
+      try {
+        await policiesApi.remove(p.id);
+        modal.close('close');
+        toastOk('保单已删除');
+        await refresh();
+      } catch (e) {
+        toastError((e && e.message) || '删除失败');
+      }
+    });
   }
 
-  /* ---------------- 「+ 录入」弹窗 ---------------- */
+  /* ---------------- 录入 / 编辑保单弹窗 ---------------- */
 
-  function openCreate() {
+  function openPolicyModal(policy, onDone) {
+    const isEdit = !!policy;
     const memberSel = el('select', { class: 'fh-select', name: 'member_id' },
       state.members.map((m) => el('option', { value: String(m.id), text: m.name || '未命名' })));
-    if (state.members.length) memberSel.value = String(state.members[0].id);
+    memberSel.value = policy ? String(policy.member_id) : (state.members.length ? String(state.members[0].id) : '');
     const nameIn = el('input', { class: 'fh-input', name: 'product_name', type: 'text', placeholder: '产品名（必填）' });
     const typeSel = el('select', { class: 'fh-select', name: 'type' },
       POLICY_TYPES.map((t) => el('option', { value: t, text: t })));
@@ -185,6 +227,16 @@ export async function render(ctx) {
     const premIn = el('input', { class: 'fh-input', name: 'premium', type: 'number', min: '0', step: '1', placeholder: '0' });
     const covIn = el('textarea', { class: 'fh-textarea', name: 'coverage_summary', placeholder: '保障摘要（可选）' });
     const err = el('div', { class: 'fh-error', text: '' });
+
+    if (isEdit) {
+      nameIn.value = policy.product_name || '';
+      typeSel.value = policy.type || POLICY_TYPES[0];
+      insurerIn.value = policy.insurer || '';
+      effIn.value = policy.effective_date || '';
+      expIn.value = policy.expiry_date || '';
+      premIn.value = Number(policy.premium) || '';
+      covIn.value = policy.coverage_summary || '';
+    }
 
     const body = el('div', { class: 'mp-form' }, [
       el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '成员' }), memberSel]),
@@ -204,40 +256,47 @@ export async function render(ctx) {
 
     const ok = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '保存' });
     const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
-    const modal = openModal({ title: '录入保单', body, width: 340, foot: el('div', { style: { display: 'contents' } }, [cancel, ok]) });
+    const modal = openModal({ title: isEdit ? '编辑保单' : '录入保单', body, width: 340, foot: el('div', { style: { display: 'contents' } }, [cancel, ok]) });
     cancel.addEventListener('click', () => modal.close('cancel'));
 
     let busy = false;
-    ok.addEventListener('click', async () => {
+    const submit = async () => {
       if (busy) return;
       const product_name = String(nameIn.value || '').trim();
       if (!product_name) { err.textContent = '请填写产品名'; nameIn.focus(); return; }
       if (!effIn.value || !expIn.value) { err.textContent = '请填写生效日与到期日'; return; }
+      const payload = {
+        member_id: Number(memberSel.value),
+        product_name,
+        type: typeSel.value,
+        insurer: String(insurerIn.value || '').trim(),
+        effective_date: effIn.value,
+        expiry_date: expIn.value,
+        premium: Number(premIn.value || 0),
+        coverage_summary: String(covIn.value || '').trim(),
+      };
       busy = true;
       ok.disabled = true;
       err.textContent = '';
       try {
-        await policiesApi.create({
-          member_id: Number(memberSel.value),
-          product_name,
-          type: typeSel.value,
-          insurer: String(insurerIn.value || '').trim(),
-          effective_date: effIn.value,
-          expiry_date: expIn.value,
-          premium: Number(premIn.value || 0),
-          coverage_summary: String(covIn.value || '').trim(),
-        });
+        if (isEdit) await policiesApi.update(policy.id, payload);
+        else await policiesApi.create(payload);
         modal.close('ok');
-        toastOk('保单已录入');
-        await loadAll();
-        paint();
+        toastOk(isEdit ? '保单已保存' : '保单已录入');
+        if (typeof onDone === 'function') await onDone();
       } catch (e) {
         err.textContent = (e && e.message) || '保存失败';
         ok.disabled = false;
         busy = false;
       }
-    });
+    };
+    ok.addEventListener('click', submit);
     if (!state.members.length) err.textContent = '暂无成员，无法录入保单';
+  }
+
+  async function refresh() {
+    await loadAll();
+    paint();
   }
 
   /* ---------------- 绘制 ---------------- */
@@ -285,7 +344,8 @@ export async function render(ctx) {
   function paint() {
     root.textContent = '';
     const today = todayMs();
-    const soon = state.policies.filter((p) => {
+    const visible = visiblePolicies();
+    const soon = visible.filter((p) => {
       const exp = dayMs(p.expiry_date);
       if (exp === null) return false;
       const days = Math.round((exp - today) / 86400000);
@@ -295,7 +355,7 @@ export async function render(ctx) {
 
     /* 页头 + 「+ 录入」 */
     const addBtn = el('button', { class: 'mp-add', type: 'button', text: '+ 录入' });
-    addBtn.addEventListener('click', openCreate);
+    addBtn.addEventListener('click', () => openPolicyModal(null, refresh));
     root.appendChild(el('div', { class: 'mp-head' }, [
       el('span', { class: 'mp-head__t', text: '保险文件' }),
       addBtn,
@@ -308,17 +368,17 @@ export async function render(ctx) {
     ]));
 
     /* 保单卡（首屏 3 张，其余「查看全部」） */
-    const list = state.showAll ? state.policies : state.policies.slice(0, FIRST_N);
+    const list = state.showAll ? visible : visible.slice(0, FIRST_N);
     list.forEach((p, i) => root.appendChild(cardEl(p, i)));
 
-    if (!state.policies.length) {
+    if (!visible.length) {
       root.appendChild(el('div', { class: 'mp-none', text: '暂无保单记录，点右上角「+ 录入」添加' }));
-    } else if (state.policies.length > FIRST_N) {
+    } else if (visible.length > FIRST_N) {
       const toggle = el('button', {
         class: 'mp-more',
         type: 'button',
         style: { top: `${86 + Math.min(list.length, FIRST_N) * 120 + 10}px` },
-        text: state.showAll ? '收起（只显示前 3 张）' : `查看全部保单（${state.policies.length}）›`,
+        text: state.showAll ? '收起（只显示前 3 张）' : `查看全部保单（${visible.length}）›`,
       });
       toggle.addEventListener('click', () => {
         state.showAll = !state.showAll;
@@ -327,12 +387,16 @@ export async function render(ctx) {
       root.appendChild(toggle);
     }
 
-    const rows = state.showAll ? state.policies.length : Math.min(state.policies.length, FIRST_N);
+    const rows = state.showAll ? visible.length : Math.min(visible.length, FIRST_N);
     root.style.height = `${Math.max(800, 86 + rows * 120 + 60)}px`;
   }
 
   await loadAll();
   paint();
+  if (state.presetPolicyId) {
+    const target = state.policies.find((p) => Number(p.id) === state.presetPolicyId);
+    if (target) openDetail(target);
+  }
   return root;
 }
 
