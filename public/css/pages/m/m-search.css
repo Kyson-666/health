@@ -133,6 +133,23 @@
   white-space: nowrap;
 }
 
+/* 明细/检索类不过滤，仅标注：record_verified=0 的结果卡「待核对」小徽标（口径同桌面 .p14-badge） */
+.mse-badge {
+  display: inline-block;
+  vertical-align: 0;
+  margin-left: 6px;
+  height: 14px;
+  line-height: 12px;
+  padding: 0 5px;
+  border: 1px solid #F3DFB8;
+  border-radius: 7px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: var(--fs-10);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .mse-empty {
   position: absolute;
   left: 14px;

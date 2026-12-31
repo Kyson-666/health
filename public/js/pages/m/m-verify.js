@@ -13,8 +13,9 @@ import { ai as aiApi } from '../../api.js';
 import { retryJob, resumeRecognition } from '../../ai.js';
 import { numTrim } from '../../format.js';
 import { toastOk, toastWarn, toastError } from '../../components/toast.js';
-// 阶段中文文案与句式与桌面 P06 同源（STAGES 值集合见 src/routes/ai.js:36），移动端不外露英文 stage
-import { STAGE_TEXT, STAGE_FALLBACK, stageLabel } from '../p06-verify.js';
+// 阶段中文文案与句式与桌面 P06 同源（STAGES 值集合见 src/routes/ai.js:36），移动端不外露英文 stage；
+// 徽标文案同样复用桌面 itemTag（唯一实现），两端「低/中/高置信 · 字典未命中 · 未识别数值」完全一致。
+import { STAGE_TEXT, STAGE_FALLBACK, stageLabel, itemTag } from '../p06-verify.js';
 
 const DASH = '—';
 
@@ -247,12 +248,15 @@ export async function render(ctx) {
       el('span', { class: 'mvf-row__n', text: it.raw_name || it.std_name || it.indicator_name || `指标 ${entry.idx + 1}`, title: it.raw_name || '' }),
       el('span', { class: 'mvf-row__loc', text: tone === 'white' ? `${locText} · 高置信` : locText }),
     ]);
+    // 徽标文案复用桌面 p06 itemTag（唯一实现，口径以桌面为准）：
+    // warn（band=yellow）→「中置信」；danger →「低置信 / 字典未命中 / 未识别数值」（按 p06 优先级）。
+    // 改前本行 warn 分支恒显「待核对」（needs_review ⇒ band=red 必走 danger，warn 行永远是 else），与桌面分裂。
     if (tone === 'warn') {
-      row.appendChild(el('span', { class: 'mvf-row__badge', text: it.needs_review ? '中置信' : '待核对' }));
+      row.appendChild(el('span', { class: 'mvf-row__badge', text: itemTag(it).text }));
     } else if (tone === 'danger') {
       row.appendChild(el('span', {
         class: 'mvf-row__badge mvf-row__badge--danger',
-        text: it.indicator_id ? '低置信' : '字典未命中',
+        text: itemTag(it).text,
       }));
     }
     row.appendChild(el('span', { class: `mvf-row__v${flagDanger ? '' : ' is-normal'}`, text: `${value}${unit}` }));

@@ -6,6 +6,9 @@
  *   4 统计卡 84.5×52 r10 白底 @14/107/199/292,132；时间轴卡 [14,194,362,636] r12 白底。
  * 数据：GET /api/members/:id + records?member_id= + lab-results?member_id=
  *      + costs/summary?member_id=&year= + policies?member_id=。
+ * 口径：本页只有「时间轴明细 + 异常行」（含 indName/labsByRecord 查名）与统计卡计数，属**明细/检索类，不过滤**，
+ *      与桌面 P04 时间轴 / P07 病历详情指标表同口径；指标近 N 次聚合在 P04 右侧「关键指标」卡（复用 p09
+ *      labVerifiedOk，confirmed=1 且 record_verified=1），移动端对应聚合在 m-indicators，本页无同类聚合点。
  * 成员不存在 / 加载失败 → .fh-todo 错误态 + ready=1。
  */
 import { el } from '../../env.js';

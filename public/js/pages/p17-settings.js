@@ -17,6 +17,9 @@
  *     关于卡：版本 / 许可 / 免责声明。
  *   - 数据：GET /api/ai/config、/api/settings、/api/indicators、/api/users、/api/files、/api/costs。
  *   - 「测试连接」→ POST /api/ai/test（AI 不可达 → 可见失败提示，不报错）。
+ *     测试连接 / 脱敏开关均按角色控制：POST /api/ai/test 与 PUT /api/ai/config = manage_ai_indicators
+ *     （src/routes/ai.js:513/467，仅 owner/admin），非授权角色两控件 disabled（CSS 有可见禁用态）并带说明 title，
+ *     不再出现「可点击 → 403」。
  *   - 无 action 热区（侧栏 10 个 nav 由外壳提供）。
  */
 import { el, APP_VERSION } from '../env.js';
@@ -124,11 +127,15 @@ export async function render(ctx) {
       toggleEl.setAttribute('aria-checked', String(on));
     }
     if (toggleTextEl) {
-      toggleTextEl.textContent = `发送前脱敏（姓名/证件/电话/地址自动替换）—— ${on ? '已开启' : '已关闭'}`;
+      // 非 owner/admin 不发 GET /api/ai/config（必 403），脱敏状态未知：不显示「已开启/已关闭」误导，只说明权限
+      toggleTextEl.textContent = canManageIndicators
+        ? `发送前脱敏（姓名/证件/电话/地址自动替换）—— ${on ? '已开启' : '已关闭'}`
+        : '发送前脱敏（姓名/证件/电话/地址自动替换）—— 仅 owner / admin 可查看与修改';
     }
   }
 
   async function testConnection() {
+    if (!canManageIndicators) return; // 双保险：按钮已禁用，防程序化触发吃 403
     if (testBtnEl && testBtnEl.disabled) return;
     if (testBtnEl) { testBtnEl.disabled = true; testBtnEl.title = ''; }
     state.testLabel = '测试中…';
@@ -163,6 +170,7 @@ export async function render(ctx) {
   }
 
   async function toggleDesensitize() {
+    if (!canManageIndicators) return; // 双保险：开关已禁用，防程序化触发吃 403
     if (!state.cfg) { toastWarn('AI 配置不可用'); return; }
     const next = !state.cfg.desensitize;
     const ok = await patchConfig({ desensitize: next });
@@ -366,6 +374,12 @@ export async function render(ctx) {
     testLabelEl = el('span', { text: state.testLabel });
     testBtnEl = el('button', { class: 'p17-test', type: 'button' }, [testLabelEl]);
     testBtnEl.addEventListener('click', testConnection);
+    // POST /api/ai/test = manage_ai_indicators（src/routes/ai.js:513，仅 owner / admin）：
+    // 非授权角色禁用（CSS :disabled 有可见样式），入口不伪装成可点、不让人点了才吃 403
+    if (!canManageIndicators) {
+      testBtnEl.disabled = true;
+      testBtnEl.title = '仅 owner / admin 可测试 AI 连通性';
+    }
     card.appendChild(el('div', { class: 'p17-head' }, [
       el('div', { class: 'p17-head__t', text: 'AI 服务配置' }),
       testBtnEl,
@@ -431,6 +445,11 @@ export async function render(ctx) {
       el('span', { class: 'p17-knob', 'aria-hidden': 'true' }),
     ]);
     toggleEl.addEventListener('click', toggleDesensitize);
+    // PUT /api/ai/config = manage_ai_indicators（src/routes/ai.js:467，仅 owner / admin）：同测试连接，禁用而非点了报错
+    if (!canManageIndicators) {
+      toggleEl.disabled = true;
+      toggleEl.title = '脱敏开关仅 owner / admin 可修改';
+    }
     toggleTextEl = el('span', { class: 'p17-priv__t', text: '' });
     card.appendChild(el('div', { class: 'p17-priv' }, [toggleEl, toggleTextEl]));
     paintAiState();

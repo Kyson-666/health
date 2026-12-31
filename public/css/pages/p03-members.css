@@ -134,6 +134,10 @@
   font-weight: 700;
   color: #fff;
   white-space: nowrap;
+  /* owner 卡右上「删除」≈40×24 @right:10（左缘 ≈218px）：收 140 防长姓名被删除按钮压住（P18 移动端同策略见 m-members.css） */
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .p03-card__rel {

@@ -5,13 +5,15 @@
  * 口径（决议 §5）：
  *   - 时间轴：records?member_id= 按 visit_date 倒序；异常行取该病历 lab_results 中 flag != 'normal' 的项，
  *     拼「异常：<指标> <值><单位> 偏高/偏低」；无异常则不渲染异常行 → 行高 76 降为 58。
- *   - 关键指标（近 3 次）：该成员 lab_results 中 confirmed=1 且 indicator_id 非空的项，按指标分组取最近 3 个
- *     report_date 的值；最多 4 个指标（异常优先，其次字典 id 升序）。
+ *   - 关键指标（近 3 次）：该成员 lab_results 中 confirmed=1 且 record_verified=1 且 indicator_id 非空的项，
+ *     按指标分组取最近 3 个 report_date 的值；最多 4 个指标（异常优先，其次字典 id 升序）。
+ *     聚合口径复用 p09-indicators.js 导出的 labVerifiedOk（全站唯一实现，不另写第二份判定）。
+ *   - 时间轴异常行是明细展示：不过滤 confirmed/record_verified（与 P07 病历详情指标表同口径）。
  *   - 费用摘要：costs/summary?member_id=&year= 的 total（合计 / 医保 / 自付）。
  *   - 保单摘要：policies?member_id= 前 3 份；卡高固定 345，内容不满时下方留白。
  *
  * 热区（决议 §2）：
- *   - 「健康趋势」nav → #/indicators/<id>/trend，id 取该成员有 confirmed 趋势点的第一个指标；无则取字典第一个指标。
+ *   - 「健康趋势」nav → #/indicators/<id>/trend，id 取该成员有 confirmed=1 且 record_verified=1 趋势点的第一个指标；无则取字典第一个指标。
  *   - 「复诊准备」nav → #/reminders。
  *   - 「编辑档案」无热区校验 → 打开编辑弹窗。
  */
@@ -23,6 +25,8 @@ import {
 } from '../api.js';
 import { money, date, numTrim, categoryShort, categoryChipClass } from '../format.js';
 import { openMemberModal, openDeleteMemberModal, canDeleteMember } from './p03-members.js';
+// 统计/趋势/聚合类统一口径（confirmed=1 且 record_verified=1）：复用 p09 唯一实现，见其 labVerifiedOk 注释
+import { labVerifiedOk } from './p09-indicators.js';
 
 const PERSON_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">'
   + '<circle cx="8" cy="3.6" r="3.2" fill="#fff"/>'
@@ -146,19 +150,19 @@ export async function render(ctx) {
     labsByRecord.get(k).push(l);
   }
 
-  // 有 confirmed 趋势点的第一个指标（按 lab id 升序）；无则字典第一个
+  // 有 confirmed=1 且 record_verified=1 趋势点的第一个指标（按 lab id 升序）；无则字典第一个
   const confirmedLabs = labList
-    .filter((l) => Number(l.confirmed) === 1 && l.indicator_id)
+    .filter((l) => Number(l.confirmed) === 1 && l.indicator_id && labVerifiedOk(l))
     .slice()
     .sort((a, b) => Number(a.id) - Number(b.id));
   const trendIndicatorId = confirmedLabs.length
     ? Number(confirmedLabs[0].indicator_id)
     : (indDict.length ? Number(indDict[0].id) : 1);
 
-  // 关键指标分组（近 3 次）
+  // 关键指标分组（近 3 次）：聚合口径 confirmed=1 且 record_verified=1（labVerifiedOk，同 P09 表格 / 趋势图）
   const groups = new Map();
   for (const l of labList) {
-    if (Number(l.confirmed) !== 1 || !l.indicator_id) continue;
+    if (Number(l.confirmed) !== 1 || !l.indicator_id || !labVerifiedOk(l)) continue;
     const gid = Number(l.indicator_id);
     let g = groups.get(gid);
     if (!g) {

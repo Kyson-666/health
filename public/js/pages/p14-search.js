@@ -15,6 +15,9 @@
  *   - **顶栏搜索框背景变 #FFF3D6**（基线 P14 特殊）→ 渲染时给 .tb-search 加内联样式并回填 q。
  *   - 数据：GET /api/search?q=&type=&member_id=（另一路拉 records/files/costs/policies/lab-results/indicators
  *     做丰富字段映射）。
+ *   - 搜索属**明细/检索类：不过滤**（用户必须能搜到待核对数据去核对）。后端为 kind=indicator / record 的
+ *     item 追加 record_verified（0/1）与 confirmed；record_verified === 0 的行渲染「待核对」徽标（.p14-badge）。
+ *     字段缺失（旧后端）时用本地 lab-results / records 行回退判断；仍取不到则不标注，容错不报错。
  *   - 无 action 热区（侧栏 11 个 nav 由外壳提供）。
  */
 import { el } from '../env.js';
@@ -176,12 +179,29 @@ export async function render(ctx) {
     return [...byYear.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }
 
-  function flagOf(lab) {
-    if (!lab) return { text: '', color: 'primary' };
-    if (lab.flag === 'high') return { text: '偏高', color: 'danger' };
-    if (lab.flag === 'low') return { text: '偏低', color: 'warn' };
-    return { text: '正常', color: 'brand-dark' };
-  }
+function flagOf(lab) {
+  if (!lab) return { text: '', color: 'primary' };
+  if (lab.flag === 'high') return { text: '偏高', color: 'danger' };
+  if (lab.flag === 'low') return { text: '偏低', color: 'warn' };
+  return { text: '正常', color: 'brand-dark' };
+}
+
+/**
+ * 命中行的病历核对状态（仅用于「待核对」徽标——搜索是明细/检索类，绝不据此过滤行）。
+ * 优先级：后端 item.record_verified（本轮新增，0/1）→ 本地 lab 行 record_verified（LAB_SELECT）
+ * → 本地 record 行 verified；均取不到（旧后端联调期）返回 undefined，容错不标注、不报错。
+ */
+function recordVerifiedOf(item, lab, rec) {
+  if (item && item.record_verified !== undefined && item.record_verified !== null) return item.record_verified;
+  if (lab && lab.record_verified !== undefined && lab.record_verified !== null) return lab.record_verified;
+  if (rec && rec.verified !== undefined && rec.verified !== null) return rec.verified;
+  return undefined;
+}
+
+/** record_verified === 0 → 「待核对」小徽标；其余（含字段缺失）不渲染 */
+function pendingBadgeIfUnverified(rv) {
+  return Number(rv) === 0 ? el('span', { class: 'p14-badge', text: '待核对' }) : null;
+}
 
   function indicatorRow(item, idx) {
     const lab = state.labs.get(Number(item.ref_id)) || null;
@@ -216,6 +236,8 @@ export async function render(ctx) {
         else toastWarn('该指标尚未归一，暂无法查看趋势');
       });
       const nameEl = el('div', { class: 'p14-ind-name', text: name, title: name });
+      const indBadge = pendingBadgeIfUnverified(recordVerifiedOf(item, lab, state.records.get(Number(item.record_id))));
+      if (indBadge) nameEl.appendChild(indBadge);
 
       return {
         row: el('div', { class: 'p14-ind-row is-first' }, [nameEl, histNode, valueEl, trend]),
@@ -224,8 +246,11 @@ export async function render(ctx) {
     }
 
     const top = 119.5 + (idx - 1) * 46;
+    const name2 = el('div', { class: 'p14-ind-name2', text: name, title: name });
+    const indBadge2 = pendingBadgeIfUnverified(recordVerifiedOf(item, lab, state.records.get(Number(item.record_id))));
+    if (indBadge2) name2.appendChild(indBadge2);
     const wrap = el('div', { class: 'p14-ind-plain', style: { top: `${top}px` } }, [
-      el('div', { class: 'p14-ind-name2', text: name, title: name }),
+      name2,
       el('div', { class: 'p14-ind-val2', text: `${val}${lab && lab.report_date ? ` · ${date(lab.report_date)}` : ''}` }),
       el('div', { class: `p14-ind-flag p14-c--${fl.color}`, text: fl.text }),
     ]);
@@ -248,12 +273,16 @@ export async function render(ctx) {
     const snippet = el('div', { class: 'p14-hit-snip' });
     for (const n of hlNodes(item.highlight, item.snippet)) snippet.appendChild(n);
 
+    const titleEl = el('div', { class: 'p14-hit-title', text: title, title });
+    const recBadge = pendingBadgeIfUnverified(recordVerifiedOf(item, null, rec));
+    if (recBadge) titleEl.appendChild(recBadge);
+
     const row = el('div', {
       class: 'p14-hit',
       style: { top: `${42 + idx * 71}px` },
       role: 'button', tabindex: '0',
     }, [
-      el('div', { class: 'p14-hit-title', text: title, title }),
+      titleEl,
       el('div', { class: 'p14-hit-meta', text: meta, title: meta }),
       snippet,
     ]);

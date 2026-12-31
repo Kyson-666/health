@@ -361,3 +361,78 @@ test('趋势口径：仅「已核对病历 + 已确认指标」进趋势；列�
   assert.ok(trend2.data.points.every((p) => p.record_verified === 1));
   assert.ok(!trend2.data.points.map((p) => p.id).includes(D.id), 'D 仍未确认，核对病历后依旧不入趋势');
 });
+
+/* ------------------------------------------------------------------ *
+ * 任务 1（统一口径·检索类）：/api/search 不过滤任何行，但 indicator / record
+ * 命中必须随行携带核对状态，消除「搜得到但趋势无」的观感不一致。
+ * 构造数据说明（来源标注）：
+ *   - verified=1 病历：人工建档默认值（src/routes/records.js bit(b.verified, 1, 'verified')）
+ *   - verified=0 病历：等价 AI 入库形态（src/routes/ai.js 建病历硬编码 verified=0，
+ *     而 lab_results.confirmed 按模型输出写 1）→ 即「搜得到但趋势无」的场景 B
+ *   - 独立成员 + 独立关键词「检索口径」+ 独立字典项，避免污染其它用例
+ * ------------------------------------------------------------------ */
+test('搜索口径（检索类不过滤）：indicator 命中带 record_verified+confirmed，record 命中带 record_verified，待核对病历的指标仍可搜到', async () => {
+  const m = (await createMember(owner, { name: '搜索口径成员' })).data;
+  const ind = (await owner.json('POST', '/api/indicators', {
+    body: { name_std: '检索口径指标', aliases: ['SEARCHCAL'], unit_default: 'mg/L', ref_template: '0-10', grp: '其他', chart_sort: 121 },
+  })).data;
+  assert.equal(ind.name_std, '检索口径指标');
+
+  const recV1 = (await createRecord(owner, m.id, { title: '检索口径·已核对', verified: 1 })).data;
+  const recV0 = (await createRecord(owner, m.id, { title: '检索口径·待核对', verified: 0 })).data;
+  assert.equal(recV1.verified, 1);
+  assert.equal(recV0.verified, 0);
+
+  const mkLab = (rec, body) => owner.json('POST', '/api/lab-results', {
+    body: { record_id: rec.id, indicator_id: ind.id, indicator_raw: '检索口径指标', unit: 'mg/L', ...body },
+  });
+  const A = (await mkLab(recV1, { value_num: 11, report_date: '2026-01-10', confirmed: 1 })).data; // 已核对+已确认
+  const B = (await mkLab(recV0, { value_num: 22, report_date: '2026-02-10', confirmed: 1 })).data; // 待核对+已确认
+  const C = (await mkLab(recV1, { value_num: 33, report_date: '2026-03-10', confirmed: 0 })).data; // 已核对+未确认
+  const D = (await mkLab(recV0, { value_num: 44, report_date: '2026-04-10', confirmed: 0 })).data; // 待核对+未确认
+
+  /* ---- indicator 命中：4 行一条都不能少（检索类不过滤） ---- */
+  const s = await search(owner, '检索口径指标', `&member_id=${m.id}&type=indicator`);
+  const byId = new Map(s.groups.indicator.items.map((i) => [i.ref_id, i]));
+  assert.equal(s.groups.indicator.count, 4, '搜索不得因 records.verified / lab_results.confirmed 漏掉任何指标行');
+  assert.deepEqual([A, B, C, D].filter((r) => !byId.has(r.id)).map((r) => r.id), [], '待核对病历的指标必须仍可搜到');
+  for (const [row, rv, cf] of [[A, 1, 1], [B, 0, 1], [C, 1, 0], [D, 0, 0]]) {
+    const it = byId.get(row.id);
+    assert.ok('record_verified' in it, `indicator 命中必须含 record_verified（id=${row.id}）`);
+    assert.ok('confirmed' in it, 'indicator 命中必须含 confirmed');
+    assert.equal(it.record_verified, rv, 'record_verified 应等于所属病历 records.verified');
+    assert.equal(it.confirmed, cf, 'confirmed 应等于 lab_results.confirmed');
+    assert.equal(it.record_id, row.record_id, 'record_id 照常返回');
+  }
+  assert.ok(s.groups.indicator.items.every((i) => i.record_verified === 0 || i.record_verified === 1),
+    'record_verified 必须是 0/1（不得为 null/undefined/布尔）');
+
+  /* ---- 「搜得到但趋势无」的一致性：B 被趋势排除，但搜索里能看出它是待核对 ---- */
+  const trend = await owner.json('GET', `/api/indicators/${ind.id}/trend?member_id=${m.id}`);
+  assert.deepEqual(trend.data.points.map((p) => p.id), [A.id], '趋势仍只保留已核对+已确认');
+  assert.ok(byId.has(B.id) && byId.get(B.id).record_verified === 0,
+    'B 不入趋势的原因（所属病历待核对）必须在搜索命中里可见');
+
+  /* ---- record 命中：带自身 verified，且不过滤 ---- */
+  const sRec = await search(owner, '检索口径', `&member_id=${m.id}&type=record`);
+  const recById = new Map(sRec.groups.record.items.map((i) => [i.ref_id, i]));
+  assert.equal(sRec.groups.record.count, 2, '待核对病历本身也必须可搜到');
+  assert.equal(recById.get(recV1.id).record_verified, 1);
+  assert.equal(recById.get(recV0.id).record_verified, 0);
+
+  /* ---- 不过滤的兜底：不带 member_id / type 的全量搜索同样返回 4 指标 + 2 病历 ---- */
+  const sAll = await search(owner, '检索口径', `&member_id=${m.id}`);
+  assert.equal(sAll.groups.indicator.count, 4);
+  assert.equal(sAll.groups.record.count, 2);
+  assert.equal(sAll.groups.indicator.items.every((i) => i.record_verified === 0 || i.record_verified === 1), true);
+
+  /* ---- 核对完成后状态翻转（前端据此标注）；verify 只确认入参列出的指标行 ---- */
+  const verify = await owner.json('POST', `/api/records/${recV0.id}/verify`, { body: { lab_result_ids: [B.id] } });
+  assert.equal(verify.status, 200);
+  const s2 = await search(owner, '检索口径指标', `&member_id=${m.id}&type=indicator`);
+  const byId2 = new Map(s2.groups.indicator.items.map((i) => [i.ref_id, i]));
+  assert.equal(byId2.size, 4, '核对后行数不变（只是状态变化）');
+  assert.equal(byId2.get(B.id).record_verified, 1, '病历核对后 record_verified 应转为 1');
+  assert.equal(byId2.get(D.id).record_verified, 1, '同病历的其它指标行 record_verified 一并转 1');
+  assert.equal(byId2.get(D.id).confirmed, 0, '未被 verify 列入的指标行 confirmed 仍为 0（两个状态互相独立）');
+});

@@ -157,6 +157,9 @@
 
 .p17-toggle.is-on { background: var(--brand); }
 
+/* 非 owner/admin 禁用态（后端 PUT /api/ai/config = manage_ai_indicators）：可见弱化 + not-allowed */
+.p17-toggle:disabled { opacity: 0.5; cursor: not-allowed; }
+
 .p17-knob {
   position: absolute;
   left: 2px;

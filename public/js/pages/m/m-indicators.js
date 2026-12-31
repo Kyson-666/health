@@ -19,26 +19,12 @@ import {
 import { date, numTrim } from '../../format.js';
 import { openModal } from '../../components/modal.js';
 import { toastOk, toastError } from '../../components/toast.js';
+// 统计/趋势/聚合类统一口径（confirmed=1 且 record_verified=1）：复用 p09 全站唯一实现，
+// 不另写第二份判定（p09 模块顶层只有 import / 常量 / 函数声明，无 DOM 与 loadPageCss 副作用；
+// 桌面 p04 / p07 已是同一复用模式）。字段缺失时的 console.warn 由 p09 统一发出。
+import { labVerifiedOk } from '../p09-indicators.js';
 
 const DASH = '—';
-
-/**
- * 指标聚合口径（与桌面 p09-indicators.js / 后端 GET /api/indicators/:id/trend 一致）：
- * confirmed=1 且 record_verified=1（record_verified 来自 records.verified，0=待核对 / 1=已核对）。
- * 待核对病历的指标不进指标卡序列，但「待归一」列表（unmatched）不过滤 verified，两端一致。
- * 容错：后端字段暂缺（undefined / null，联调期未升级）时按已核对处理并 console.warn 一次，避免整页空白。
- */
-let miWarnedMissingVerified = false;
-function labVerifiedOk(l) {
-  if (l.record_verified === undefined || l.record_verified === null) {
-    if (!miWarnedMissingVerified) {
-      miWarnedMissingVerified = true;
-      console.warn('[m-indicators] lab_results 行缺少 record_verified 字段（后端未升级？），本页暂不按病历核对状态过滤');
-    }
-    return true;
-  }
-  return Number(l.record_verified) === 1;
-}
 
 function valueText(l) {
   if (!l) return DASH;

@@ -6,6 +6,14 @@
  * - 记录级授权（record_grants）单独补一遍：只保留「解析出的 record_id 命中授权」的行
  * - 每条命中再经 acl.canRead 复核（成员级 + 记录级），确保不泄露不可见数据
  * - 按 kind 分组（病历 / 指标 / 费用 / 保单 / 附件），每条带 JS 侧高亮片段（不依赖 FTS snippet）
+ *
+ * 统一口径（与 src/routes/lab.js 一致）：搜索属**明细 / 检索类**，**绝不按 records.verified
+ * 或 lab_results.confirmed 过滤任何行**——用户必须能搜到待核对数据才能进入核对流程。
+ * 但趋势（统计类）只含「confirmed=1 且 record_verified=1」的行，若不回传状态就会出现
+ * 「搜得到但趋势图上没有」的观感不一致，因此 indicator / record 两类命中随行返回：
+ *   record_verified：所属病历（record 命中为病历自身）的核对状态 0=待核对 / 1=已核对
+ *   confirmed     ：指标行自身的确认状态 0=未确认（不进趋势）/ 1=已确认
+ * 其他 kind（cost / policy / file）不带这两个字段。
  */
 const config = require('../config');
 const { HttpError, cleanStr, toId } = require('../http');
@@ -26,6 +34,45 @@ function resolveRecordId(db, kind, refId) {
   if (!table) return null;
   const row = db.prepare(`SELECT record_id FROM ${table} WHERE id = ?`).get(Number(refId));
   return row ? (row.record_id ?? null) : null;
+}
+
+/** IN 子句分批大小（避免 hits 较多时占位符超出 SQLite 变量上限） */
+const IN_CHUNK = 400;
+
+/** `SELECT ... WHERE x IN` + 分批占位符，返回合并行（空集合不发 SQL） */
+function selectIn(db, sqlBeforeIn, ids) {
+  const list = [...new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  const rows = [];
+  for (let i = 0; i < list.length; i += IN_CHUNK) {
+    const part = list.slice(i, i + IN_CHUNK);
+    rows.push(...db.prepare(`${sqlBeforeIn} (${part.map(() => '?').join(',')})`).all(...part));
+  }
+  return rows;
+}
+
+/** 状态位归一为 0/1（records.verified 迁移默认 1、lab_results.confirmed 默认 0，均 INTEGER） */
+const toBit = (v) => (Number(v) === 1 ? 1 : 0);
+
+/**
+ * 批量取命中行的核对状态，键为 `${kind}:${ref_id}`。
+ * 只做「补字段」，不参与任何过滤（检索类口径）。用 WHERE id IN 分批查，避免逐条 N+1。
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {Array<{kind:string, ref_id:number}>} hits
+ * @returns {Map<string, {record_verified:number, confirmed?:number}>}
+ */
+function loadVerifyStates(db, hits) {
+  const states = new Map();
+  const labIds = hits.filter((h) => h.kind === 'indicator').map((h) => h.ref_id);
+  const recIds = hits.filter((h) => h.kind === 'record').map((h) => h.ref_id);
+  // LEFT JOIN：孤儿索引行（病历已被删）也不丢字段，record_verified 退化为 0=待核对
+  for (const r of selectIn(db, `SELECT l.id AS id, l.confirmed AS confirmed, r.verified AS record_verified
+      FROM lab_results l LEFT JOIN records r ON r.id = l.record_id WHERE l.id IN`, labIds)) {
+    states.set(`indicator:${r.id}`, { record_verified: toBit(r.record_verified), confirmed: toBit(r.confirmed) });
+  }
+  for (const r of selectIn(db, 'SELECT id AS id, verified AS verified FROM records WHERE id IN', recIds)) {
+    states.set(`record:${r.id}`, { record_verified: toBit(r.verified) });
+  }
+  return states;
 }
 
 /** 取命中位置前后的片段（避免把 2 万字原文整段返回） */
@@ -78,6 +125,8 @@ const routes = [
 
       const seen = new Set();
       const items = [];
+      // 核对状态批量预取（一次 IN 查询拿齐 indicator / record 两类，避免循环内 N+1）
+      const verifyStates = loadVerifyStates(ctx.db, hits);
       for (const h of hits) {
         if (!KIND_LABELS[h.kind]) continue;
         const key = `${h.kind}:${h.ref_id}`;
@@ -89,6 +138,7 @@ const routes = [
         const memberRow = h.member_id ? ctx.db.prepare('SELECT name FROM members WHERE id = ?').get(h.member_id) : null;
         const orig = String(h.orig ?? '');
         const snippet = snippetOf(orig, q);
+        const vs = verifyStates.get(key);
         items.push({
           kind: h.kind,
           label: KIND_LABELS[h.kind],
@@ -96,6 +146,11 @@ const routes = [
           member_id: h.member_id ?? null,
           member_name: memberRow ? memberRow.name : '',
           record_id: recordId,
+          // 检索类不过滤，仅随行标注状态（供前端解释「此处搜得到但趋势图没有」）
+          ...((h.kind === 'indicator' || h.kind === 'record')
+            ? { record_verified: vs ? vs.record_verified : 0 }
+            : null),
+          ...(h.kind === 'indicator' ? { confirmed: vs ? vs.confirmed : 0 } : null),
           title: orig.split('\n')[0] || '',
           snippet,
           highlight: fts.highlight(snippet, q),

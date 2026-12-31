@@ -73,7 +73,12 @@ function itemHasValue(it) {
   return hasNum || hasText;
 }
 
-function itemTag(it) {
+/**
+ * 指标行徽标（置信标签）唯一实现：m-verify 直接 import 复用，两端文案不再各自维护。
+ * 口径（src/ai/normalize.js）：needs_review ⟺ 已降级或 confidence < 0.6 ⟺ band==='red'；
+ * band yellow → 中置信；band green/缺省 → 高置信。桌面历史上只走本函数，不存在「待核对」徽标文案。
+ */
+export function itemTag(it) {
   if (!itemHasValue(it)) return { text: '未识别数值', bg: 'var(--text-faint)' };
   if (!it.indicator_id) return { text: '字典未命中', bg: 'var(--danger)' };
   if (it.band === 'red') return { text: '低置信', bg: 'var(--danger)' };

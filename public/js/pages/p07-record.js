@@ -4,7 +4,9 @@
  *
  * 口径（m3-2 设计决议 §2）：
  *   - 数据：GET /api/records/:id → {record, files, lab_results, costs}；
- *     另取 GET /api/lab-results?limit=1000 用于「趋势」列（该指标最近 3 个 confirmed 点）与指标标准名。
+ *     另取 GET /api/lab-results?limit=1000 用于「趋势」列：该指标最近 3 个 confirmed=1 且 record_verified=1 的点
+ *     （聚合口径复用 p09-indicators.js 导出的 labVerifiedOk，与指标库表格 / 后端趋势接口一致）；
+ *     本病历 lab_results（明细指标表）为明细展示，**不过滤** verified/confirmed，仅标注状态。
  *   - 头卡 mi：成员 / 日期 / 机构 / 分类（format.categoryShort）/ 状态（verified=1 → 已核对 --brand-dark，否则 待核对 --warn-text）。
  *   - 诊断结论：record.diagnosis 按行拆，最多 5 行；空则「暂无诊断记录」。
  *   - 异常指标表：lab_results 中 flag != 'normal' 的项，最多 4 行；趋势列用文本（不用 sparkline SVG）。
@@ -22,6 +24,8 @@ import { records as recordsApi, lab as labApi, files as filesApi } from '../api.
 import { openModal, confirmModal } from '../components/modal.js';
 import { toastOk, toastError } from '../components/toast.js';
 import { money, date, numTrim, bytes, categoryShort } from '../format.js';
+// 统计/趋势/聚合类统一口径（confirmed=1 且 record_verified=1）：复用 p09 唯一实现，见其 labVerifiedOk 注释
+import { labVerifiedOk } from './p09-indicators.js';
 
 const CATEGORIES = ['就诊记录', '检查报告', '化验', '诊断分析', '用药记录', '手术记录', '疫苗接种', '体检报告', '其他', '保险文件'];
 
@@ -71,7 +75,7 @@ function refRange(l) {
   return DASH;
 }
 
-/** 趋势：该指标最近 3 个 confirmed 点 → 「2026:412 → 2026:436 → 2026:458 ↑」 */
+/** 趋势：该指标最近 3 个 confirmed=1 且 record_verified=1 点 → 「2026:412 → 2026:436 → 2026:458 ↑」 */
 function trendText(points) {
   if (!points || !points.length) return DASH;
   const parts = points.map((p) => {
@@ -93,7 +97,8 @@ function trendText(points) {
 function buildTrendMap(allLabs) {
   const g = new Map();
   for (const l of allLabs) {
-    if (Number(l.confirmed) !== 1 || !l.indicator_id) continue;
+    // 聚合口径：confirmed=1 且 record_verified=1（labVerifiedOk，同 P09 表格 / 趋势图 / P04 关键指标）
+    if (Number(l.confirmed) !== 1 || !l.indicator_id || !labVerifiedOk(l)) continue;
     const k = Number(l.indicator_id);
     let arr = g.get(k);
     if (!arr) { arr = []; g.set(k, arr); }

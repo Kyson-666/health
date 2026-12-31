@@ -269,7 +269,8 @@ export async function render(ctx) {
       const card = el('a', { class: `p03-card p03-card--${TONES[i % TONES.length]}`, href: `#/members/${m.id}` }, [
         el('span', { class: 'p03-card__banner' }),
         el('span', { class: 'p03-card__avatar', 'aria-hidden': 'true', html: PERSON_SVG }),
-        el('span', { class: 'p03-card__name', text: m.name || '未命名' }),
+        // 长姓名 CSS 截断（.p03-card__name max-width 140 + ellipsis，见 p03-members.css），title 兜底看全名
+        el('span', { class: 'p03-card__name', text: m.name || '未命名', title: m.name || '未命名' }),
         el('span', { class: 'p03-card__rel', text: relBits.join(' · ') || '—' }),
         el('span', { class: 'p03-card__label p03-card__label--1', text: '档案' }),
         el('span', { class: 'p03-card__val p03-card__val--1', text: `${Number(m.record_count) || 0} 条档案` }),

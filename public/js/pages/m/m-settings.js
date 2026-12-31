@@ -6,6 +6,8 @@
  *   菜单卡 [14,185,362,312] r12 白底（6 行，行步进 52）。
  * 数据：GET /api/auth/me + members + records?limit=1000 + files + policies + indicators + ai/config + settings。
  *   （auth/me 已由 store.loadMe 缓存，这里用 ctx.user / store.getUser()，不重复请求。）
+ * 角色：AI 配置读 / 写、测试连接均 manage_ai_indicators（仅 owner/admin）。非授权角色不发 ai/config 请求
+ *   （同桌面 p17 口径），且弹窗内「测试连接 / 保存密钥 / 清除」全部 disabled（可见禁用态），不出现点了吃 403。
  */
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
@@ -108,6 +110,24 @@ export async function render(ctx) {
     ]);
     const msg = el('div', { class: 'ms-kv__v', text: '' });
     const testBtn = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '测试连接' });
+    /**
+     * 非 owner/admin（canViewAiConfig=false，同桌面 p17 canManageIndicators）：
+     * POST /api/ai/test、PUT /api/ai/config 均为 manage_ai_indicators（src/routes/ai.js:513/467）→ 必 403。
+     * 写控件一律禁用（.fh-btn:disabled 有可见样式）并写明原因，不让用户点了才报错；移动端无脱敏开关控件（只读行）。
+     */
+    if (!canViewAiConfig) {
+      keyIn.disabled = true;
+      keyIn.placeholder = '仅 owner / admin 可修改密钥';
+      saveKeyBtn.disabled = true;
+      saveKeyBtn.title = '仅 owner / admin 可修改 AI 配置';
+      if (clearKeyBtn) {
+        clearKeyBtn.disabled = true;
+        clearKeyBtn.title = '仅 owner / admin 可修改 AI 配置';
+      }
+      testBtn.disabled = true;
+      testBtn.title = '仅 owner / admin 可测试 AI 连通性';
+      msg.textContent = '当前角色只读：仅 owner / admin 可测试连接 / 修改密钥';
+    }
     const body = el('div', { class: 'ms-about' }, [
       el('div', { class: 'ms-kv' }, [el('span', { class: 'ms-kv__k', text: '状态' }), statusVal]),
       row('接口地址', c.base || ''),
@@ -121,10 +141,10 @@ export async function render(ctx) {
     ]);
     const modal = openModal({ title: 'AI 服务配置', body, width: 340 });
 
-    /* 密钥：PUT /api/ai/config {key} 替换 / {clear_key} 清除；空值不发请求 */
+    /* 密钥：PUT /api/ai/config {key} 替换 / {clear_key} 清除；空值不发请求；非 owner/admin 双保险直接 return（按钮已禁用） */
     let keyBusy = false;
     async function submitKey(patch) {
-      if (keyBusy) return;
+      if (keyBusy || !canViewAiConfig) return false;
       keyBusy = true;
       saveKeyBtn.disabled = true;
       if (clearKeyBtn) clearKeyBtn.disabled = true;
@@ -163,7 +183,7 @@ export async function render(ctx) {
 
     let busy = false;
     testBtn.addEventListener('click', async () => {
-      if (busy) return;
+      if (busy || !canViewAiConfig) return; // 非 owner/admin 按钮已禁用，双保险
       busy = true;
       testBtn.disabled = true;
       msg.textContent = '正在测试…';

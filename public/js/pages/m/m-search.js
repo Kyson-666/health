@@ -5,6 +5,9 @@
  * 数据：GET /api/search?q= → groups{record,indicator,cost,policy,file}；
  *      高亮用后端返回的 highlight 分段（hit → 11px warn-text 700）。
  * 分组 tab 按「全部分组 + 有命中的分组」渲染（数据相关，故 tab 数可不等于基线的 4 个）。
+ * 搜索属**明细/检索类：不过滤**（待核对数据必须可搜到去核对）。后端为 kind=indicator / record 的 item
+ * 追加 record_verified（0/1）与 confirmed；record_verified === 0 的结果卡渲染「待核对」徽标（.mse-badge），
+ * 字段缺失（旧后端联调期）时不标注，容错不报错。口径同桌面 p14-search.js。
  */
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
@@ -158,6 +161,11 @@ export async function render(ctx) {
       return;
     }
     rows.forEach(({ kind, it }, i) => {
+      const metaEl = el('span', { class: 'mse-card__m', text: metaOf(kind, it) });
+      // 明细/检索类不过滤，只标注：record_verified=0（后端本轮追加）→ 「待核对」徽标；字段缺失容错
+      if ((kind === 'record' || kind === 'indicator') && Number(it.record_verified) === 0) {
+        metaEl.appendChild(el('span', { class: 'mse-badge', text: '待核对' }));
+      }
       const card = el('a', {
         class: 'mse-card',
         href: hrefOf(kind, it),
@@ -166,7 +174,7 @@ export async function render(ctx) {
       }, [
         el('span', { class: 'mse-card__t', text: it.title || '未命名命中项', title: it.title || '' }),
         el('span', { class: 'mse-card__s' }, snippetNodes(it)),
-        el('span', { class: 'mse-card__m', text: metaOf(kind, it) }),
+        metaEl,
       ]);
       listBox.appendChild(card);
     });

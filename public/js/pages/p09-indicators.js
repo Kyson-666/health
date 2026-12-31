@@ -38,13 +38,19 @@ const MAX_ROWS = 8;
  * record_verified 来自 records.verified（src/routes/lab.js LAB_SELECT，0=待核对 / 1=已核对）：
  * 待核对病历的指标不出现在本页表格 / 趋势，但仍保留在「待归一」列表（state.unmatched 不过滤）。
  * 容错：后端字段暂缺（undefined / null，联调期未升级）时按已核对处理并 console.warn 一次，避免整页空白。
+ *
+ * 全站统计/趋势/聚合类口径的**唯一实现**（明细/检索类不过滤，见下）：
+ *   - p09 指标表格 / 趋势列、p04 成员页摘要 + 关键指标（近 3 次）+ 健康趋势热区、p07 趋势列、
+ *     移动端 m-indicators 指标卡序列均复用本函数，禁止另写第三份；
+ *     新增聚合点一律 import { labVerifiedOk } from './p09-indicators.js'（移动端同理 '../p09-indicators.js'）。
+ *   - 明细/检索类（lab-results 列表、待归一、搜索结果 p14/m-search、病历详情指标表）**不过滤**，只标注「待核对」。
  */
 let p09WarnedMissingVerified = false;
-function labVerifiedOk(l) {
+export function labVerifiedOk(l) {
   if (l.record_verified === undefined || l.record_verified === null) {
     if (!p09WarnedMissingVerified) {
       p09WarnedMissingVerified = true;
-      console.warn('[p09] lab_results 行缺少 record_verified 字段（后端未升级？），本页暂不按病历核对状态过滤');
+      console.warn('[labVerifiedOk] lab_results 行缺少 record_verified 字段（后端未升级？），聚合口径暂不按病历核对状态过滤');
     }
     return true;
   }

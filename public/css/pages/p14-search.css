@@ -328,6 +328,24 @@
   border-radius: 2px;
 }
 
+/* 明细/检索类不过滤，仅标注：record_verified=0 的命中行「待核对」小徽标（内联于名称/标题行） */
+.p14-badge {
+  display: inline-block;
+  vertical-align: 1px;
+  margin-left: 6px;
+  height: 16px;
+  line-height: 14px;
+  padding: 0 6px;
+  border: 1px solid #F3DFB8;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 /* ---------------- 底部两卡（费用 / 保单与附件） ---------------- */
 
 .p14-crow,
