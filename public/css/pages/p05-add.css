@@ -1,7 +1,7 @@
 /*
  * P05 添加资料（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
- * 队列区固定 3 槽（272px）+「下一步」钉在 y=442：空态渲染 3 个占位槽 + 2 条空轨道，
- * 有文件时槽位被真实队列项（有进度条 82 高 / 无进度条 72 高，间距 12）替换，几何一致。
+ * 队列区高度恒定（272px）+「下一步」钉在 y=442：空态只渲染 1 个提示块（82 高，含进度条占位），
+ * 有文件时该块被真实队列项（有进度条 82 高 / 无进度条 72 高，间距 12）替换，几何一致。
  */
 
 .p05 {
@@ -333,13 +333,23 @@
   top: 44px;
   width: 328px;
   height: 272px;
+  /* 队列区几何恒定（高 272，下一步钉在 y=442）：≥4 项时区内纵向滚动，
+     禁止溢出压到「下一步」按钮；细窄滚动条避免挤裁条目右侧内容 */
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
 }
+
+.p05-ql::-webkit-scrollbar { width: 6px; }
+.p05-ql::-webkit-scrollbar-track { background: transparent; }
+.p05-ql::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
 
 /* 真实队列项（有进度条 82 高 / 无进度条 72 高） */
 
 .p05-q {
   position: relative;
-  width: 328px;
+  width: 100%;
+  box-sizing: border-box;
   height: 82px;
   border-radius: var(--r-8);
   background: var(--bg-head);
@@ -432,7 +442,7 @@
 
 .p05-q__fill.is-warn { background: var(--warn-text); }
 
-/* 队列空态：3 个槽位占位块 + 2 条空轨道（与队列项同尺寸同底色） */
+/* 队列空态：仅 1 个提示块（与队列项同尺寸同底色；slot2/slot3 空白占位已移除） */
 
 .p05-slot {
   position: absolute;
@@ -443,8 +453,6 @@
 }
 
 .p05-slot--1 { top: 0; height: 82px; }
-.p05-slot--2 { top: 94px; height: 82px; }
-.p05-slot--3 { top: 188px; height: 72px; }
 
 .p05-slot__t {
   position: absolute;

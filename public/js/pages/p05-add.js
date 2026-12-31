@@ -6,9 +6,9 @@
  *   - 「AI 自动识别」chip [576,168,90,32] 是 action 热区 → 只切换本地识别模式，不跳转路由。
  *   - 拖拽区外框 [264,226,776,575] r12 + 1.5px brand 描边；拖拽高亮只改描边色不改尺寸。
  *   - 底部 ai / man 两卡 382×63：选中态 2px brand 描边，未选 1px border。
- *   - 队列卡外框 [1056,125,360,751] 恒定；队列区固定 3 槽（272px），「下一步」按钮钉在 y=442。
- *     队列空态渲染 3 个槽位占位块 + 2 条空轨道（主对话裁定：UI 空态设计，非假数据）；
- *     有文件时槽位被真实队列项替换，几何完全一致。
+ *   - 队列卡外框 [1056,125,360,751] 恒定；队列列表区高度恒定（272px），「下一步」按钮钉在 y=442。
+ *     队列空态只渲染 1 个提示块（slot1：标题 + 说明 + 进度条占位），不再渲染空槽占位卡片；
+ *     有文件时该块被真实队列项替换，几何完全一致。
  *   - 上传走 createUploadQueue 的 XHR 真实进度；AI 模式上传完成后建 job 并调 ai.resumeRecognition，
  *     成功跳 #/verify/<jobId>；中断保留队列与 jobId，可「继续识别」续传。
  */
@@ -266,14 +266,11 @@ export async function render(ctx) {
   /* ---------------- 队列渲染 ---------------- */
 
   function slotEmpty() {
-    const slot1 = el('div', { class: 'p05-slot p05-slot--1' }, [
+    return el('div', { class: 'p05-slot p05-slot--1' }, [
       el('span', { class: 'p05-slot__t', text: '尚未选择文件' }),
       el('span', { class: 'p05-slot__d', text: '选择文件后将在此显示上传进度与识别状态' }),
       el('span', { class: 'p05-slot__track' }),
     ]);
-    const slot2 = el('div', { class: 'p05-slot p05-slot--2' }, [el('span', { class: 'p05-slot__track' })]);
-    const slot3 = el('div', { class: 'p05-slot p05-slot--3' });
-    return [slot1, slot2, slot3];
   }
 
   function statusOf(it) {
@@ -290,7 +287,7 @@ export async function render(ctx) {
     qList.textContent = '';
 
     if (!state.items.length) {
-      for (const node of slotEmpty()) qList.appendChild(node);
+      qList.appendChild(slotEmpty());
       return;
     }
 
