@@ -216,7 +216,9 @@ export async function render(ctx) {
     await resumeRecognition(jobId, {
       onStage: (stage, info) => {
         if (stage === 'transcribe:progress' && info) {
-          progRight.textContent = `${files.length} 完成 · 转录第 ${info.page} 页`;
+          progRight.textContent = `转录中 ${Number(info.done) || 0}/${Number(info.total) || 0} 页`;
+        } else if (stage === 'extract') {
+          progRight.textContent = '抽取指标中…';
         }
       },
     });

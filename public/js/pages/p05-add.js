@@ -130,6 +130,10 @@ export async function render(ctx) {
         progress: 0,
         result: null,
         errorText: '',
+        // 识别阶段进度（recogStage: 'transcribe' | 'extract'；recogDone/recogTotal: 已提交页数 / 本批需提交总页数）
+        recogStage: '',
+        recogDone: 0,
+        recogTotal: 0,
         dom: null,
       });
     }
@@ -276,10 +280,25 @@ export async function render(ctx) {
   function statusOf(it) {
     if (it.state === 'pending') return { text: '排队中', tone: 'faint' };
     if (it.state === 'uploading') return { text: `上传中 ${Math.round((it.progress || 0) * 100)}%`, tone: 'brand' };
-    if (it.state === 'recognizing') return { text: '识别中', tone: 'brand' };
+    if (it.state === 'recognizing') {
+      if (it.recogStage === 'extract') return { text: '抽取指标中…', tone: 'brand' };
+      if (it.recogTotal > 0) return { text: `转录中 ${it.recogDone}/${it.recogTotal} 页`, tone: 'brand' };
+      return { text: '识别中…', tone: 'brand' };
+    }
     if (it.state === 'partial') return { text: it.errorText || '部分完成', tone: 'warn' };
     if (it.state === 'error') return { text: it.errorText || '上传失败', tone: 'danger' };
     return { text: '已完成 · 待核对', tone: 'warn' };
+  }
+
+  /** 进度条宽度（px，轨道 304）：uploading 按真实比例；recognizing 按转录进度（最少 4% 视觉反馈），extract 满格表示进入下一阶段 */
+  function fillWidthOf(it, hasTrack) {
+    if (it.state === 'uploading') return Math.round((it.progress || 0) * 304);
+    if (it.state === 'recognizing') {
+      if (it.recogStage === 'extract') return 304;
+      const ratio = it.recogTotal > 0 ? (it.recogDone || 0) / it.recogTotal : 0;
+      return Math.round(Math.max(ratio, 0.04) * 304);
+    }
+    return hasTrack ? 304 : 0;
   }
 
   function renderQueue() {
@@ -296,7 +315,7 @@ export async function render(ctx) {
       const st = statusOf(it);
       const fill = el('span', {
         class: `p05-q__fill${st.tone === 'warn' ? ' is-warn' : ''}`,
-        style: { width: `${it.state === 'uploading' ? Math.round((it.progress || 0) * 304) : (hasTrack ? 304 : 0)}px` },
+        style: { width: `${fillWidthOf(it, hasTrack)}px` },
       });
       const statusNode = el('span', { class: `p05-q__status p05-q__status--${st.tone}`, text: st.text });
       const node = el('div', { class: `p05-q${hasTrack ? '' : ' p05-q--notrack'}` }, [
@@ -357,7 +376,12 @@ export async function render(ctx) {
       return;
     }
     const fileIds = ready.map((it) => Number(it.result.id));
-    for (const it of ready) it.state = 'recognizing';
+    for (const it of ready) {
+      it.state = 'recognizing';
+      it.recogStage = 'transcribe';
+      it.recogDone = 0;
+      it.recogTotal = 0;
+    }
     renderQueue();
     try {
       const created = await createJob(state.memberId, fileIds);
@@ -365,7 +389,15 @@ export async function render(ctx) {
       await resumeRecognition(jobId, {
         onStage: (stage, info) => {
           if (stage === 'transcribe:progress' && info) {
-            for (const it of ready) it.errorText = `已转录 ${info.done}/${info.total} 页`;
+            for (const it of ready) {
+              it.recogStage = 'transcribe';
+              it.recogDone = Number(info.done) || 0;
+              it.recogTotal = Number(info.total) || 0;
+              it.errorText = `已转录 ${info.done}/${info.total} 页`;
+            }
+            renderQueue();
+          } else if (stage === 'extract') {
+            for (const it of ready) it.recogStage = 'extract';
             renderQueue();
           }
         },
