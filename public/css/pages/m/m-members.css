@@ -31,6 +31,9 @@
   position: absolute;
   right: 30px;
   top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   border: 0;
   padding: 0;
   background: transparent;
@@ -40,6 +43,13 @@
   line-height: 18px;
   color: var(--brand);
   cursor: pointer;
+}
+.mmb-add__ico {
+  width: 16px;
+  height: 16px;
+}
+.mmb-add__t {
+  line-height: 18px;
 }
 
 /* ---------- 成员卡 362×76 r12 白底（top 由 JS 内联：44 + i*86） ---------- */
@@ -132,6 +142,9 @@
   right: 8px;
   top: 46px;
   height: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 0 8px;
   border: 1px solid #F3C6C6;
   border-radius: var(--r-6);
@@ -140,9 +153,13 @@
   font-family: var(--font-ui);
   font-size: var(--fs-10);
   font-weight: 500;
-  line-height: 20px;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+}
+.mmb-card__del-ico {
+  width: 12px;
+  height: 12px;
 }
 .mmb-card__del:hover { background: var(--danger-bg); border-color: var(--danger); }
 

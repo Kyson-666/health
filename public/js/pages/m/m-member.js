@@ -21,6 +21,8 @@ import {
 } from '../../api.js';
 import { money, date, numTrim } from '../../format.js';
 import { openMemberModal, openDeleteMemberModal, canDeleteMember } from '../p03-members.js';
+// 统一移动端图标系统
+import { mIcon } from '../../components/m-icons.js';
 // 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
 import { canWriteMember } from '../../store.js';
 
@@ -136,7 +138,10 @@ export async function render(ctx) {
     const subParts = [member.relationship, member.gender, age !== null ? `${age} 岁` : '', note].filter(Boolean);
     // 写入口门控：PUT /api/members/:id = acl.requireWrite(member_id) → 不可写成员不渲染「编辑」
     const editBtn = canWriteMember(member.id)
-      ? el('button', { class: 'mm-banner__edit', type: 'button', text: '编辑' })
+      ? el('button', { class: 'mm-banner__edit', type: 'button' }, [
+        mIcon('edit', 'mm-banner__ico'),
+        el('span', { text: '编辑' }),
+      ])
       : null;
     if (editBtn) {
       editBtn.addEventListener('click', () => openMemberModal(ctx, member, async () => { await load(); paint(); }));
@@ -144,11 +149,14 @@ export async function render(ctx) {
     // 删除成员：仅 owner（后端 manage_members 不放 admin）；带 --del 修饰符时姓名/副标题收 48px 让位
     const delBtn = canDeleteMember(ctx)
       ? el('button', {
-        class: 'mm-banner__del', type: 'button', text: '删除',
+        class: 'mm-banner__del', type: 'button',
         onClick: () => openDeleteMemberModal(member, () => navigate('#/members'), {
           records: records.length, labs: labs.length, policies: policies.length,
         }),
-      })
+      }, [
+        mIcon('trash', 'mm-banner__ico'),
+        el('span', { text: '删除' }),
+      ])
       : null;
     root.appendChild(el('div', { class: `mm-banner${delBtn ? ' mm-banner--del' : ''}` }, [
       el('span', { class: 'mm-avatar', 'aria-hidden': 'true' }, [
@@ -217,13 +225,19 @@ export async function render(ctx) {
       el('span', { class: 'mm-pager__info', text: `共 ${allRows.length} 条 · 第 ${tlPage}/${pageCount} 页` }),
       el('div', { class: 'mm-pager__btns' }, [
         el('button', {
-          class: 'mm-pager__btn mm-pager__prev', type: 'button', text: '上一页',
+          class: 'mm-pager__btn mm-pager__prev', type: 'button',
           disabled: tlPage <= 1, onClick: () => setTlPage(tlPage - 1),
-        }),
+        }, [
+          mIcon('chevron-left', 'mm-pager__ico'),
+          el('span', { text: '上一页' }),
+        ]),
         el('button', {
-          class: 'mm-pager__btn mm-pager__next', type: 'button', text: '下一页',
+          class: 'mm-pager__btn mm-pager__next', type: 'button',
           disabled: tlPage >= pageCount, onClick: () => setTlPage(tlPage + 1),
-        }),
+        }, [
+          el('span', { text: '下一页' }),
+          mIcon('chevron-right', 'mm-pager__ico'),
+        ]),
       ]),
     ]);
     card.appendChild(pager);

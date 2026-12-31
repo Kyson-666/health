@@ -1,10 +1,31 @@
 /*
- * P18i-2 移动端登录（m-login，bare 路由，无外壳 / 无状态栏占位）。
- * 本页 CSS 直接使用基线绝对坐标（根元素从视口 0,0 开始）。
+ * 移动端登录（m-login，bare 路由，无外壳 / 无状态栏占位）。
+ * 视觉与桌面 p01-login 对齐：品牌区（brand 底 + logo/标题/说明/三条卖点）+ 表单卡
+ * （标题 / 仅初始化模式的副标题与 hint / 用户名 → 密码 / 错误条 / 主按钮）。
+ * 纵向自适应布局，390 宽不产生横向溢出，整屏 844 高。
  */
+
+.mi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  line-height: 0;
+  color: inherit;
+}
+
+.mi svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 
 .m-login {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 390px;
   height: 844px;
   background: var(--bg-canvas);
@@ -12,123 +33,231 @@
   overflow: hidden;
 }
 
-/* ---------- logo 36×36 r10 brand @28,60 ---------- */
+/* ---------- 品牌区 ---------- */
+.mlg-brand {
+  flex: 0 0 auto;
+  padding: 36px 24px 20px;
+  background: var(--brand);
+}
+
 .mlg-logo {
-  position: absolute;
-  left: 28px;
-  top: 60px;
+  display: flex;
+  align-items: center;
+  height: 36px;
+}
+
+.mlg-logo__ico {
   width: 36px;
   height: 36px;
   border-radius: var(--r-10);
-  background: var(--brand);
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.mlg-logo__t {
+  margin-left: 12px;
+  font-size: var(--fs-18);
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.mlg-h1 {
+  margin: 12px 0 0;
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.mlg-sub {
+  margin: 8px 0 0;
+  font-size: var(--fs-12);
+  line-height: 18px;
+  color: var(--text-on-brand-soft);
+}
+
+.mlg-feats {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mlg-ft {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.mlg-ft__dot {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
 }
-.mlg-logo__ico { display: flex; }
+
+.mlg-ft__ico {
+  width: 13px;
+  height: 13px;
+  color: #fff;
+}
+
+.mlg-ft__c {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mlg-ft__n {
+  font-size: var(--fs-12);
+  line-height: 18px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.mlg-ft__d {
+  font-size: var(--fs-10);
+  line-height: 14px;
+  color: var(--text-on-brand-soft);
+}
+
+/* ---------- 表单卡 ---------- */
+.mlg-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow: hidden;
+}
+
+.mlg-card {
+  padding: 20px 18px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-14);
+  background: var(--bg-card);
+  box-shadow: 0 8px 24px rgba(12, 33, 45, 0.08);
+}
 
 .mlg-title {
-  position: absolute;
-  left: 74px;
-  top: 64px;
-  font-size: var(--fs-18);
+  display: inline-block;
+  font-size: var(--fs-20);
+  line-height: 29px;
   font-weight: 700;
-  line-height: 24px;
   color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.mlg-subtitle {
+  margin-top: 8px;
+  font-size: var(--fs-12);
+  line-height: 17px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mlg-sub {
-  position: absolute;
-  left: 28px;
-  top: 108px;
-  font-size: var(--fs-12);
-  line-height: 16px;
-  color: var(--text-faint);
-  white-space: nowrap;
+
+.mlg-field {
+  display: block;
+  margin-top: 14px;
 }
 
 .mlg-label {
-  position: absolute;
-  left: 28px;
+  display: block;
   font-size: var(--fs-12);
+  line-height: 17px;
   font-weight: 500;
-  line-height: 16px;
   color: var(--text-secondary);
   white-space: nowrap;
 }
-.mlg-label--pw { top: 152px; }
-.mlg-label--un { top: 235px; }
 
-/* ---------- 两输入框 334×46 r10 白底 @28,176 / @28,259 ---------- */
 .mlg-input {
-  position: absolute;
-  left: 28px;
-  width: 334px;
-  height: 46px;
+  display: block;
+  box-sizing: border-box;
+  margin-top: 6px;
+  width: 100%;
+  height: 44px;
   padding: 0 14px;
-  border: 0;
-  border-radius: var(--r-10);
-  background: var(--bg-card);
-  font-family: var(--font-num);
+  border: 1px solid var(--border);
+  border-radius: var(--r-8);
+  background: var(--bg-subtle);
+  font-family: var(--font-ui);
   font-size: var(--fs-14);
   color: var(--text-primary);
-  outline: none;
+  outline: 0;
 }
-.mlg-input--pw { top: 176px; }
-.mlg-input--un { top: 259px; }
-.mlg-input::placeholder {
-  font-family: var(--font-ui);
-  color: var(--text-faint);
-}
-.mlg-input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
-/* ---------- 登录按钮 334×48 r12 brand @28,319 ---------- */
+.mlg-input::placeholder { color: var(--text-faint); }
+.mlg-input:focus { border-color: var(--brand); background: #fff; }
+
+/* ---------- 错误条（无错误时整条不可见） ---------- */
+.mlg-err {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 8px 12px;
+  border-radius: var(--r-6);
+  background: var(--danger-bg);
+}
+
+.mlg-err[hidden] { display: none; }
+
+.mlg-err__ico {
+  width: 14px;
+  height: 14px;
+  color: var(--danger);
+}
+
+.mlg-err__ico[hidden] { display: none; }
+
+.mlg-err__t {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-11);
+  line-height: 16px;
+  color: var(--danger-text);
+}
+
+/* ---------- 主按钮 ---------- */
 .mlg-btn {
-  position: absolute;
-  left: 28px;
-  top: 319px;
-  width: 334px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-12);
-  background: var(--brand);
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
+  height: 46px;
+  margin-top: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-10);
+  background: var(--brand);
   cursor: pointer;
 }
-.mlg-btn:disabled { opacity: 0.7; }
+
+.mlg-btn:hover { background: #0B6479; }
+.mlg-btn:disabled { opacity: 0.7; cursor: default; }
+
 .mlg-btn__t {
   font-family: var(--font-ui);
   font-size: var(--fs-15);
   font-weight: 500;
   line-height: 20px;
-  color: #fff;
+  color: var(--text-on-brand);
   letter-spacing: 2px;
 }
 
-/* ---------- 错误提示 / 脚注 ---------- */
-.mlg-err {
-  position: absolute;
-  left: 28px;
-  top: 374px;
-  width: 334px;
-  min-height: 16px;
-  font-size: var(--fs-12);
-  line-height: 16px;
-  color: var(--danger);
-  text-align: center;
-}
-.mlg-foot {
-  position: absolute;
-  left: 28px;
-  top: 382px;
-  width: 334px;
+/* ---------- 初始化模式 hint（仅 needSetup 渲染） ---------- */
+.mlg-hint {
+  margin-top: 10px;
   font-size: var(--fs-10);
   line-height: 14px;
   color: var(--text-faint);
   text-align: center;
-  white-space: nowrap;
 }
-.m-login.is-error .mlg-foot { top: 404px; }

@@ -69,12 +69,11 @@
   text-align: left;
   cursor: pointer;
 }
-.mo-alert__dot {
-  flex: 0 0 6px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--danger);
+.mo-alert__ico {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  color: var(--danger);
 }
 .mo-alert__text {
   flex: 1 1 auto;
@@ -103,25 +102,27 @@
   gap: 6px;
   cursor: pointer;
 }
+/* 快捷卡条总宽 = 页面标准内容宽 358（16..374，与 .mo-alert / .mo-card 同左右边距）：
+   主卡 130 + 3×68 + 3×8（间距）= 358 → left 16 / 154 / 230 / 306，右边界 374（留边 16）。 */
 .mo-quick--main {
   left: 16px;
-  width: 150px;
+  width: 130px;
   background: var(--brand);
   color: #fff;
   font-weight: 500;
 }
-.mo-quick--2 { left: 176px; width: 74px; }
-.mo-quick--3 { left: 260px; width: 74px; }
-.mo-quick--4 { left: 344px; width: 74px; }
+.mo-quick--2 { left: 154px; width: 68px; }
+.mo-quick--3 { left: 230px; width: 68px; }
+.mo-quick--4 { left: 306px; width: 68px; }
 
+/* 快捷卡图标：主卡白描边，普通卡品牌色（不再用灰底占位方块） */
 .mo-quick__ico {
-  width: 20px;
-  height: 20px;
-  border-radius: var(--r-6);
-  background: var(--bg-chip);
+  width: 22px;
+  height: 22px;
+  color: var(--brand);
 }
 .mo-quick--main .mo-quick__ico {
-  background: rgba(255, 255, 255, 0.28);
+  color: #fff;
 }
 
 /* ---------- 两白卡 ---------- */

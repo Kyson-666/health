@@ -16,6 +16,8 @@ import { policies as policiesApi, members as membersApi, files as filesApi } fro
 import { openModal, confirmModal } from '../../components/modal.js';
 import { toastOk, toastError } from '../../components/toast.js';
 import { money, date } from '../../format.js';
+// 统一移动端图标系统
+import { mIcon } from '../../components/m-icons.js';
 // 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
 import { canWriteAnyMember, canWriteMember } from '../../store.js';
 
@@ -386,7 +388,13 @@ export async function render(ctx) {
       row.appendChild(el('span', { class: 'mp-attach__name', text: p.attachment_name || '附件原件', title: p.attachment_name || '' }));
       const pv = el('button', { class: 'mp-attach__btn mp-attach__pv', type: 'button', text: '预览' });
       pv.addEventListener('click', (e) => { e.stopPropagation(); openPreview(p.attachment_id, p.attachment_name || ''); });
-      const dl = el('a', { class: 'mp-attach__btn mp-attach__dl', href: downloadHref(p.attachment_id), download: p.attachment_name || '', text: '下载' });
+      const dl = el('a', {
+        class: 'mp-attach__btn mp-attach__dl',
+        href: downloadHref(p.attachment_id), download: p.attachment_name || '',
+      }, [
+        mIcon('download', 'mp-attach__ico'),
+        el('span', { text: '下载' }),
+      ]);
       dl.addEventListener('click', (e) => e.stopPropagation());
       row.appendChild(pv);
       row.appendChild(dl);
@@ -434,7 +442,12 @@ export async function render(ctx) {
     /* 页头 + 「+ 录入」 */
     // 写入口门控：POST /api/policies = acl.requireWrite(member_id) → 无可写成员（只读账号）不渲染「+ 录入」
     const canAdd = canWriteAnyMember() && state.members.some((m) => canWriteMember(m.id));
-    const addBtn = canAdd ? el('button', { class: 'mp-add', type: 'button', text: '+ 录入' }) : null;
+    const addBtn = canAdd
+      ? el('button', { class: 'mp-add', type: 'button' }, [
+        mIcon('plus', 'mp-add__ico'),
+        el('span', { text: '录入' }),
+      ])
+      : null;
     if (addBtn) addBtn.addEventListener('click', () => openPolicyModal(null, refresh));
     root.appendChild(el('div', { class: 'mp-head' }, [
       el('span', { class: 'mp-head__t', text: '保险文件' }),

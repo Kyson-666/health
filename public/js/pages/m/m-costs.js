@@ -16,6 +16,8 @@ import { createBarChart } from '../../components/chart-bar.js';
 import { openModal, confirmModal } from '../../components/modal.js';
 import { toastOk, toastWarn, toastError } from '../../components/toast.js';
 import { money, date, monthLabel } from '../../format.js';
+// 统一移动端图标系统
+import { mIcon } from '../../components/m-icons.js';
 // 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
 import { canWriteAnyMember, canWriteMember } from '../../store.js';
 
@@ -213,7 +215,12 @@ export async function render(ctx) {
     /* 页头 + 右上按钮 [304,51,70,30] */
     // 写入口门控：POST /api/costs = acl.requireWrite(member_id) → 无可写成员（只读账号）不渲染「+ 记一笔」
     const canAdd = canWriteAnyMember() && state.members.some((m) => canWriteMember(m.id));
-    const addBtn = canAdd ? el('button', { class: 'mcf-add', type: 'button', text: '+ 记一笔' }) : null;
+    const addBtn = canAdd
+      ? el('button', { class: 'mcf-add', type: 'button' }, [
+        mIcon('plus', 'mcf-add__ico'),
+        el('span', { class: 'mcf-add__t', text: '记一笔' }),
+      ])
+      : null;
     if (addBtn) addBtn.addEventListener('click', () => openCostModal(null, refresh));
     root.appendChild(el('div', { class: 'mcf-head' }, [
       el('span', { class: 'mcf-head__t', text: '费用记录' }),

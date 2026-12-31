@@ -21,6 +21,17 @@ import { STAGE_TEXT, STAGE_FALLBACK, stageLabel, itemTag } from '../p06-verify.j
 
 const DASH = '—';
 
+/* 分类枚举与桌面 P06 / src/config.js CATEGORIES 一致 */
+const CATEGORIES = ['就诊记录', '检查报告', '化验', '诊断分析', '用药记录', '手术记录', '疫苗接种', '体检报告', '其他', '保险文件'];
+
+/* 静态 SVG 常量（不拼用户数据） */
+const WARN_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">'
+  + '<circle cx="8" cy="8" r="8" fill="#F59E0B"/>'
+  + '<path d="M8 3.6v5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>'
+  + '<circle cx="8" cy="11.7" r="1" fill="#fff"/></svg>';
+const CHECK_SVG = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">'
+  + '<path d="M2.6 7.4l2.9 2.9 5.6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 function parseDatePrefix(s) {
   const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(s || '').trim());
   return m ? m[1] : '';
@@ -36,21 +47,39 @@ function errorPanel(title, desc, hash) {
 
 /* ------------------------------ 提交入参（同 P06） ------------------------------ */
 
-function buildRecordPayload(record) {
+/** 可编辑字段状态（弹窗/面板重建时保留用户修改）；缺省字段回落 draft.record */
+function makeEditState(record) {
   return {
-    category: record.category || '其他',
-    title: String(record.title || '').trim() || '未命名报告',
-    exam_item: record.exam_item || '',
+    title: String(record.title || ''),
+    category: CATEGORIES.includes(record.category) ? record.category : '其他',
     visit_date: parseDatePrefix(record.visit_date),
-    hospital: record.hospital || '',
-    department: record.department || '',
-    doctor: record.doctor || '',
-    chief_complaint: record.chief_complaint || '',
-    findings: record.findings || '',
-    diagnosis: record.diagnosis || '',
-    treatment: record.treatment || '',
-    notes: record.notes || '',
+    hospital: String(record.hospital || ''),
+    department: String(record.department || ''),
+    doctor: String(record.doctor || ''),
     next_visit_date: parseDatePrefix(record.next_visit_date),
+    diagnosis: String(record.diagnosis || ''),
+    findings: String(record.findings || ''),
+    treatment: String(record.treatment || ''),
+    notes: String(record.notes || ''),
+  };
+}
+
+function buildRecordPayload(record, edit) {
+  const e = edit || {};
+  return {
+    category: CATEGORIES.includes(e.category) ? e.category : '其他',
+    title: String(e.title || '').trim() || String(record.title || '').trim() || '未命名报告',
+    exam_item: record.exam_item || '',
+    visit_date: parseDatePrefix(e.visit_date),
+    hospital: String(e.hospital || '').trim(),
+    department: String(e.department || '').trim(),
+    doctor: String(e.doctor || '').trim(),
+    chief_complaint: record.chief_complaint || '',
+    findings: String(e.findings || ''),
+    diagnosis: String(e.diagnosis || ''),
+    treatment: String(e.treatment || ''),
+    notes: String(e.notes || ''),
+    next_visit_date: parseDatePrefix(e.next_visit_date),
   };
 }
 
@@ -147,7 +176,8 @@ export async function render(ctx) {
    * 都拿不到时退化为 canWriteAnyMember()（只读账号一律不可提交，不渲染任何写按钮）。同桌面 P06 口径。
    */
   let jobMemberId = Number(draft.member_id) || (record ? Number(record.member_id) || 0 : 0);
-  if (!jobMemberId) {
+  // 无任何可写成员（只读账号）时 canCommit 必为 false，无需再探测附件（也避免触发无权限的 404 请求）
+  if (!jobMemberId && canWriteAnyMember()) {
     const firstFileId = ((Array.isArray(job.files) ? job.files : []).find((f) => f && f.id) || {}).id;
     if (firstFileId) {
       try {
@@ -199,6 +229,8 @@ export async function render(ctx) {
   // 低置信计数口径与桌面 p06 一致：只算 needs_review（band 只影响行底色 / 徽标，不参与计数）
   const lowCount = items.filter((it) => it.needs_review).length;
   const costCount = cost ? 1 : 0;
+  // 病历字段可编辑状态：初始值取 AI 草稿，修改后随 commit payload 提交（桌面 P06 同口径）
+  const edit = makeEditState(record);
 
   /* ================= 头部 ================= */
   const backBtn = el('button', { class: 'mvf-back', type: 'button', 'aria-label': '返回' }, ['‹']);
@@ -236,8 +268,10 @@ export async function render(ctx) {
   root.appendChild(el('div', {
     class: 'mvf-warn',
     'data-name': '提醒条',
-    text: `已提取 ${items.length} 项指标 · ${costCount} 笔费用 · 低置信 ${lowCount}`,
-  }));
+  }, [
+    el('span', { class: 'mvf-warn__ico', 'aria-hidden': 'true', html: WARN_SVG }),
+    el('span', { class: 'mvf-warn__t', text: `已提取 ${items.length} 项指标 · ${costCount} 笔费用 · 低置信 ${lowCount}` }),
+  ]));
 
   /* ================= 指标行（折叠 3 行，可展开全部） ================= */
   const sorted = items.map((it, idx) => ({ it, idx }))
@@ -320,8 +354,9 @@ export async function render(ctx) {
   renderRows();
 
   const restCount = Math.max(0, sorted.length - 3);
+  let moreBtn = null;
   if (restCount > 0) {
-    const moreBtn = el('button', { class: 'mvf-more mvf-more--btn', type: 'button' }, [el('span', { text: `展开全部（${items.length}）` })]);
+    moreBtn = el('button', { class: 'mvf-more mvf-more--btn', type: 'button' }, [el('span', { text: `展开全部（${items.length}）` })]);
     moreBtn.addEventListener('click', () => {
       rowsOpen = !rowsOpen;
       rowsBox.classList.toggle('is-open', rowsOpen);
@@ -331,9 +366,85 @@ export async function render(ctx) {
     root.appendChild(moreBtn);
   }
 
-  /* ================= 其它两个 tab 的面板 ================= */
-  const panelBox = el('div', { style: { display: 'none' } });
+  /* ================= 其它两个 tab 的面板（流内，正文 y>400 空白区） ================= */
+  const panelBox = el('div', { class: 'mvf-panelwrap', style: { display: 'none' } });
   root.appendChild(panelBox);
+
+  const fieldInput = (key, { type = 'text', placeholder = '' } = {}) => {
+    const inp = el('input', { class: 'fh-input', name: key, type, placeholder });
+    inp.value = edit[key] || '';
+    inp.addEventListener('input', () => { edit[key] = inp.value; });
+    if (!canCommit) { inp.readOnly = true; }
+    return inp;
+  };
+  const fieldSelect = (key, options) => {
+    const sel = el('select', { class: 'fh-select', name: key },
+      options.map((o) => el('option', { value: o, text: o })));
+    sel.value = options.includes(edit[key]) ? edit[key] : options[options.length - 1];
+    sel.addEventListener('change', () => { edit[key] = sel.value; });
+    if (!canCommit) sel.disabled = true;
+    return sel;
+  };
+  const fieldTextarea = (key, placeholder) => {
+    const ta = el('textarea', { class: 'fh-textarea mvf-textarea', name: key, placeholder });
+    ta.value = edit[key] || '';
+    ta.addEventListener('input', () => { edit[key] = ta.value; });
+    if (!canCommit) ta.readOnly = true;
+    return ta;
+  };
+  const fieldWrap = (label, node) => el('label', { class: 'mvf-field' }, [
+    el('span', { class: 'fh-label', text: label }),
+    node,
+  ]);
+
+  function paintRecordPanel() {
+    const titleIn = fieldInput('title', { placeholder: '标题（必填）' });
+    const catSel = fieldSelect('category', CATEGORIES);
+    const visitIn = fieldInput('visit_date', { type: 'date' });
+    const hospIn = fieldInput('hospital', { placeholder: '机构' });
+    const deptIn = fieldInput('department', { placeholder: '科室' });
+    const doctorIn = fieldInput('doctor', { placeholder: '医生' });
+    const nextIn = fieldInput('next_visit_date', { type: 'date' });
+    const diagIn = fieldTextarea('diagnosis', '诊断 / 结论');
+    const findIn = fieldTextarea('findings', '报告原文 / 检查所见');
+    const treatIn = fieldTextarea('treatment', '处理 / 治疗方案');
+    const notesIn = fieldTextarea('notes', '备注');
+
+    const filesBox = el('div', { class: 'mvf-files' });
+    filesBox.appendChild(el('div', { class: 'mvf-files__t', text: `原件附件（${files.length}）` }));
+    if (files.length) {
+      files.forEach((f) => {
+        filesBox.appendChild(el('div', { class: 'mvf-file' }, [
+          el('span', { class: 'mvf-file__n', text: f.original_name || `原件 #${f.id}`, title: f.original_name || '' }),
+          f.id ? el('a', { class: 'mvf-file__a', href: filesApi.url(f.id), target: '_blank', rel: 'noopener', text: '查看' }) : null,
+          f.id ? el('a', {
+            class: 'mvf-file__a',
+            href: filesApi.url(f.id, { download: true }),
+            download: f.original_name || '',
+            text: '下载',
+          }) : null,
+        ]));
+      });
+    } else {
+      filesBox.appendChild(el('div', { class: 'mvf-file__none', text: '该任务没有附件' }));
+    }
+
+    panelBox.appendChild(el('div', { class: 'mvf-panel' }, [
+      el('div', {
+        class: 'mvf-panel__title',
+        text: canCommit ? '病历字段（可编辑，随确认入库提交）' : '病历字段（只读）',
+      }),
+      fieldWrap('标题', titleIn),
+      el('div', { class: 'mvf-row2' }, [fieldWrap('分类', catSel), fieldWrap('就诊日期', visitIn)]),
+      el('div', { class: 'mvf-row2' }, [fieldWrap('机构', hospIn), fieldWrap('科室', deptIn)]),
+      el('div', { class: 'mvf-row2' }, [fieldWrap('医生', doctorIn), fieldWrap('复诊日期', nextIn)]),
+      fieldWrap('诊断 / 结论', diagIn),
+      fieldWrap('报告原文 / 检查所见', findIn),
+      fieldWrap('处理', treatIn),
+      fieldWrap('备注', notesIn),
+      filesBox,
+    ]));
+  }
 
   function paintPanel() {
     panelBox.textContent = '';
@@ -344,18 +455,7 @@ export async function render(ctx) {
       el('span', { class: 'mvf-kv__v', text: String(v ?? '') || DASH }),
     ]);
     if (activeTab === 'record') {
-      panelBox.appendChild(el('div', { class: 'mvf-panel' }, [
-        kv('标题', record.title),
-        kv('分类', record.category),
-        kv('就诊日期', record.visit_date),
-        kv('医院', record.hospital),
-        kv('科室', record.department),
-        kv('发现', record.findings),
-        kv('结论', record.diagnosis),
-        kv('处理', record.treatment),
-        kv('下次复查', record.next_visit_date),
-        kv('附件', files.map((f) => f.original_name).join('、')),
-      ]));
+      paintRecordPanel();
     } else {
       panelBox.appendChild(el('div', { class: 'mvf-panel' }, [
         kv('项目', cost ? cost.item : '未识别到费用'),
@@ -369,32 +469,50 @@ export async function render(ctx) {
     }
   }
 
+  let footEl = null;
   function setTab(key) {
     activeTab = key;
     for (const t of tabBtns) t.btn.classList.toggle('is-active', t.key === key);
     rowsBox.style.display = key === 'items' ? '' : 'none';
+    if (moreBtn) moreBtn.style.display = key === 'items' ? '' : 'none';
+    // 面板在流内 y>400 区（不遮挡入库按钮）；items tab 时保持页脚基线 padding-top 400
+    if (footEl) footEl.style.paddingTop = key === 'items' ? '400px' : '12px';
     paintPanel();
   }
 
   /* ================= 入库按钮 [14,391,362,46] ================= */
   // 写入口门控：不可写成员只保留查看，不渲染「确认入库」，同位置换成一行只读说明（同桌面 P06 p06-rohint 口径）
-  const commitBtn = canCommit ? el('button', { class: 'mvf-commit', type: 'button' }) : null;
+  const commitBtn = canCommit
+    ? el('button', { class: 'mvf-commit', type: 'button' }, [
+      el('span', { class: 'mvf-commit__ico', 'aria-hidden': 'true', html: CHECK_SVG }),
+      el('span', { class: 'mvf-commit__t' }),
+    ])
+    : null;
   if (commitBtn) root.appendChild(commitBtn);
   else root.appendChild(el('div', { class: 'mvf-commit mvf-commit--ro', text: '当前账号对该成员只读（仅可查看）' }));
   function refreshCommitText() {
-    if (commitBtn) commitBtn.textContent = `确认入库（已核对 ${confirmed.size} / ${items.length}）`;
+    if (!commitBtn) return;
+    const t = commitBtn.querySelector('.mvf-commit__t');
+    if (t) t.textContent = `确认入库（已核对 ${confirmed.size} / ${items.length}）`;
   }
   refreshCommitText();
 
   // 页脚提示 / 错误信息（流内，y > 400 空白区）
-  const foot = el('div', { class: 'mvf-flow' });
-  root.appendChild(foot);
+  footEl = el('div', { class: 'mvf-flow' });
+  root.appendChild(footEl);
   const footMsg = el('div', { class: 'mvf-kv', style: { margin: '0 14px', padding: '0' } }, [
     el('span', { class: 'mvf-kv__k', text: '任务' }),
     // 阶段走 STAGE_TEXT 中文映射（同桌面 P06），不外露 job.stage 英文值
     el('span', { class: 'mvf-kv__v', text: `#${job.id} · ${STAGE_TEXT[job.stage] || STAGE_FALLBACK} · 共 ${Number(job.pages_total) || 0} 页` }),
   ]);
-  foot.appendChild(footMsg);
+  footEl.appendChild(footMsg);
+  // 单条错误提示（重试时覆盖文本，不重复堆叠）
+  const footErr = el('div', { class: 'mvf-msg', text: '', style: { display: 'none' } });
+  footEl.appendChild(footErr);
+  const setFootErr = (msg) => {
+    if (msg) { footErr.textContent = msg; footErr.style.display = ''; }
+    else { footErr.textContent = ''; footErr.style.display = 'none'; }
+  };
 
   let busy = false;
   const setBusy = (v) => {
@@ -421,11 +539,22 @@ export async function render(ctx) {
   if (commitBtn) {
     commitBtn.addEventListener('click', async () => {
       if (busy) return;
+      // 标题必填（同桌面 P06：空标题不允许入库，切到病历字段 tab 定位输入框）
+      if (!String(edit.title || '').trim()) {
+        setFootErr('请填写病历标题');
+        toastError('请填写病历标题');
+        setTab('record');
+        const titleEl = panelBox.querySelector('input[name="title"]');
+        if (titleEl) titleEl.focus();
+        return;
+      }
       setBusy(true);
+      setFootErr('');
       const set = new Set([...confirmed].filter((i) => i < items.length));
+      const editedRecord = { ...record, visit_date: parseDatePrefix(edit.visit_date) || record.visit_date };
       const payload = {
-        record: buildRecordPayload(record),
-        items: buildItemsPayload(items, set, record),
+        record: buildRecordPayload(record, edit),
+        items: buildItemsPayload(items, set, editedRecord),
         cost: buildCostPayload(cost),
         attach_file_ids: files.map((f) => f.id),
       };
@@ -438,8 +567,7 @@ export async function render(ctx) {
         const msg = (e && e.message) || '确认入库失败';
         console.warn('[m-verify] 确认入库失败：', msg);
         toastError(msg);
-        const box = el('div', { class: 'mvf-msg', text: `确认入库失败：${msg}` });
-        foot.appendChild(box);
+        setFootErr(`确认入库失败：${msg}`);
         setBusy(false);
       }
     });

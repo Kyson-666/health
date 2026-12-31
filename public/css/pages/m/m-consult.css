@@ -32,6 +32,9 @@
   position: absolute;
   right: 30px;
   top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   border: 0;
   padding: 0;
   background: transparent;
@@ -40,6 +43,10 @@
   line-height: 18px;
   color: var(--brand);
   cursor: pointer;
+}
+.mc-new__ico {
+  width: 16px;
+  height: 16px;
 }
 
 /* ---------- 上下文条 [0,88,390,32] r10 bg-chip ---------- */

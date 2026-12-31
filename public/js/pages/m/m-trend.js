@@ -13,6 +13,8 @@ import { loadPageCss } from '../../css.js';
 import { indicators as indicatorsApi, members as membersApi, records as recordsApi } from '../../api.js';
 import { createLineChart } from '../../components/chart-line.js';
 import { numTrim, date } from '../../format.js';
+// 统一移动端图标系统
+import { mIcon } from '../../components/m-icons.js';
 
 /** 图表几何常量：绘图区左右边界与基线参考带对齐（36.1 / 317.8） */
 const CHART_W = 362;
@@ -120,7 +122,9 @@ export async function render(ctx) {
   let rangeKey = RANGES[0].key;
 
   /* ---------- 头部 ---------- */
-  const backBtn = el('button', { class: 'mtr-back', type: 'button', 'aria-label': '返回' }, ['‹']);
+  const backBtn = el('button', { class: 'mtr-back', type: 'button', 'aria-label': '返回' }, [
+    mIcon('chevron-left', 'mtr-back__ico'),
+  ]);
   backBtn.addEventListener('click', () => navigate('#/indicators'));
   root.appendChild(backBtn);
   root.appendChild(el('div', { class: 'mtr-title', text: indicatorTitle(indicator), title: indicatorTitle(indicator) }));

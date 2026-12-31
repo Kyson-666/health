@@ -21,6 +21,8 @@ import {
 import { date, numTrim } from '../../format.js';
 import { openModal } from '../../components/modal.js';
 import { toastOk, toastError } from '../../components/toast.js';
+// 统一移动端图标系统
+import { mIcon } from '../../components/m-icons.js';
 // 统计/趋势/聚合类统一口径（confirmed=1 且 record_verified=1）：复用 p09 全站唯一实现，
 // 不另写第二份判定（p09 模块顶层只有 import / 常量 / 函数声明，无 DOM 与 loadPageCss 副作用；
 // 桌面 p04 / p07 已是同一复用模式）。字段缺失时的 console.warn 由 p09 统一发出。
@@ -387,7 +389,9 @@ export async function render(ctx) {
     root.textContent = '';
 
     /* 页头（返回 + 标题） */
-    const back = el('a', { class: 'mi-back', href: '#/overview', text: '‹', 'aria-label': '返回首页' });
+    const back = el('a', { class: 'mi-back', href: '#/overview', 'aria-label': '返回首页' }, [
+      mIcon('chevron-left', 'mi-back__ico'),
+    ]);
     root.appendChild(el('div', { class: 'mi-head' }, [
       back,
       el('span', { class: 'mi-head__t', text: '检查指标库' }),

@@ -19,11 +19,12 @@
   border-radius: 50%;
   background: transparent;
   color: var(--text-primary);
-  font-size: var(--fs-18);
-  line-height: 28px;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
+.mrd-back svg { display: block; }
 .mrd-title {
   position: absolute;
   left: 48px;
@@ -250,14 +251,17 @@
   top: 13px;
   width: 24px;
   height: 24px;
-  border-radius: var(--r-6);
-  background: var(--bg-chip);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand);
 }
+.mrd-fileico svg { display: block; }
 .mrd-file__n {
   position: absolute;
   left: 48px;
   top: 11px;
-  right: 60px;
+  right: 12px;
   font-size: var(--fs-11);
   font-weight: 500;
   color: var(--text-primary);
@@ -270,7 +274,7 @@
   position: absolute;
   left: 48px;
   top: 27px;
-  right: 60px;
+  right: 12px;
   font-size: var(--fs-10);
   font-weight: 400;
   color: var(--brand-dark);
@@ -279,12 +283,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mrd-dl {
+/* 有下载/上传按钮时文本区缩到按钮左侧，避免与按钮重叠 */
+.mrd-card--file.has-acts .mrd-file__n,
+.mrd-card--file.has-acts .mrd-file__s { right: 136px; }
+
+.mrd-file__acts {
   position: absolute;
-  left: 322px;
-  top: 404.5px;
-  width: 42px;
+  right: 12px;
+  top: 11.5px;
   height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mrd-file__dl {
+  height: 28px;
+  padding: 0 10px;
   border-radius: var(--r-8);
   background: var(--brand);
   color: #fff;
@@ -292,8 +306,25 @@
   font-weight: 500;
   line-height: 28px;
   text-align: center;
-  display: block;
+  white-space: nowrap;
+  display: inline-block;
 }
+.mrd-file__up {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--brand);
+  border-radius: var(--r-8);
+  background: var(--bg-card);
+  color: var(--brand);
+  font-family: var(--font-ui);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 26px;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mrd-file__up:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* ---------- 底部两按钮 ---------- */
 .mrd-btn {
@@ -375,3 +406,100 @@
   top: 60px;
   width: 362px;
 }
+
+/* ---------- 关联费用卡（流内） ---------- */
+.mrd-costs { margin-bottom: 12px; }
+.mrd-costs__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mrd-costs__add {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--brand);
+  border-radius: var(--r-8);
+  background: var(--bg-card);
+  color: var(--brand);
+  font-family: var(--font-ui);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 26px;
+  cursor: pointer;
+}
+.mrd-costs__add:disabled { opacity: 0.6; }
+.mrd-cost {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-11);
+  line-height: 1.3;
+}
+.mrd-cost__n {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+.mrd-cost__m { flex: 0 0 auto; color: var(--text-faint); white-space: nowrap; }
+.mrd-cost__v {
+  flex: 0 0 auto;
+  font-family: var(--font-num);
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.mrd-empty--flow {
+  position: static;
+  margin-top: 8px;
+}
+
+/* ---------- 弹窗（编辑病历 / 记一笔费用）：面板纵向锁定，body 内部滚动 ---------- */
+.fh-modal.mrd-modal .fh-modal__panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+  overflow: hidden;
+  padding: 18px;
+}
+.fh-modal.mrd-modal .fh-modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+}
+.fh-modal.mrd-modal .fh-modal__foot { flex: 0 0 auto; }
+.fh-modal.mrd-modal .fh-modal__close { top: 12px; right: 12px; }
+
+.mrd-modal__foot {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.mrd-modal__foot .fh-btn {
+  flex: 1 1 0;
+  height: 42px;
+  font-size: var(--fs-14);
+}
+
+.mrd-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mrd-form > * { flex: 0 0 auto; }
+.mrd-form__row { display: flex; gap: 10px; }
+.mrd-form__row > .fh-field { flex: 1 1 0; min-width: 0; }
+.mrd-form .fh-input,
+.mrd-form .fh-select { font-size: var(--fs-13); padding: 0 10px; height: 40px; }
+.mrd-form .fh-textarea { font-size: var(--fs-13); padding: 8px 10px; }
+/* 三个长文本域（诊断/结论、报告原文、备注）最小高度 ≥120px，长内容可编辑 */
+.mrd-textarea--long { min-height: 120px; }

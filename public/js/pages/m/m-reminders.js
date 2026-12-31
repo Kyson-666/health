@@ -13,6 +13,8 @@ import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
 import { reminders as remindersApi, records as recordsApi } from '../../api.js';
 import { date } from '../../format.js';
+// 统一移动端图标系统
+import { mIcon } from '../../components/m-icons.js';
 
 const DASH = '—';
 
@@ -126,7 +128,10 @@ export async function render(ctx) {
 
   /* 红卡 [14,88,362,164] */
   const redCard = el('div', { class: 'mr-card mr-card--red', 'data-name': '逾期卡' }, [
-    el('div', { class: 'mr-card__h mr-card__h--red', text: `复诊逾期（${red.length}）` }),
+    el('div', { class: 'mr-card__h mr-card__h--red' }, [
+      mIcon('bell', 'mr-card__ico'),
+      el('span', { text: `复诊逾期（${red.length}）` }),
+    ]),
   ]);
   red.forEach((it) => redCard.appendChild(rowEl(it, 'red')));
   if (!red.length) redCard.appendChild(el('div', { class: 'mr-none', text: '暂无逾期复诊' }));
@@ -134,7 +139,10 @@ export async function render(ctx) {
 
   /* 橙卡 [14,262,362,205] */
   const orangeCard = el('div', { class: 'mr-card mr-card--orange', 'data-name': '临近卡' }, [
-    el('div', { class: 'mr-card__h mr-card__h--orange', text: `30 天内（${orange.length}）` }),
+    el('div', { class: 'mr-card__h mr-card__h--orange' }, [
+      mIcon('calendar', 'mr-card__ico'),
+      el('span', { text: `30 天内（${orange.length}）` }),
+    ]),
   ]);
   orange.forEach((it) => orangeCard.appendChild(rowEl(it, 'orange')));
   if (!orange.length) orangeCard.appendChild(el('div', { class: 'mr-none', text: '暂无 30 天内的事项' }));
@@ -142,7 +150,10 @@ export async function render(ctx) {
 
   /* 白卡 [14,477,362,129] */
   const doneCard = el('div', { class: 'mr-card mr-card--done', 'data-name': '已完成卡' }, [
-    el('div', { class: 'mr-card__h mr-card__h--done', text: `已完成（近 ${doneWindow} 天）` }),
+    el('div', { class: 'mr-card__h mr-card__h--done' }, [
+      mIcon('check', 'mr-card__ico'),
+      el('span', { text: `已完成（近 ${doneWindow} 天）` }),
+    ]),
   ]);
   done.forEach((r) => {
     const line = `${mmdd(r.visit_date)} ${r.member_name || DASH} · ${r.title || '病历'} ✓`;

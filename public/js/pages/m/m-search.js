@@ -12,9 +12,13 @@
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
 import { search as searchApi } from '../../api.js';
+// 统一移动端图标系统
+import { mIcon } from '../../components/m-icons.js';
 
 const GROUP_ORDER = ['record', 'indicator', 'cost', 'policy', 'file'];
 const GROUP_LABEL = { record: '病历', indicator: '指标', cost: '费用', policy: '保单', file: '附件' };
+/** 分组 → 结果卡前置图标（与底部 tab / 快捷卡同一套图标） */
+const GROUP_ICON = { record: 'records', indicator: 'activity', cost: 'wallet', policy: 'shield', file: 'file' };
 
 /** 分组 → 点击目标路由 */
 function hrefOf(kind, item) {
@@ -83,7 +87,7 @@ export async function render(ctx) {
     }
   });
   root.appendChild(el('div', { class: 'mse-box', 'data-name': '搜索框' }, [
-    el('span', { class: 'mse-ico', 'aria-hidden': 'true' }),
+    mIcon('search', 'mse-ico'),
     input,
   ]));
   const cancelBtn = el('button', { class: 'mse-cancel', type: 'button', text: '取消' });
@@ -172,6 +176,7 @@ export async function render(ctx) {
         'data-name': '结果卡',
         style: { top: `${79 + i * 95}px` },
       }, [
+        mIcon(GROUP_ICON[kind] || 'file', 'mse-card__ico'),
         el('span', { class: 'mse-card__t', text: it.title || '未命名命中项', title: it.title || '' }),
         el('span', { class: 'mse-card__s' }, snippetNodes(it)),
         metaEl,

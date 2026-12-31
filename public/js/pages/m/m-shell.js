@@ -7,29 +7,22 @@
  * - 移动页面模块在 M3-5 实现；本批由 main.js 回落桌面模块 + 本外壳，并显示可见提示。
  */
 import { el } from '../../env.js';
+// 统一移动端图标系统（纯静态 SVG 常量，currentColor 描边）
+import { mIcon } from '../../components/m-icons.js';
 // 写入口门控：底部 FAB「拍照」= POST /api/upload（需可写成员）→ 只读账号不渲染（store.canWriteAnyMember）
 import { canWriteAnyMember } from '../../store.js';
 
 /** 五项：首页 → #/overview、档案 → #/records、拍照(FAB) → #/capture、问诊 → #/consult、我的 → #/settings */
 const TAB_ITEMS = [
-  { label: '首页', hash: '#/overview', tab: 'M02' },
-  { label: '档案', hash: '#/records', tab: 'M03' },
-  { label: '拍照', hash: '#/capture', tab: 'M02b', fab: true },
-  { label: '问诊', hash: '#/consult', tab: 'M15' },
-  { label: '我的', hash: '#/settings', tab: 'M17' },
+  { label: '首页', hash: '#/overview', tab: 'M02', icon: 'home' },
+  { label: '档案', hash: '#/records', tab: 'M03', icon: 'folder' },
+  { label: '拍照', hash: '#/capture', tab: 'M02b', fab: true, icon: 'camera' },
+  { label: '问诊', hash: '#/consult', tab: 'M15', icon: 'chat' },
+  { label: '我的', hash: '#/settings', tab: 'M17', icon: 'user' },
 ];
 
 /** 路由 → tabbar 变体（只有这三条路由有 tabbar） */
 const VARIANTS = { '#/overview': 'overview', '#/records': 'records', '#/settings': 'settings' };
-
-function cameraIcon() {
-  const s = el('span', { class: 'm-tabbar__ico', 'aria-hidden': 'true' });
-  s.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none">'
-    + '<rect x="2.2" y="5.4" width="15.6" height="11.2" rx="2.4" stroke="currentColor" stroke-width="1.5"/>'
-    + '<circle cx="10" cy="11" r="2.8" stroke="currentColor" stroke-width="1.5"/>'
-    + '<path d="M7 5.4l1-1.8h4l1 1.8" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-  return s;
-}
 
 /**
  * @param {{hash?:string, title?:string, user?:object|null, hint?:string, navigate?:Function}} [opts]
@@ -59,7 +52,7 @@ export function createMobileShell(opts = {}) {
         const fab = el('button', {
           class: 'm-tabbar__fab', type: 'button', 'data-nav': t.hash,
           'aria-label': `${t.label} → ${t.tab}`, title: `${t.label} → ${t.tab}`,
-        }, [cameraIcon()]);
+        }, [mIcon(t.icon, 'm-tabbar__ico')]);
         fab.addEventListener('click', () => navigate(t.hash));
         bar.appendChild(fab);
         continue;
@@ -67,7 +60,10 @@ export function createMobileShell(opts = {}) {
       const item = el('a', {
         class: `m-tabbar__item${active ? ' is-active' : ''}`, href: t.hash,
         'data-nav': t.hash, 'aria-label': `${t.label} → ${t.tab}`, title: `${t.label} → ${t.tab}`,
-      }, [el('span', { text: t.label })]);
+      }, [
+        mIcon(t.icon, 'm-tabbar__ico'),
+        el('span', { class: 'm-tabbar__label', text: t.label }),
+      ]);
       bar.appendChild(item);
     }
     root.appendChild(bar);

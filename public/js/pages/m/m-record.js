@@ -12,9 +12,9 @@
  */
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
-import { records as recordsApi, lab as labApi } from '../../api.js';
-import { date, bytes, numTrim, categoryShort } from '../../format.js';
-import { toastWarn, toastOk, toastError } from '../../components/toast.js';
+import { records as recordsApi, lab as labApi, costs as costsApi, files as filesApi } from '../../api.js';
+import { date, bytes, numTrim, categoryShort, money } from '../../format.js';
+import { toastOk, toastError } from '../../components/toast.js';
 import { openModal, confirmModal } from '../../components/modal.js';
 // 删除病历（文案与副作用口径与桌面 P07 完全一致，复用同一流程函数；导入不触发 CSS 加载）
 import { deleteRecordFlow } from '../p07-record.js';
@@ -22,6 +22,24 @@ import { deleteRecordFlow } from '../p07-record.js';
 import { canWriteRecord, getRole } from '../../store.js';
 
 const DASH = '—';
+
+/* 与桌面 P07 编辑弹窗 / src/config.js 的 CATEGORIES、COST_CATEGORIES 枚举一致 */
+const CATEGORIES = ['就诊记录', '检查报告', '化验', '诊断分析', '用药记录', '手术记录', '疫苗接种', '体检报告', '其他', '保险文件'];
+const COST_CATEGORIES = ['门诊', '住院', '检查', '药品', '疫苗', '体检', '器械', '其他'];
+
+/* 静态 SVG 图标（常量，不拼用户数据） */
+const BACK_SVG = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">'
+  + '<path d="M11 3.5L5.5 9 11 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const DOC_SVG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+  + '<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'
+  + '<path d="M14 3v4h4" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'
+  + '<path d="M9 12h6M9 15.5h6M9 8.5h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+
+function todayStr() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 
 const LAB_FLAGS = [
   { v: 'normal', t: '正常' },
@@ -177,6 +195,189 @@ function labActionCluster(lab, onDone) {
   return acts;
 }
 
+/* ------------------------------ 编辑病历弹窗（对齐桌面 P07 字段） ------------------------------ */
+
+function openRecordEditModal(record, onDone) {
+  const titleIn = el('input', { class: 'fh-input', name: 'title', type: 'text', placeholder: '标题（必填）', value: record.title || '' });
+  const catIn = el('select', { class: 'fh-select', name: 'category' },
+    CATEGORIES.map((c) => el('option', { value: c, text: c })));
+  catIn.value = CATEGORIES.includes(record.category) ? record.category : '其他';
+  const visitIn = el('input', { class: 'fh-input', name: 'visit_date', type: 'date', value: date(record.visit_date) || '' });
+  const hospIn = el('input', { class: 'fh-input', name: 'hospital', type: 'text', placeholder: '机构', value: record.hospital || '' });
+  const deptIn = el('input', { class: 'fh-input', name: 'department', type: 'text', placeholder: '科室', value: record.department || '' });
+  const doctorIn = el('input', { class: 'fh-input', name: 'doctor', type: 'text', placeholder: '医生', value: record.doctor || '' });
+  const nextIn = el('input', { class: 'fh-input', name: 'next_visit_date', type: 'date', value: date(record.next_visit_date) || '' });
+  const diagIn = el('textarea', { class: 'fh-textarea mrd-textarea--long', name: 'diagnosis', placeholder: '诊断 / 结论（每行一条）' });
+  diagIn.value = record.diagnosis || '';
+  const findIn = el('textarea', { class: 'fh-textarea mrd-textarea--long', name: 'findings', placeholder: '报告原文 / 检查所见' });
+  findIn.value = record.findings || '';
+  const notesIn = el('textarea', { class: 'fh-textarea mrd-textarea--long', name: 'notes', placeholder: '备注' });
+  notesIn.value = record.notes || '';
+  const err = el('div', { class: 'fh-error', text: '' });
+
+  const body = el('div', { class: 'mrd-form' }, [
+    el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '标题' }), titleIn]),
+    el('div', { class: 'mrd-form__row' }, [
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '分类' }), catIn]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '就诊日期' }), visitIn]),
+    ]),
+    el('div', { class: 'mrd-form__row' }, [
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '机构' }), hospIn]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '科室' }), deptIn]),
+    ]),
+    el('div', { class: 'mrd-form__row' }, [
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '医生' }), doctorIn]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '复诊日期' }), nextIn]),
+    ]),
+    el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '诊断 / 结论' }), diagIn]),
+    el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '报告原文 / 检查所见' }), findIn]),
+    el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '备注' }), notesIn]),
+    err,
+  ]);
+
+  const ok = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '保存' });
+  const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
+  const modal = openModal({
+    title: '编辑病历',
+    body,
+    width: 358,
+    className: 'mrd-modal mrd-modal--edit',
+    foot: el('div', { class: 'mrd-modal__foot' }, [cancel, ok]),
+  });
+  cancel.addEventListener('click', () => modal.close('cancel'));
+
+  let busy = false;
+  const submit = async () => {
+    if (busy) return;
+    const title = String(titleIn.value || '').trim();
+    if (!title) { err.textContent = '请填写标题'; titleIn.focus(); return; }
+    const payload = {
+      title,
+      category: catIn.value,
+      visit_date: visitIn.value || '',
+      hospital: String(hospIn.value || '').trim(),
+      department: String(deptIn.value || '').trim(),
+      doctor: String(doctorIn.value || '').trim(),
+      next_visit_date: nextIn.value || '',
+      diagnosis: String(diagIn.value || '').trim(),
+      findings: String(findIn.value || '').trim(),
+      notes: String(notesIn.value || '').trim(),
+    };
+    busy = true;
+    ok.disabled = true;
+    err.textContent = '';
+    try {
+      await recordsApi.update(record.id, payload);
+      modal.close('ok');
+      toastOk('病历已保存');
+      if (typeof onDone === 'function') await onDone();
+    } catch (e) {
+      err.textContent = (e && e.message) || '保存失败';
+      ok.disabled = false;
+      busy = false;
+    }
+  };
+  ok.addEventListener('click', submit);
+  return modal;
+}
+
+/* ------------------------------ 记一笔费用弹窗（对齐 POST /api/costs 入参） ------------------------------ */
+
+function openCostModal(record, onDone) {
+  const itemIn = el('input', { class: 'fh-input', name: 'item', type: 'text', placeholder: '项目（如：心内科门诊）' });
+  const catIn = el('select', { class: 'fh-select', name: 'category' },
+    COST_CATEGORIES.map((c) => el('option', { value: c, text: c })));
+  const dateIn = el('input', { class: 'fh-input', name: 'pay_date', type: 'date' });
+  dateIn.value = todayStr();
+  const hospIn = el('input', { class: 'fh-input', name: 'hospital', type: 'text', placeholder: '机构（选填）' });
+  const totalIn = el('input', { class: 'fh-input', name: 'amount_total', type: 'number', min: '0', step: '0.01', placeholder: '0.00' });
+  const insIn = el('input', { class: 'fh-input', name: 'amount_insurance', type: 'number', min: '0', step: '0.01', placeholder: '0.00' });
+  const selfIn = el('input', { class: 'fh-input', name: 'amount_self', type: 'number', min: '0', step: '0.01', placeholder: '0.00' });
+  const err = el('div', { class: 'fh-error', text: '' });
+
+  // 总额 / 医保 变化时自动回填自付（同 m-costs 记账弹窗口径），自付仍可手工改后再校验
+  const syncSelf = () => {
+    const t = Number(totalIn.value || 0);
+    const i = Number(insIn.value || 0);
+    if (!Number.isFinite(t) || !Number.isFinite(i)) return;
+    selfIn.value = String(Math.round(Math.max(0, t - i) * 100) / 100);
+  };
+  totalIn.addEventListener('input', syncSelf);
+  insIn.addEventListener('input', syncSelf);
+
+  const body = el('div', { class: 'mrd-form' }, [
+    el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '项目（必填）' }), itemIn]),
+    el('div', { class: 'mrd-form__row' }, [
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '类别' }), catIn]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '日期' }), dateIn]),
+    ]),
+    el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '机构' }), hospIn]),
+    el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '总额（必填）' }), totalIn]),
+    el('div', { class: 'mrd-form__row' }, [
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '医保支付' }), insIn]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '自付' }), selfIn]),
+    ]),
+    err,
+  ]);
+
+  const ok = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '保存' });
+  const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
+  const modal = openModal({
+    title: '记一笔费用',
+    body,
+    width: 358,
+    className: 'mrd-modal mrd-modal--cost',
+    foot: el('div', { class: 'mrd-modal__foot' }, [cancel, ok]),
+  });
+  cancel.addEventListener('click', () => modal.close('cancel'));
+
+  let busy = false;
+  const fail = (msg, focusEl) => {
+    err.textContent = msg;
+    if (focusEl) focusEl.focus();
+  };
+  const submit = async () => {
+    if (busy) return;
+    const item = String(itemIn.value || '').trim();
+    if (!item) { fail('请填写项目', itemIn); return; }
+    if (String(totalIn.value || '').trim() === '') { fail('请填写总额', totalIn); return; }
+    const total = Number(totalIn.value);
+    const ins = Number(insIn.value || 0);
+    const self = Number(selfIn.value || 0);
+    if (!Number.isFinite(total) || total < 0) { fail('总额需为不小于 0 的数字', totalIn); return; }
+    if (!Number.isFinite(ins) || ins < 0) { fail('医保支付需为不小于 0 的数字', insIn); return; }
+    if (!Number.isFinite(self) || self < 0) { fail('自付需为不小于 0 的数字', selfIn); return; }
+    if (Math.abs(total - ins - self) > 0.011) { fail('总额需等于医保支付 + 自付', selfIn); return; }
+    if (!Number.isFinite(Number(record.member_id)) || !Number(record.member_id)) { fail('病历缺少成员信息，无法记费用'); return; }
+    const payload = {
+      member_id: Number(record.member_id),
+      record_id: Number(record.id),
+      pay_date: dateIn.value || '',
+      hospital: String(hospIn.value || '').trim(),
+      item,
+      category: catIn.value,
+      amount_total: total,
+      amount_insurance: ins,
+      amount_self: self,
+    };
+    busy = true;
+    ok.disabled = true;
+    err.textContent = '';
+    try {
+      await costsApi.create(payload);
+      modal.close('ok');
+      toastOk('费用已记入');
+      if (typeof onDone === 'function') await onDone();
+    } catch (e) {
+      err.textContent = (e && e.message) || '保存失败';
+      ok.disabled = false;
+      busy = false;
+    }
+  };
+  ok.addEventListener('click', submit);
+  return modal;
+}
+
 /**
  * @param {{hash:string, params:{id:string}, query:object, navigate:Function}} ctx
  * @returns {Promise<HTMLElement>}
@@ -210,6 +411,7 @@ export async function render(ctx) {
   let record = (detail && detail.record) || {};
   let files = Array.isArray(detail && detail.files) ? detail.files : [];
   let labs = Array.isArray(detail && detail.lab_results) ? detail.lab_results : [];
+  let costs = Array.isArray(detail && detail.costs) ? detail.costs : [];
 
   /* 指标显示名（同 P07：取 lab-results 的 indicator_name） */
   const nameById = new Map();
@@ -239,6 +441,7 @@ export async function render(ctx) {
       record = (d && d.record) || {};
       files = Array.isArray(d && d.files) ? d.files : [];
       labs = Array.isArray(d && d.lab_results) ? d.lab_results : [];
+      costs = Array.isArray(d && d.costs) ? d.costs : [];
     } catch (e) {
       console.warn('[m-record] 重新加载失败：', e && e.message);
     }
@@ -252,7 +455,7 @@ export async function render(ctx) {
     const canWrite = canWriteRecord(record);
 
     /* ---------- 头部 ---------- */
-    const backBtn = el('button', { class: 'mrd-back', type: 'button', 'aria-label': '返回' }, ['‹']);
+    const backBtn = el('button', { class: 'mrd-back', type: 'button', 'aria-label': '返回', html: BACK_SVG });
     backBtn.addEventListener('click', () => navigate('#/records'));
     root.appendChild(backBtn);
     root.appendChild(el('div', { class: 'mrd-title', text: record.title || '未命名病历', title: record.title || '' }));
@@ -336,24 +539,79 @@ export async function render(ctx) {
     abnCard.appendChild(body);
     root.appendChild(abnCard);
 
-    /* ---------- 操作卡：原件 [14,437,362,51] + 下载 [322,448.5,42,28] ---------- */
-    const f0 = files[0] || null;
-    root.appendChild(el('div', { class: 'mrd-card mrd-card--file', 'data-name': '原件卡' }, [
-      el('span', { class: 'mrd-fileico', 'aria-hidden': 'true' }),
-      el('span', { class: 'mrd-file__n', text: f0 ? (f0.original_name || '未命名原件') : '暂无原件附件', title: f0 ? (f0.original_name || '') : '' }),
-      el('span', {
-        class: 'mrd-file__s',
-        text: f0 ? `${bytes(f0.size)} · 原件保留 · SHA-256 校验通过` : '上传原件后可下载与校验',
-      }),
-    ]));
+    /* ---------- 操作卡：原件 [14,437,362,51] + 下载/上传按钮 ---------- */
+    // 多份原件时展示最新一份（ORDER BY id，最后一份 = 最近上传）
+    const f0 = files.length ? files[files.length - 1] : null;
+    let uploadInput = null;
+    let uploadBtn = null;
+    const uploadFile = async (file) => {
+      if (!file || !uploadBtn) return;
+      const label = uploadBtn.textContent;
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = '上传中…';
+      try {
+        // POST /api/upload 直接接受 record_id 并把 files.record_id 写成当前病历
+        await filesApi.upload(file, {
+          member_id: Number(record.member_id),
+          record_id: Number(record.id),
+          doc_kind: '其他',
+        });
+        toastOk('原件已上传');
+        await reload();
+      } catch (e) {
+        toastError((e && e.message) || '原件上传失败');
+        if (uploadBtn) { uploadBtn.disabled = false; uploadBtn.textContent = label; }
+      }
+    };
+    if (canWrite) {
+      uploadInput = el('input', {
+        class: 'mrd-upload__input',
+        type: 'file',
+        accept: '.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.txt,.doc,.docx,.xls,.xlsx,image/*,application/pdf',
+        'aria-hidden': 'true',
+        style: { display: 'none' },
+      });
+      uploadInput.addEventListener('change', () => {
+        const picked = uploadInput.files && uploadInput.files[0];
+        uploadInput.value = '';
+        if (picked) uploadFile(picked);
+      });
+    }
+
+    const fileActs = el('div', { class: 'mrd-file__acts' });
     if (f0) {
-      root.appendChild(el('a', {
-        class: 'mrd-dl',
+      fileActs.appendChild(el('a', {
+        class: 'mrd-file__dl',
         href: `/api/file/${f0.id}?download=1`,
         download: (f0.original_name || ''),
         text: '下载',
+        title: '下载原件',
       }));
     }
+    if (canWrite) {
+      uploadBtn = el('button', {
+        class: 'mrd-file__up',
+        type: 'button',
+        text: '上传原件',
+        title: f0 ? '上传原件（追加到本病历）' : '上传原件',
+      });
+      uploadBtn.addEventListener('click', () => {
+        if (uploadBtn.disabled) return;
+        if (uploadInput) uploadInput.click();
+      });
+      fileActs.appendChild(uploadBtn);
+    }
+    const fileCardCls = `mrd-card mrd-card--file${fileActs.childNodes.length ? ' has-acts' : ''}`;
+    const fileStatus = f0
+      ? `${bytes(f0.size)} · 共 ${files.length} 份${f0.sha256 ? ' · SHA-256 已校验' : ''}`
+      : (canWrite ? '暂无原件，可点右侧上传' : '暂无原件附件');
+    root.appendChild(el('div', { class: fileCardCls, 'data-name': '原件卡' }, [
+      el('span', { class: 'mrd-fileico', 'aria-hidden': 'true', html: DOC_SVG }),
+      el('span', { class: 'mrd-file__n', text: f0 ? (f0.original_name || '未命名原件') : '暂无原件附件', title: f0 ? (f0.original_name || '') : '' }),
+      el('span', { class: 'mrd-file__s', text: fileStatus, title: fileStatus }),
+      fileActs,
+    ]));
+    if (uploadInput) root.appendChild(uploadInput);
 
     /* ---------- 底部两按钮 ---------- */
     if (canUseAi) {
@@ -361,15 +619,32 @@ export async function render(ctx) {
       aiBtn.addEventListener('click', () => navigate(`#/consult?record_id=${record.id || ''}&member_id=${record.member_id || ''}`));
       root.appendChild(aiBtn);
     }
-    // 写入口门控：编辑 / 记费用入口按 canWriteRecord（移动端当前只做提示 + 跳费用页，同样不向只读账号露出）
+    // 写入口门控：编辑按钮按 canWriteRecord（只读账号不渲染）
     if (canWrite) {
-      const editBtn = el('button', { class: 'mrd-btn mrd-btn--edit', type: 'button', text: '编辑 / 记费用' });
-      editBtn.addEventListener('click', () => {
-        toastWarn('移动端仅支持查看；编辑与记费用请使用桌面端（>900px）');
-        navigate('#/costs');
-      });
+      const editBtn = el('button', { class: 'mrd-btn mrd-btn--edit', type: 'button', text: '编辑' });
+      editBtn.addEventListener('click', () => openRecordEditModal(record, reload));
       root.appendChild(editBtn);
     }
+
+    /* ---------- 关联费用（流内，记一笔费用入口，仅可写渲染） ---------- */
+    const costCard = el('div', { class: 'mrd-raw mrd-costs', 'data-name': '关联费用' }, [
+      el('div', { class: 'mrd-costs__head' }, [
+        el('span', { class: 'mrd-raw__t', text: `关联费用（${costs.length}）` }),
+        canWrite ? el('button', {
+          class: 'mrd-costs__add', type: 'button', text: '记一笔费用',
+          onClick: () => openCostModal(record, reload),
+        }) : null,
+      ]),
+    ]);
+    costs.forEach((c) => {
+      const metaBits = [date(c.pay_date) || DASH, c.category || ''].filter(Boolean).join(' · ');
+      costCard.appendChild(el('div', { class: 'mrd-cost' }, [
+        el('span', { class: 'mrd-cost__n', text: c.item || '未命名费用', title: c.item || '' }),
+        el('span', { class: 'mrd-cost__m', text: metaBits }),
+        el('span', { class: 'mrd-cost__v', text: money(c.amount_total, { decimals: Number.isInteger(Number(c.amount_total)) ? 0 : 2 }) }),
+      ]));
+    });
+    if (!costs.length) costCard.appendChild(el('div', { class: 'mrd-empty mrd-empty--flow', text: '暂无关联费用' }));
 
     /* ---------- 原文摘录（流内，基线 y>540 为空白区） ---------- */
     const rawBits = [];
@@ -384,6 +659,7 @@ export async function render(ctx) {
           if (await deleteRecordFlow(record, labs.length)) navigate('#/records');
         },
       }) : null,
+      costCard,
       el('div', { class: 'mrd-raw' }, [
         el('div', { class: 'mrd-raw__t', text: '报告原文（可溯源）' }),
         el('div', { class: 'mrd-raw__b', text: rawBits.length ? rawBits.join('\n') : '该病历暂无原文摘录' }),

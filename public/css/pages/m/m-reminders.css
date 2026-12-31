@@ -44,11 +44,18 @@
   position: absolute;
   left: 14px;
   top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   height: 14px;
   font-size: var(--fs-12);
   font-weight: 700;
   line-height: 14px;
   white-space: nowrap;
+}
+.mr-card__ico {
+  width: 14px;
+  height: 14px;
 }
 .mr-card__h--red { color: var(--danger-text); }
 .mr-card__h--orange { color: var(--warn-deep); }

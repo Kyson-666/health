@@ -13,11 +13,19 @@
   position: absolute;
   left: 20px;
   top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   height: 24px;
   line-height: 24px;
   font-size: var(--fs-20);
   font-weight: 700;
   color: var(--text-primary);
+}
+.mrt-title__ico {
+  width: 20px;
+  height: 20px;
+  color: var(--brand);
 }
 
 /* ---------- 6 个分类 chip 48×28 r14 @16..296,92 ---------- */

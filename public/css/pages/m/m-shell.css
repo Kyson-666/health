@@ -3,6 +3,24 @@
  * 基础容器样式在 layout.css 的媒体查询里（.m-statusbar / .m-tabbar），这里只补变体与内容区。
  */
 
+/* ---------- 统一移动端图标基础类（public/js/components/m-icons.js） ---------- */
+.mi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  line-height: 0;
+  color: inherit;
+}
+
+.mi svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 .m-shell {
   position: relative;
   display: flex;
@@ -45,10 +63,22 @@
   line-height: 1.5;
 }
 
-.m-tabbar__item > span,
-.m-tabbar__fab > span {
+.m-tabbar__label {
   font-size: inherit;
-  line-height: 1.2;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+/* tabbar 图标（图标 + 小字纵向排布，item 高 44 仍满足移动点击区） */
+.m-tabbar__ico {
+  width: 22px;
+  height: 22px;
+}
+
+.m-tabbar--records .m-tabbar__ico,
+.m-tabbar--settings .m-tabbar__ico {
+  width: 20px;
+  height: 20px;
 }
 
 @media (max-width: 900px) {

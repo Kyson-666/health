@@ -39,7 +39,7 @@
   position: absolute;
   left: 78px;
   top: 14px;
-  max-width: 236px;
+  max-width: 230px;
   font-size: var(--fs-17);
   font-weight: 700;
   line-height: 22px;
@@ -52,7 +52,7 @@
   position: absolute;
   left: 78px;
   top: 40px;
-  max-width: 236px;
+  max-width: 230px;
   font-size: var(--fs-11);
   line-height: 14px;
   color: var(--text-on-brand-soft);
@@ -65,6 +65,9 @@
   right: 14px;
   top: 26px;
   height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: var(--r-6);
@@ -73,7 +76,7 @@
   font-family: var(--font-ui);
   font-size: var(--fs-11);
   font-weight: 500;
-  line-height: 24px;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -81,9 +84,12 @@
 /* 删除成员（仅 owner 渲染，编辑按钮左侧）；带 .mm-banner--del 时姓名/副标题收 48px 让位 */
 .mm-banner__del {
   position: absolute;
-  right: 66px;
+  right: 82px;
   top: 26px;
   height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: var(--r-6);
@@ -92,13 +98,17 @@
   font-family: var(--font-ui);
   font-size: var(--fs-11);
   font-weight: 500;
-  line-height: 24px;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
 }
+.mm-banner__ico {
+  width: 12px;
+  height: 12px;
+}
 .mm-banner__del:hover { background: var(--danger); border-color: var(--danger); }
 .mm-banner--del .mm-banner__name,
-.mm-banner--del .mm-banner__sub { max-width: 188px; }
+.mm-banner--del .mm-banner__sub { max-width: 162px; }
 
 /* ---------- 4 统计卡 84.5×52 r10 白底 @y132 ---------- */
 .mm-stat {
@@ -254,6 +264,10 @@
   gap: 8px;
 }
 .mm-pager__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   min-width: 56px;
   height: 28px;
   padding: 0 10px;
@@ -267,6 +281,10 @@
   line-height: 26px;
   white-space: nowrap;
   cursor: pointer;
+}
+.mm-pager__ico {
+  width: 12px;
+  height: 12px;
 }
 .mm-pager__btn:active:not(:disabled) { background: var(--bg-field); }
 .mm-pager__btn:disabled {

@@ -10,6 +10,8 @@ import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
 import { records as recordsApi, lab as labApi, costs as costsApi } from '../../api.js';
 import { date, categoryShort } from '../../format.js';
+// 统一移动端图标系统
+import { mIcon } from '../../components/m-icons.js';
 
 /** 6 个分类 chip（首屏固定 6 个，几何与基线一致）；key 为 records.category 枚举 */
 const CHIPS = [
@@ -89,7 +91,10 @@ export async function render(ctx) {
   }
 
   /* ---------- 头部 ---------- */
-  root.appendChild(el('div', { class: 'mrt-title', text: '档案' }));
+  root.appendChild(el('div', { class: 'mrt-title' }, [
+    mIcon('records', 'mrt-title__ico'),
+    el('span', { text: '档案' }),
+  ]));
 
   /* ---------- 分类 chip ---------- */
   const chips = CHIPS.map((c, i) => {

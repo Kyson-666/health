@@ -14,6 +14,8 @@ import { loadPageCss } from '../../css.js';
 import { members as membersApi, costs as costsApi } from '../../api.js';
 import { money } from '../../format.js';
 import { openMemberModal, openDeleteMemberModal, canDeleteMember } from '../p03-members.js';
+// 统一移动端图标系统
+import { mIcon } from '../../components/m-icons.js';
 // 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
 import { hasCap } from '../../store.js';
 
@@ -79,7 +81,12 @@ export async function render(ctx) {
     /* 页头 + 「+ 添加」 */
     // 写入口门控：POST /api/members = acl.requireCap('manage_members')（仅 owner）→ 非授权角色不渲染
     const canAddMember = hasCap('manage_members');
-    const addBtn = canAddMember ? el('button', { class: 'mmb-add', type: 'button', text: '+ 添加' }) : null;
+    const addBtn = canAddMember
+      ? el('button', { class: 'mmb-add', type: 'button' }, [
+        mIcon('plus', 'mmb-add__ico'),
+        el('span', { class: 'mmb-add__t', text: '添加' }),
+      ])
+      : null;
     if (addBtn) {
       addBtn.addEventListener('click', async () => {
         try {
@@ -126,7 +133,10 @@ export async function render(ctx) {
         el('span', { class: 'mmb-card__chev', text: '›', 'aria-hidden': 'true' }),
       ]);
       if (canDeleteMember(ctx)) {
-        const delBtn = el('button', { class: 'mmb-card__del', type: 'button', text: '删除' });
+        const delBtn = el('button', { class: 'mmb-card__del', type: 'button' }, [
+          mIcon('trash', 'mmb-card__del-ico'),
+          el('span', { text: '删除' }),
+        ]);
         delBtn.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();

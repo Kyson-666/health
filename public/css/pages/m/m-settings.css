@@ -102,9 +102,17 @@
   background: transparent;
   cursor: pointer;
 }
-.ms-row__t {
+.ms-row__ico {
   position: absolute;
   left: 14px;
+  top: 6px;
+  width: 20px;
+  height: 20px;
+  color: var(--brand);
+}
+.ms-row__t {
+  position: absolute;
+  left: 42px;
   top: 0;
   right: 40px;
   font-family: var(--font-ui);
@@ -119,7 +127,7 @@
 }
 .ms-row__s {
   position: absolute;
-  left: 14px;
+  left: 42px;
   top: 19px;
   right: 40px;
   font-size: var(--fs-10);
@@ -147,11 +155,23 @@
   position: absolute;
   left: 28px;
   top: 468px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--fs-13);
   font-weight: 500;
   line-height: 18px;
   color: var(--brand);
   text-decoration: none;
+  white-space: nowrap;
+}
+.ms-shares__ico {
+  width: 16px;
+  height: 16px;
+}
+.ms-shares__chev {
+  width: 14px;
+  height: 14px;
 }
 
 /* ---------- 弹窗内容（挂在 body） ---------- */

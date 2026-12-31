@@ -24,11 +24,15 @@
   top: 1px;
   width: 28px;
   height: 28px;
-  font-size: 22px;
-  line-height: 26px;
-  text-align: center;
-  color: var(--text-faint);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
   text-decoration: none;
+}
+.mi-back__ico {
+  width: 20px;
+  height: 20px;
 }
 .mi-head__t {
   position: absolute;

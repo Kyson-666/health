@@ -31,6 +31,9 @@
   position: absolute;
   right: 30px;
   top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   border: 0;
   padding: 0;
   background: transparent;
@@ -40,6 +43,10 @@
   line-height: 18px;
   color: var(--policy);
   cursor: pointer;
+}
+.mp-add__ico {
+  width: 16px;
+  height: 16px;
 }
 
 /* ---------- 提醒条 [14,88,362,32] r10 danger-bg ---------- */
@@ -151,7 +158,7 @@
 .mp-attach__name {
   position: absolute;
   left: 32px;
-  right: 86px;
+  right: 98px;
   top: 9px;
   font-size: var(--fs-11);
   line-height: 14px;
@@ -181,8 +188,19 @@
   color: var(--brand);
   cursor: pointer;
 }
-.mp-attach__pv { right: 46px; font-weight: 400; }
-.mp-attach__dl { right: 14px; font-weight: 500; }
+.mp-attach__pv { right: 64px; font-weight: 400; }
+.mp-attach__dl {
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.mp-attach__ico {
+  width: 12px;
+  height: 12px;
+}
 
 /* ---------- 查看全部 / 空态 ---------- */
 .mp-more {

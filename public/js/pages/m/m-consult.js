@@ -21,6 +21,8 @@ import { toastError, toastWarn, toastOk } from '../../components/toast.js';
 import { openModal, confirmModal } from '../../components/modal.js';
 import { renderMarkdown } from '../../markdown.js';
 import { date } from '../../format.js';
+// 统一移动端图标系统
+import { mIcon } from '../../components/m-icons.js';
 // 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
 import { getRole, canWriteMember } from '../../store.js';
 
@@ -339,7 +341,12 @@ export async function render(ctx) {
 
     /* 页头 */
     // 写入口门控：「+ 新建」= 发起新会话（POST /api/ai/consult 对 viewer 恒 403）→ 只读账号不渲染
-    const newBtn = canConsult ? el('button', { class: 'mc-new', type: 'button', text: '+ 新建' }) : null;
+    const newBtn = canConsult
+      ? el('button', { class: 'mc-new', type: 'button' }, [
+        mIcon('plus', 'mc-new__ico'),
+        el('span', { text: '新建' }),
+      ])
+      : null;
     if (newBtn) newBtn.addEventListener('click', newChat);
     root.appendChild(el('div', { class: 'mc-head' }, [
       el('span', { class: 'mc-head__t', text: 'AI 问诊' }),

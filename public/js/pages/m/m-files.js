@@ -14,6 +14,8 @@ import { files as filesApi } from '../../api.js';
 import { openModal, confirmModal } from '../../components/modal.js';
 import { toastOk, toastWarn, toastError } from '../../components/toast.js';
 import { bytes, date } from '../../format.js';
+// 统一移动端图标系统
+import { mIcon } from '../../components/m-icons.js';
 // 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
 import { hasCap } from '../../store.js';
 
@@ -168,7 +170,9 @@ export async function render(ctx) {
       paint();
     });
     root.appendChild(el('div', { class: 'mfl-head' }, [
-      el('a', { class: 'mfl-back', href: '#/overview', text: '‹', 'aria-label': '返回首页' }),
+      el('a', { class: 'mfl-back', href: '#/overview', 'aria-label': '返回首页' }, [
+        mIcon('chevron-left', 'mfl-back__ico'),
+      ]),
       el('span', { class: 'mfl-head__t', text: `附件库（${state.files.length}）` }),
       multiBtn,
     ]));
@@ -206,15 +210,18 @@ export async function render(ctx) {
       ]);
 
       if (state.multi) {
-        row.appendChild(el('span', { class: `mfl-row__ck${selected ? ' is-on' : ''}`, 'aria-hidden': 'true' }));
-        if (selected) row.appendChild(el('span', { class: 'mfl-row__ckmark', 'aria-hidden': 'true', text: '✓' }));
+        row.appendChild(el('span', {
+          class: `mfl-row__ck${selected ? ' is-on' : ''}`, 'aria-hidden': 'true',
+        }, [mIcon('check', 'mfl-row__ck-ico')]));
       } else {
         const dl = el('a', {
           class: 'mfl-row__dl',
           href: filesApi.url(f.id, { download: true }),
           download: f.original_name || '',
-          text: '下载',
-        });
+        }, [
+          mIcon('download', 'mfl-row__dl-ico'),
+          el('span', { text: '下载' }),
+        ]);
         dl.addEventListener('click', (e) => e.stopPropagation());
         row.appendChild(dl);
       }
@@ -242,13 +249,19 @@ export async function render(ctx) {
       const bar = el('div', { class: 'mfl-bar' }, [
         el('span', { class: 'mfl-bar__t', text: `已选 ${state.selected.size} 项` }),
       ]);
-      const btn = el('button', { class: 'mfl-bar__btn', type: 'button', text: '下载所选' });
+      const btn = el('button', { class: 'mfl-bar__btn', type: 'button' }, [
+        mIcon('download', 'mfl-bar__ico'),
+        el('span', { text: '下载所选' }),
+      ]);
       btn.addEventListener('click', downloadSelected);
       bar.appendChild(btn);
       // 写入口门控：POST /api/files/batch-delete = acl.requireCap('delete_originals')（仅 owner / admin）→
       // 非授权角色不渲染「删除所选」，批量下载保留（只读操作）
       if (hasCap('delete_originals')) {
-        const delBtn = el('button', { class: 'mfl-bar__btn mfl-bar__btn--danger', type: 'button', text: '删除所选' });
+        const delBtn = el('button', { class: 'mfl-bar__btn mfl-bar__btn--danger', type: 'button' }, [
+          mIcon('trash', 'mfl-bar__ico'),
+          el('span', { text: '删除所选' }),
+        ]);
         delBtn.addEventListener('click', deleteSelected);
         bar.appendChild(delBtn);
       }

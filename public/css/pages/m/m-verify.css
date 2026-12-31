@@ -105,8 +105,23 @@
   font-size: var(--fs-11);
   font-weight: 400;
   line-height: 32px;
-  padding-left: 34px;
+  padding: 0 12px 0 34px;
   box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mvf-warn__ico {
+  position: absolute;
+  left: 12px;
+  top: 9px;
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.mvf-warn__ico svg { display: block; }
+.mvf-warn__t {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -297,7 +312,13 @@
   line-height: 46px;
   text-align: center;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
+.mvf-commit__ico { display: inline-flex; align-items: center; }
+.mvf-commit__ico svg { display: block; }
 .mvf-commit:disabled { opacity: 0.6; }
 /* 只读态（不可写成员）：同位置改为非按钮说明条，不出现可点的确认入库 */
 .mvf-commit--ro {
@@ -311,11 +332,33 @@
   width: 390px;
   padding-top: 400px;
 }
+/* tab 面板挂在流内 y>400 空白区，不遮挡入库按钮 */
+.mvf-panelwrap { padding-top: 400px; }
 .mvf-panel {
   margin: 0 14px;
   padding: 12px;
   border-radius: var(--r-10);
   background: var(--bg-card);
+}
+.mvf-panel__title {
+  font-size: var(--fs-12);
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+.mvf-field { display: block; margin-bottom: 8px; }
+.mvf-row2 { display: flex; gap: 8px; }
+.mvf-row2 > .mvf-field { flex: 1 1 0; min-width: 0; }
+.mvf-panel .fh-input,
+.mvf-panel .fh-select {
+  font-size: var(--fs-13);
+  padding: 0 10px;
+  height: 38px;
+}
+.mvf-panel .fh-textarea {
+  font-size: var(--fs-13);
+  padding: 8px 10px;
+  min-height: 76px;
 }
 .mvf-kv {
   display: flex;
@@ -326,6 +369,21 @@
 }
 .mvf-kv__k { flex: 0 0 66px; color: var(--text-faint); }
 .mvf-kv__v { flex: 1 1 auto; color: var(--text-secondary); word-break: break-word; }
+
+/* 附件（原件查看/下载） */
+.mvf-files { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
+.mvf-files__t { font-size: var(--fs-11); font-weight: 500; color: var(--text-secondary); margin-bottom: 6px; }
+.mvf-file { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: var(--fs-11); }
+.mvf-file__n {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+.mvf-file__a { flex: 0 0 auto; color: var(--brand); white-space: nowrap; }
+.mvf-file__none { font-size: var(--fs-11); color: var(--text-faint); }
 
 .mvf-msg {
   margin: 10px 14px 0;

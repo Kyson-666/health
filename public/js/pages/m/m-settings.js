@@ -25,6 +25,8 @@ import store from '../../store.js';
 import { openModal } from '../../components/modal.js';
 import { toastOk, toastWarn, toastError } from '../../components/toast.js';
 import { bytes, date } from '../../format.js';
+// 统一移动端图标系统
+import { mIcon } from '../../components/m-icons.js';
 
 const DASH = '—';
 const ROLE_LABEL = { owner: '管理员', admin: '管理员', member: '成员', viewer: '只读' };
@@ -426,18 +428,19 @@ export async function render(ctx) {
     : '未配置';
 
   const menu = [
-    { t: 'AI 服务配置', s: aiSub, act: openAiModal },
-    { t: '指标字典', s: `${inds.length} 项 · ${indGroups} 分组`, act: () => goto('#/indicators') },
+    { t: 'AI 服务配置', s: aiSub, ico: 'ai', act: openAiModal },
+    { t: '指标字典', s: `${inds.length} 项 · ${indGroups} 分组`, ico: 'book', act: () => goto('#/indicators') },
     // 备份入口门控：GET /api/backup（ZIP）= acl.requireCap('backup_restore') → 非授权角色不渲染
-    ...(canBackup ? [{ t: '一键完整备份（ZIP）', s: '含全部原件 · 点击下载', act: doBackup, accent: true }] : []),
+    ...(canBackup ? [{ t: '一键完整备份（ZIP）', s: '含全部原件 · 点击下载', ico: 'archive', act: doBackup, accent: true }] : []),
     // 导出入口：JSON 需 backup_restore（弹窗内按能力位渲染）；CSV 走只读费用列表，保留
     {
       t: canBackup ? '导出 JSON / CSV' : '导出 CSV（费用明细）',
       s: canBackup ? '费用与档案数据' : '费用明细（只读）',
+      ico: 'download',
       act: openExportModal,
     },
-    { t: '修改密码 / 二次验证', s: 'scrypt + 成员姓名', act: openPasswordModal },
-    { t: '关于与免责声明', s: 'v1.0 · 不构成医疗建议', act: openAboutModal },
+    { t: '修改密码 / 二次验证', s: 'scrypt + 成员姓名', ico: 'lock', act: openPasswordModal },
+    { t: '关于与免责声明', s: 'v1.0 · 不构成医疗建议', ico: 'info', act: openAboutModal },
   ];
 
   const card = el('div', { class: 'ms-menu', 'data-name': '菜单卡' });
@@ -447,6 +450,7 @@ export async function render(ctx) {
       type: 'button',
       style: { top: `${11 + i * 52}px` },
     }, [
+      mIcon(m.ico, 'ms-row__ico'),
       el('span', { class: 'ms-row__t', text: m.t }),
       el('span', { class: 'ms-row__s', text: m.s }),
       el('span', { class: `ms-row__chev${m.accent ? ' is-accent' : ''}`, text: '›' }),
@@ -458,7 +462,11 @@ export async function render(ctx) {
 
   /* 分享管理（菜单卡下方，不进基线块）：创建 / 撤销 = manage_shares → 无能力位不渲染入口 */
   if (canManageShares) {
-    root.appendChild(el('a', { class: 'ms-shares', href: '#/settings/shares', text: '分享管理（链接 / 有效期 / 撤销）›' }));
+    root.appendChild(el('a', { class: 'ms-shares', href: '#/settings/shares' }, [
+      mIcon('link', 'ms-shares__ico'),
+      el('span', { class: 'ms-shares__t', text: '分享管理（链接 / 有效期 / 撤销）' }),
+      mIcon('chevron-right', 'ms-shares__chev'),
+    ]));
   }
 
   return root;

@@ -33,6 +33,10 @@
   top: 7px;
   width: 70px;
   height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   padding: 0;
   border: 0;
   border-radius: 15px;
@@ -41,10 +45,13 @@
   font-family: var(--font-ui);
   font-size: var(--fs-12);
   font-weight: 500;
-  line-height: 30px;
-  text-align: center;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+}
+.mcf-add__ico {
+  width: 14px;
+  height: 14px;
 }
 
 /* ---------- 汇总卡 [14,88,362,57] ---------- */
