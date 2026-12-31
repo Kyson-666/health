@@ -16,6 +16,8 @@ import { createBarChart } from '../../components/chart-bar.js';
 import { openModal, confirmModal } from '../../components/modal.js';
 import { toastOk, toastWarn, toastError } from '../../components/toast.js';
 import { money, date, monthLabel } from '../../format.js';
+// 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
+import { canWriteAnyMember, canWriteMember } from '../../store.js';
 
 const DASH = '—';
 const COST_CATEGORIES = ['门诊', '住院', '检查', '药品', '疫苗', '体检', '器械', '其他'];
@@ -84,9 +86,11 @@ export async function render(ctx) {
 
   function openCostModal(cost, onDone) {
     const isEdit = !!cost;
+    // 写入口门控：POST/PUT /api/costs = acl.requireWrite(member_id) → 成员下拉只列可写成员
+    const writable = state.members.filter((m) => canWriteMember(m.id));
     const memberSel = el('select', { class: 'fh-select', name: 'member_id' },
-      state.members.map((m) => el('option', { value: String(m.id), text: m.name || '未命名' })));
-    memberSel.value = cost ? String(cost.member_id) : (state.members.length ? String(state.members[0].id) : '');
+      writable.map((m) => el('option', { value: String(m.id), text: m.name || '未命名' })));
+    memberSel.value = cost ? String(cost.member_id) : (writable.length ? String(writable[0].id) : '');
     const dateIn = el('input', { class: 'fh-input', name: 'pay_date', type: 'date' });
     const itemIn = el('input', { class: 'fh-input', name: 'item', type: 'text', placeholder: '项目（如：心内科门诊）' });
     const catSel = el('select', { class: 'fh-select', name: 'category' },
@@ -142,6 +146,8 @@ export async function render(ctx) {
       const self = Number(selfIn.value || 0);
       if (!Number.isFinite(total) || total <= 0) { err.textContent = '总额需大于 0'; totalIn.focus(); return; }
       if (Math.abs(total - ins - self) > 0.011) { err.textContent = '总额需等于医保 + 自付'; return; }
+      // 写入口双保险：所选成员不可写（只读）时不发保存请求
+      if (!canWriteMember(Number(memberSel.value))) { err.textContent = '当前账号对该成员只读，无法保存费用'; return; }
       const payload = {
         member_id: Number(memberSel.value),
         pay_date: dateIn.value || '',
@@ -205,8 +211,10 @@ export async function render(ctx) {
     root.textContent = '';
 
     /* 页头 + 右上按钮 [304,51,70,30] */
-    const addBtn = el('button', { class: 'mcf-add', type: 'button', text: '+ 记一笔' });
-    addBtn.addEventListener('click', () => openCostModal(null, refresh));
+    // 写入口门控：POST /api/costs = acl.requireWrite(member_id) → 无可写成员（只读账号）不渲染「+ 记一笔」
+    const canAdd = canWriteAnyMember() && state.members.some((m) => canWriteMember(m.id));
+    const addBtn = canAdd ? el('button', { class: 'mcf-add', type: 'button', text: '+ 记一笔' }) : null;
+    if (addBtn) addBtn.addEventListener('click', () => openCostModal(null, refresh));
     root.appendChild(el('div', { class: 'mcf-head' }, [
       el('span', { class: 'mcf-head__t', text: '费用记录' }),
       addBtn,
@@ -291,7 +299,8 @@ export async function render(ctx) {
         el('span', { class: 'mcf-row__s', text: `${c.member_name || DASH} · ${date(c.pay_date) ? date(c.pay_date).slice(5) : DASH}` }),
         el('span', { class: 'mcf-row__v', text: moneyAuto(c.amount_total || 0) }),
       ]);
-      row.addEventListener('click', () => openCostModal(c, refresh));
+      // 写入口门控：PUT/DELETE /api/costs/:id = acl.requireWrite(member_id) → 不可写成员的行不提供点开编辑
+      if (canWriteMember(c.member_id)) row.addEventListener('click', () => openCostModal(c, refresh));
       listCard.appendChild(row);
     });
     if (!rows.length) listCard.appendChild(el('div', { class: 'mcf-none', text: '本月暂无费用记录' }));

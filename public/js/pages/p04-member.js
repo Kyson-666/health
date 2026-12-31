@@ -5,6 +5,8 @@
  * 口径（决议 §5）：
  *   - 时间轴：records?member_id= 按 visit_date 倒序；异常行取该病历 lab_results 中 flag != 'normal' 的项，
  *     拼「异常：<指标> <值><单位> 偏高/偏低」；无异常则不渲染异常行 → 行高 76 降为 58。
+ *     分页：每页固定 PAGE_SIZE=10 条，卡底 .p04-pager 常驻「共 N 条 · 第 X/Y 页」+ 上一页/下一页
+ *     （边界 disabled，切筛选重置第 1 页，切页滚回顶部）；列表区 .p04-tl 卡内滚动，不撑出卡片。
  *   - 关键指标（近 3 次）：该成员 lab_results 中 confirmed=1 且 record_verified=1 且 indicator_id 非空的项，
  *     按指标分组取最近 3 个 report_date 的值；最多 4 个指标（异常优先，其次字典 id 升序）。
  *     聚合口径复用 p09-indicators.js 导出的 labVerifiedOk（全站唯一实现，不另写第二份判定）。
@@ -27,6 +29,7 @@ import { money, date, numTrim, categoryShort, categoryChipClass } from '../forma
 import { openMemberModal, openDeleteMemberModal, canDeleteMember } from './p03-members.js';
 // 统计/趋势/聚合类统一口径（confirmed=1 且 record_verified=1）：复用 p09 唯一实现，见其 labVerifiedOk 注释
 import { labVerifiedOk } from './p09-indicators.js';
+import store from '../store.js';
 
 const PERSON_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">'
   + '<circle cx="8" cy="3.6" r="3.2" fill="#fff"/>'
@@ -46,6 +49,11 @@ const FILTERS = [
 ];
 
 const FLAG_TEXT = { high: '偏高', low: '偏低', abnormal_text: '异常' };
+
+/** 时间轴分页：每页固定 10 条（卡高固定 687，列表区可滚动，页脚分页条常驻底部） */
+const PAGE_SIZE = 10;
+/** 保单卡固定 345 高：最多就地展示 3 份，超出走「查看全部 N 份保单」跳 #/policies（数据始终可访问） */
+const POLICY_MAX = 3;
 
 function todayLocal() {
   const d = new Date();
@@ -199,9 +207,12 @@ export async function render(ctx) {
     el('span', { class: 'p04-hero__hist', text: histText, title: histText }),
     el('a', { class: 'p04-btn p04-btn--trend', href: `#/indicators/${trendIndicatorId}/trend` }, [el('span', { text: '健康趋势' })]),
     el('a', { class: 'p04-btn p04-btn--prep', href: '#/reminders' }, [el('span', { text: '复诊准备' })]),
-    el('button', { class: 'p04-btn p04-btn--edit', type: 'button', onClick: () => openMemberModal(ctx, member, () => ctx.navigate(ctx.hash)) }, [
-      el('span', { text: '编辑档案' }),
-    ]),
+    // 写入口门控：PUT /api/members/:id = acl.requireWrite（viewer 恒 403、member 需 write 授权）→ 不可写成员不渲染
+    store.canWriteMember(member.id)
+      ? el('button', { class: 'p04-btn p04-btn--edit', type: 'button', onClick: () => openMemberModal(ctx, member, () => ctx.navigate(ctx.hash)) }, [
+        el('span', { text: '编辑档案' }),
+      ])
+      : null,
   ]);
   // 删除成员：仅 owner 可见（后端 manage_members 不放 admin，非 owner 点了必 403）
   if (canDeleteMember(ctx)) {
@@ -221,16 +232,45 @@ export async function render(ctx) {
 
   const tl = el('div', { class: 'p04-tl' });
   let activeFilter = 'all';
+  let page = 1;
+
+  // 分页条：常驻左卡底部（.p04-pager 绝对定位 bottom），列表区 .p04-tl 只到它上方，互不覆盖
+  const pagerInfo = el('span', { class: 'p04-pager__info' });
+  const prevBtn = el('button', {
+    class: 'p04-pager__btn p04-pager__prev', type: 'button',
+    onClick: () => gotoPage(page - 1),
+  }, [el('span', { text: '上一页' })]);
+  const nextBtn = el('button', {
+    class: 'p04-pager__btn p04-pager__next', type: 'button',
+    onClick: () => gotoPage(page + 1),
+  }, [el('span', { text: '下一页' })]);
+  const pager = el('div', { class: 'p04-pager' }, [
+    pagerInfo,
+    el('div', { class: 'p04-pager__btns' }, [prevBtn, nextBtn]),
+  ]);
+
+  function gotoPage(p) {
+    const def = FILTERS.find((f) => f.key === activeFilter) || FILTERS[0];
+    const total = recordList.filter((r) => !def.cat || r.category === def.cat).length;
+    const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const next = Math.min(Math.max(1, p), pageCount);
+    if (next === page) return;
+    page = next;
+    paintTimeline();
+    tl.scrollTop = 0;   // 切页后列表滚回顶部
+  }
 
   function paintTimeline() {
     tl.textContent = '';
     const def = FILTERS.find((f) => f.key === activeFilter) || FILTERS[0];
     const rows = recordList.filter((r) => !def.cat || r.category === def.cat);
+    const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    if (page > pageCount) page = pageCount;
+    if (page < 1) page = 1;
     if (!rows.length) {
       tl.appendChild(el('div', { class: 'p04-empty', text: '该分类下暂无病历记录' }));
-      return;
     }
-    for (const r of rows) {
+    for (const r of rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)) {
       const ab = abnormalLine(labsByRecord.get(Number(r.id)) || []);
       const subBits = [r.hospital, r.department].filter(Boolean);
       const ev = el('a', { class: `p04-ev${ab ? ' p04-ev--ab' : ''}`, href: `#/records/${r.id}` }, [
@@ -246,6 +286,9 @@ export async function render(ctx) {
       ]);
       tl.appendChild(ev);
     }
+    pagerInfo.textContent = `共 ${rows.length} 条 · 第 ${page}/${pageCount} 页`;
+    prevBtn.disabled = page <= 1;
+    nextBtn.disabled = page >= pageCount;
   }
 
   const lhead = el('div', { class: 'p04-lhead' }, [
@@ -259,14 +302,17 @@ export async function render(ctx) {
     }, [el('span', { text: f.label })]);
     btn.addEventListener('click', () => {
       activeFilter = f.key;
+      page = 1;   // 切筛选重置回第 1 页
       for (const b of tabs.children) b.classList.toggle('is-active', b.getAttribute('data-filter') === f.key);
       paintTimeline();
+      tl.scrollTop = 0;
     });
     tabs.appendChild(btn);
   }
   lhead.appendChild(tabs);
   leftCard.appendChild(lhead);
   leftCard.appendChild(tl);
+  leftCard.appendChild(pager);
   paintTimeline();
   root.appendChild(leftCard);
 
@@ -326,7 +372,7 @@ export async function render(ctx) {
   if (!polList.length) {
     polCard.appendChild(el('div', { class: 'p04-empty p04-empty--pol', text: '该成员暂无保单' }));
   }
-  polList.slice(0, 3).forEach((p, i) => {
+  polList.slice(0, POLICY_MAX).forEach((p, i) => {
     const exp = date(p.expiry_date);
     const left = exp ? daysBetween(today, exp) : null;
     const soon = left !== null && left >= 0 && left <= 30;
@@ -334,16 +380,25 @@ export async function render(ctx) {
     polCard.appendChild(el('div', { class: `p04-pol p04-pol--${i + 1}` }, [
       el('span', { class: 'p04-pol__ico', 'aria-hidden': 'true', html: FILE_SVG }),
       el('span', { class: 'p04-pol__name', text: p.product_name || '未命名保单', title: p.product_name || '' }),
-      el('span', { class: 'p04-pol__amt', text: `保费 ${moneyAuto(p.premium)}` }),
-      el('span', { class: `p04-pol__date${soon ? ' is-danger' : ''}`, text: dateLine }),
+      el('span', { class: 'p04-pol__amt', text: `保费 ${moneyAuto(p.premium)}`, title: `保费 ${moneyAuto(p.premium)}` }),
+      el('span', { class: `p04-pol__date${soon ? ' is-danger' : ''}`, text: dateLine, title: dateLine }),
     ]));
   });
   polCard.appendChild(el('div', { class: 'p04-polfoot' }, [
-    el('button', { class: 'p04-polfoot__btn', type: 'button', onClick: () => ctx.navigate('#/policies') }, [
-      el('span', { text: '添加保单 / 上传电子保单' }),
-    ]),
+    // 写入口门控：录入保单 / 上传电子保单 = POST /api/policies 与 /api/upload → 需成员可写
+    store.canWriteMember(member.id)
+      ? el('button', { class: 'p04-polfoot__btn', type: 'button', onClick: () => ctx.navigate('#/policies') }, [
+        el('span', { text: '添加保单 / 上传电子保单' }),
+      ])
+      : null,
     el('span', { class: 'p04-polfoot__note', text: '到期自动提醒' }),
   ]));
+  // 超出卡内固定 3 行的保单：显式提示并跳 #/policies（卡高 345 固定，列表区不撑出边框）
+  if (polList.length > POLICY_MAX) {
+    polCard.appendChild(el('a', { class: 'p04-polmore', href: '#/policies', title: `共 ${polList.length} 份保单，查看全部` }, [
+      el('span', { text: `查看全部 ${polList.length} 份保单 ›` }),
+    ]));
+  }
   root.appendChild(polCard);
 
   return root;

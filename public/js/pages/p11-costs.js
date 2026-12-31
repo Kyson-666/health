@@ -28,6 +28,7 @@ import { createPagination } from '../components/pagination.js';
 import { openModal, confirmModal } from '../components/modal.js';
 import { toastOk, toastError } from '../components/toast.js';
 import { money, date, monthLabel, numTrim } from '../format.js';
+import store from '../store.js';
 
 const PAGE_SIZE = 12;
 const DASH = '—';
@@ -54,6 +55,18 @@ export async function render(ctx) {
   await loadPageCss(pageCssFor('p11-costs'));
 
   const root = el('div', { class: 'p11' });
+
+  /**
+   * 费用写入口门控（权限 P0 第二步）：消费后端 perms，不复制 ACL 规则。
+   *   - 「+ 记一笔费用」= 新建：仅能对至少一个成员可写时显示（store.canWriteAnyMember）；
+   *   - 行内编辑 / 删除：该费用是否可写 = canWriteRecord({id: 关联病历, member_id})，
+   *     与后端 costs PATCH/DELETE 的 requireWrite({member_id, record_id}) 同口径（记录级授权优先）；
+   *   - 「导出 CSV / 按成员分摊报表」= 纯前端读操作（数据来自 GET /api/costs），保留。
+   */
+  const canWriteCost = (c) => store.canWriteRecord({
+    id: (c && c.record_id !== null && c.record_id !== undefined && c.record_id !== '') ? c.record_id : null,
+    member_id: c && c.member_id,
+  });
 
   const state = {
     year: new Date().getFullYear(),
@@ -109,7 +122,8 @@ export async function render(ctx) {
   root.appendChild(chipsWrap);
 
   const addBtn = el('button', { class: 'p11-add', type: 'button', text: '+ 记一笔费用' });
-  root.appendChild(addBtn);
+  // 无可写成员（viewer / 全只读授权 / perms 未加载）不渲染新建入口
+  if (store.canWriteAnyMember()) root.appendChild(addBtn);
 
   root.appendChild(el('div', { class: 'p11-card' }));
   const thead = el('div', { class: 'p11-thead' });
@@ -130,9 +144,14 @@ export async function render(ctx) {
 
   function openCostModal(cost, onDone) {
     const isEdit = !!cost;
+    // 成员下拉只列可写成员（新建：canWriteMember；编辑：保留当前成员 + 可写成员），
+    // 避免选到只读成员后保存必 403（POST/PUT /api/costs → requireWrite(member_id)）
+    const selectableMembers = isEdit
+      ? state.members.filter((m) => Number(m.id) === Number(cost.member_id) || store.canWriteMember(m.id))
+      : state.members.filter((m) => store.canWriteMember(m.id));
     const memberSel = el('select', { class: 'fh-select', name: 'member_id' },
-      state.members.map((m) => el('option', { value: String(m.id), text: m.name || '未命名' })));
-    memberSel.value = cost ? String(cost.member_id) : (state.memberId || (state.members[0] ? String(state.members[0].id) : ''));
+      selectableMembers.map((m) => el('option', { value: String(m.id), text: m.name || '未命名' })));
+    memberSel.value = cost ? String(cost.member_id) : (state.memberId || (selectableMembers[0] ? String(selectableMembers[0].id) : ''));
     const dateIn = el('input', { class: 'fh-input', name: 'pay_date', type: 'date' });
     const itemIn = el('input', { class: 'fh-input', name: 'item', type: 'text', placeholder: '项目（如：心内科门诊）' });
     const catSel = el('select', { class: 'fh-select', name: 'category' },
@@ -310,26 +329,30 @@ export async function render(ctx) {
         })
         : el('span', { class: 'p11-c p11-c--link is-empty', text: DASH });
 
-      const editBtn = el('button', { class: 'p11-act', type: 'button', text: '编辑' });
-      editBtn.addEventListener('click', () => openCostModal(c, refreshAll));
-      const delBtn = el('button', { class: 'p11-act p11-act--del', type: 'button', text: '删除' });
-      delBtn.addEventListener('click', async () => {
-        const yes = await confirmModal({
-          title: '删除费用记录',
-          message: `「${c.item || '未命名费用'}」删除后不可恢复。`,
-          okText: '删除',
-          danger: true,
+      // 行内编辑 / 删除：该费用不可写（viewer / 只读授权 / perms 未加载）时不渲染
+      let acts = null;
+      if (canWriteCost(c)) {
+        const editBtn = el('button', { class: 'p11-act', type: 'button', text: '编辑' });
+        editBtn.addEventListener('click', () => openCostModal(c, refreshAll));
+        const delBtn = el('button', { class: 'p11-act p11-act--del', type: 'button', text: '删除' });
+        delBtn.addEventListener('click', async () => {
+          const yes = await confirmModal({
+            title: '删除费用记录',
+            message: `「${c.item || '未命名费用'}」删除后不可恢复。`,
+            okText: '删除',
+            danger: true,
+          });
+          if (!yes) return;
+          try {
+            await costsApi.remove(c.id);
+            toastOk('记录已删除');
+            await refreshAll();
+          } catch (e) {
+            toastError((e && e.message) || '删除失败');
+          }
         });
-        if (!yes) return;
-        try {
-          await costsApi.remove(c.id);
-          toastOk('记录已删除');
-          await refreshAll();
-        } catch (e) {
-          toastError((e && e.message) || '删除失败');
-        }
-      });
-      const acts = el('span', { class: 'p11-acts' }, [editBtn, delBtn]);
+        acts = el('span', { class: 'p11-acts' }, [editBtn, delBtn]);
+      }
 
       const row = el('div', { class: 'p11-row', style: { top: `${i * 44}px` } }, [
         el('span', { class: 'p11-c p11-c--date', text: date(c.pay_date) || DASH }),

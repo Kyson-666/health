@@ -129,7 +129,7 @@
   white-space: nowrap;
 }
 
-/* ---------- 时间轴卡 [14,194,362,636] r12 白底 ---------- */
+/* ---------- 时间轴卡 [14,194,362,636] r12 白底（分页 10 条/页） ---------- */
 .mm-tl {
   position: absolute;
   left: 14px;
@@ -138,6 +138,8 @@
   height: 636px;
   border-radius: var(--r-12);
   background: var(--bg-card);
+  /* 卡内列表自己滚动，任何记录数都不撑出 636 卡高 */
+  overflow: hidden;
 }
 .mm-tl__title {
   position: absolute;
@@ -159,9 +161,20 @@
   white-space: nowrap;
 }
 
-.mm-row {
+/* 列表区：卡头下方 → 分页条上方，自身纵向滚动（10 行 × 44 = 440 < 550 无需滚动，异常文案也不换行） */
+.mm-rows {
   position: absolute;
   left: 0;
+  top: 40px;
+  bottom: 46px;
+  width: 362px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mm-row {
+  position: relative;
   width: 362px;
   height: 44px;
 }
@@ -212,11 +225,53 @@
 }
 
 .mm-none {
-  position: absolute;
-  left: 14px;
-  top: 44px;
+  padding: 20px 14px;
   font-size: var(--fs-11);
   color: var(--text-faint);
+}
+
+/* ---------- 时间轴分页条（常驻卡底，不随列表滚动） ---------- */
+.mm-pager {
+  position: absolute;
+  left: 14px;
+  bottom: 8px;
+  width: 334px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+}
+.mm-pager__info {
+  font-size: var(--fs-11);
+  line-height: 14px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.mm-pager__btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mm-pager__btn {
+  min-width: 56px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-6);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 26px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mm-pager__btn:active:not(:disabled) { background: var(--bg-field); }
+.mm-pager__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .mm-error {

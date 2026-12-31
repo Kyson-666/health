@@ -155,6 +155,41 @@ function requireCap(user, name, msg) {
   if (!hasCap(user, name)) throw new HttpError(403, msg || '当前角色无权执行该操作');
 }
 
+/**
+ * 只读权限快照（GET /api/auth/me|status|login 响应的 perms 字段）。
+ * 供前端门控写入口使用：判定全部复用 canWrite / hasCap，前端不得复制 acl 规则。
+ * @returns {{role:string, full:boolean, writable_member_ids:number[], writable_record_ids:number[], caps:Object<string,boolean>}}
+ *   - owner / admin：full=true，writable 列表 = 全部 members / records
+ *   - viewer：writable 列表恒 []（acl.canWrite 对 viewer 恒 false，即便被授 write）
+ *   - member：逐条走 canWrite（成员级 scope='write' 与记录级 record_grants scope='write'）
+ */
+function permsFor(db, user) {
+  const caps = {};
+  for (const name of CAP_NAMES) caps[name] = hasCap(user, name);
+  const perms = {
+    role: user ? String(user.role || '') : '',
+    full: isFullAccess(user),
+    writable_member_ids: [],
+    writable_record_ids: [],
+    caps,
+  };
+  if (!user) return perms;
+  if (perms.full) {
+    perms.writable_member_ids = prep(db, 'SELECT id FROM members ORDER BY id').all().map((r) => r.id);
+    perms.writable_record_ids = prep(db, 'SELECT id FROM records ORDER BY id').all().map((r) => r.id);
+    return perms;
+  }
+  if (user.role === 'viewer') return perms;   // canWrite 对 viewer 恒 false，无需逐条枚举
+  // member：与写路径同口径逐条判定（避免与 canWrite 出现第二份判定规则）
+  for (const m of prep(db, 'SELECT id FROM members ORDER BY id').all()) {
+    if (canWrite(db, user, { member_id: m.id })) perms.writable_member_ids.push(m.id);
+  }
+  for (const r of prep(db, 'SELECT id, member_id FROM records ORDER BY id').all()) {
+    if (canWrite(db, user, { member_id: r.member_id, record_id: r.id })) perms.writable_record_ids.push(r.id);
+  }
+  return perms;
+}
+
 module.exports = {
   ROLES,
   ROLE_CAPS,
@@ -172,4 +207,5 @@ module.exports = {
   requireRead,
   requireWrite,
   requireCap,
+  permsFor,
 };

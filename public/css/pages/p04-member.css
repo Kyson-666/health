@@ -1,6 +1,9 @@
 /*
  * P04 成员详情（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
  * 时间轴行高：有异常行 76 / 无异常行 58（行高随数据变化，列宽与卡片外框固定）。
+ * 溢出策略：左卡 overflow:hidden + .p04-tl 卡内滚动（top 53 / bottom 56）+ .p04-pager 固定卡底
+ *          → 记录再多也只滚列表区，不会撑出 687 卡高，更不会溢出 .p04 根（791）。
+ *          右卡同为固定高：保单卡 overflow:hidden，只展示前 3 份 + 「查看全部 N 份保单」跳转。
  */
 
 .p04 {
@@ -115,6 +118,8 @@
   border-radius: var(--r-10);
   background: var(--bg-card);
   border: 1px solid var(--border);
+  /* 列表区自身滚动，卡内任何内容都不得越过圆角边框 */
+  overflow: hidden;
 }
 
 .p04-lhead {
@@ -164,11 +169,70 @@
   font-weight: 500;
 }
 
+/* 列表区：卡内滚动（top 53 = 卡头下方；bottom 56 = 给底部 .p04-pager 预留高度，分页条不被覆盖） */
 .p04-tl {
   position: absolute;
   left: 15px;
   top: 53px;
+  bottom: 56px;
   width: 724px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.p04-tl::-webkit-scrollbar { width: 6px; }
+.p04-tl::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: var(--r-6); }
+.p04-tl::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------------- 左卡底部分页条（absolute bottom，常驻不随列表滚动） ---------------- */
+
+.p04-pager {
+  position: absolute;
+  left: 15px;
+  bottom: 12px;
+  width: 724px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.p04-pager__info {
+  font-size: var(--fs-11);
+  line-height: 16px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.p04-pager__btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.p04-pager__btn {
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-6);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-11);
+  font-weight: 400;
+  line-height: 24px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.p04-pager__btn:hover:not(:disabled) { background: var(--bg-field); }
+
+.p04-pager__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .p04-ev {
@@ -425,6 +489,8 @@
   border-radius: var(--r-10);
   background: var(--bg-card);
   border: 1px solid var(--border);
+  /* 保单条数固定前 3 条 + 「查看全部」跳转，卡内容任何情况下不撑出圆角边框 */
+  overflow: hidden;
 }
 
 .p04-pol {
@@ -451,8 +517,9 @@
 .p04-pol__name {
   position: absolute;
   left: 45px;
+  /* right 116 = 保费区最宽 100 + 右内缩 12 + 4 安全间距 → 长保单名与「保费 ¥123,456.8」永不重叠 */
+  right: 116px;
   top: 0;
-  max-width: 215px;
   height: 17px;
   line-height: 17px;
   font-size: var(--fs-12);
@@ -467,6 +534,7 @@
   position: absolute;
   right: 12px;
   top: 9px;
+  max-width: 100px;
   height: 13px;
   line-height: 13px;
   font-family: var(--font-num);
@@ -475,17 +543,23 @@
   color: var(--text-muted);
   text-align: right;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .p04-pol__date {
   position: absolute;
   left: 45px;
+  /* 186：与右侧保费列（最宽到 x=236）留 5px 间隙，长保障期文案走省略号 */
+  max-width: 186px;
   top: 18px;
   height: 14px;
   line-height: 14px;
   font-size: var(--fs-10);
   color: var(--text-faint);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .p04-pol__date.is-danger { color: var(--danger); }
@@ -530,3 +604,20 @@
   color: var(--text-faint);
   white-space: nowrap;
 }
+
+/* 保单超过 3 份：卡内底部提示（top 206 落在 polfoot 下方，仍远小于卡高 345） */
+.p04-polmore {
+  position: absolute;
+  left: 15px;
+  top: 206px;
+  width: 348px;
+  height: 16px;
+  line-height: 16px;
+  font-size: var(--fs-11);
+  color: var(--brand);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p04-polmore:hover { text-decoration: underline; }

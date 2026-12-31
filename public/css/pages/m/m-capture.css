@@ -45,6 +45,29 @@
   white-space: nowrap;
 }
 
+/* 只读空态（无可写成员）：替代相机区 / 快门 / 相册，避免只读账号看到可点的上传入口 */
+.mcap-ro {
+  position: absolute;
+  left: 24px;
+  top: 300px;
+  width: 342px;
+  text-align: center;
+}
+.mcap-ro__t {
+  display: block;
+  font-size: var(--fs-15);
+  font-weight: 700;
+  color: #fff;
+  line-height: 1.4;
+}
+.mcap-ro__d {
+  display: block;
+  margin-top: 8px;
+  font-size: var(--fs-12);
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.5;
+}
+
 /* ---------- 相机区 390×642 @0,92 ---------- */
 .mcap-cam {
   position: absolute;

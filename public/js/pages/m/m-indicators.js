@@ -26,6 +26,8 @@ import { toastOk, toastError } from '../../components/toast.js';
 // 桌面 p04 / p07 已是同一复用模式）。字段缺失时的 console.warn 由 p09 统一发出。
 // indLabel / filterIndicators 同为归一弹窗 combobox 的共用显示名与过滤口径（两端一份实现）。
 import { labVerifiedOk, indLabel, filterIndicators } from '../p09-indicators.js';
+// 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
+import { hasCap, canWriteMember, canWriteRecord } from '../../store.js';
 
 const DASH = '—';
 /** 归一弹窗 combobox 的 listbox id 序号（同页可能先后开多个弹窗，id 必须唯一） */
@@ -55,8 +57,16 @@ export async function render(ctx) {
   const state = { members: [], inds: [], labs: [], unmatched: [], memberId: null };
   let indName = new Map();
   /** 「+ 新建」字典项可见性：后端 POST /api/indicators = acl.requireCap('manage_ai_indicators')（owner / admin） */
-  const role = (ctx && (ctx.role || (ctx.user && ctx.user.role))) || '';
-  const canManageIndicators = role === 'owner' || role === 'admin';
+  const canManageIndicators = hasCap('manage_ai_indicators');
+
+  /**
+   * 待归一「归一」可写判定：PUT /api/lab-results/:id = acl.requireWrite({member_id, record_id})。
+   * 用 store helper 组合（不复制 acl）：成员可写 或 该 lab 所属病历可写（用 lab.record_id，不是 lab.id）。
+   */
+  function canWriteLab(lab) {
+    if (!lab) return false;
+    return canWriteMember(lab.member_id) || canWriteRecord({ id: lab.record_id, member_id: lab.member_id });
+  }
 
   function goto(hash) {
     if (ctx && typeof ctx.navigate === 'function') ctx.navigate(hash);
@@ -450,13 +460,15 @@ export async function render(ctx) {
 
     const goBtn = el('button', { class: 'mi-unm__btn', type: 'button', text: '去字典补充' });
     goBtn.addEventListener('click', () => goto('#/settings'));
-    unmCard.appendChild(goBtn);
+    // 写入口门控：「去字典补充」通向字典维护（manage_ai_indicators）→ 非授权角色不渲染
+    if (canManageIndicators) unmCard.appendChild(goBtn);
 
     state.unmatched.slice(0, 3).forEach((u, i) => {
       const v = valueText(u);
       const unit = u.unit ? ` ${u.unit}` : '';
-      const act = el('button', { class: 'mi-urow__act', type: 'button', text: '归一' });
-      act.addEventListener('click', () => openRelateModal(u, async () => { await loadAll(); paint(); }));
+      // 写入口门控：待归一「归一」= PUT /api/lab-results/:id（该 lab 可写才渲染按钮与弹窗入口）
+      const act = canWriteLab(u) ? el('button', { class: 'mi-urow__act', type: 'button', text: '归一' }) : null;
+      if (act) act.addEventListener('click', () => openRelateModal(u, async () => { await loadAll(); paint(); }));
       unmCard.appendChild(el('div', { class: 'mi-urow', style: { top: `${124 + i * 44}px` } }, [
         el('span', { class: 'mi-urow__n', text: u.indicator_raw || DASH }),
         el('span', { class: 'mi-urow__s', text: `${u.member_name || DASH} · ${date(u.report_date) || DASH}` }),

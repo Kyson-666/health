@@ -13,6 +13,8 @@ import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
 import { overview as overviewApi, costs as costsApi, records as recordsApi } from '../../api.js';
 import { money, monthLabel, costCategoryLabel, date } from '../../format.js';
+// 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
+import { canWriteAnyMember } from '../../store.js';
 
 /** 金额：整数不带小数 */
 function moneyAuto(v, opts = {}) {
@@ -97,8 +99,10 @@ export async function render(ctx) {
   root.appendChild(alertBtn);
 
   /* ---------- 4 个快捷卡 @y143 ---------- */
+  // 写入口门控：「拍照上传」= POST /api/upload（acl.requireWrite 成员）→ 无可写成员（store.canWriteAnyMember）
+  // 时整块不渲染，避免只读账号点了 403；搜索 / 指标 / 费用为只读入口，保持不变。
   const quickDefs = [
-    { cls: 'mo-quick--main', label: '拍照上传', hash: '#/capture' },
+    ...(canWriteAnyMember() ? [{ cls: 'mo-quick--main', label: '拍照上传', hash: '#/capture' }] : []),
     { cls: 'mo-quick--2', label: '搜索', hash: '#/search' },
     { cls: 'mo-quick--3', label: '指标', hash: '#/indicators' },
     { cls: 'mo-quick--4', label: '费用', hash: '#/costs' },

@@ -13,6 +13,8 @@ import { loadPageCss } from '../../css.js';
 import { members as membersApi } from '../../api.js';
 import { createUploadQueue } from '../../components/upload-queue.js';
 import { toastOk, toastWarn, toastError } from '../../components/toast.js';
+// 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
+import { canWriteAnyMember, canWriteMember } from '../../store.js';
 
 /**
  * @param {{hash:string, params:object, query:object, navigate:Function}} ctx
@@ -26,11 +28,14 @@ export async function render(ctx) {
 
   /* ---------- 成员（默认第一位） ---------- */
   let member = null;
+  const writable = [];
   try {
     const list = await membersApi.list();
     const arr = Array.isArray(list) ? list : [];
+    // 写入口门控：拍照上传 = POST /api/upload（acl.requireWrite(member_id)）→ 只列可写成员
+    for (const m of arr) { if (canWriteMember(m.id)) writable.push(m); }
     const want = ctx && ctx.query ? String(ctx.query.member_id || '') : '';
-    member = (want && arr.find((m) => String(m.id) === want)) || arr[0] || null;
+    member = (want && writable.find((m) => String(m.id) === want)) || writable[0] || null;
   } catch (e) {
     console.warn('[m-capture] 成员加载失败：', e && e.message);
   }
@@ -43,6 +48,15 @@ export async function render(ctx) {
     class: 'mcap-title',
     text: member ? `快速拍照 · ${member.name}` : '快速拍照',
   }));
+
+  /* 写入口门控：无可写成员（只读账号）→ 不渲染快门 / 相册 / 文件输入，仅给出只读说明 */
+  if (!canWriteAnyMember() || !writable.length) {
+    root.appendChild(el('div', { class: 'mcap-ro' }, [
+      el('span', { class: 'mcap-ro__t', text: '当前账号无可写成员，无法拍照上传' }),
+      el('span', { class: 'mcap-ro__d', text: '只读账号仅可查看已授权的档案内容。' }),
+    ]));
+    return root;
+  }
 
   /* ---------- 相机区 + 取景框 ---------- */
   root.appendChild(el('div', { class: 'mcap-cam', 'data-name': '相机区' }));

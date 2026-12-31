@@ -4,8 +4,10 @@
  * 口径（m3-3-4 设计决议 §10）：
  *   - 列表（GET /api/shares）+ 创建（POST /api/shares）+ 撤销（DELETE /api/shares/:id）。
  *   - 创建表单：资源类型（record/file/policy）+ 资源选择器 + 有效期天数 + 密码 + 允许下载 + 最大访问次数 + 备注。
- *   - **明文 token 仅创建时返回一次** → 创建成功后弹窗显示完整链接 + 复制按钮，关闭后不可再查看。
- *   - 列表显示：资源 / 创建时间 / 过期时间 / 访问次数 / 状态（有效/过期/已撤销/已达上限）/ 操作（撤销）。
+ *   - **明文 token 仅创建时返回一次** → 创建成功后弹窗显示完整链接 + 复制按钮，关闭后服务端不再下发。
+ *     列表行的「复制链接」取**本机缓存**（localStorage，按 share id 存创建时返回过的明文 token）：
+ *     命中 → 复制该行自己的链接；未命中（其它设备/浏览器创建的、或缓存被清）→ 明确提示不可再次获取，不静默。
+ *   - 列表显示：资源 / 创建时间 / 过期时间 / 访问次数 / 状态（有效/过期/已撤销/已达上限）/ 操作（撤销 / 复制链接）。
  */
 import { el } from '../env.js';
 import { loadPageCss, pageCssFor } from '../css.js';
@@ -14,7 +16,9 @@ import {
 } from '../api.js';
 import { createTable } from '../components/table.js';
 import { openModal, confirmModal } from '../components/modal.js';
-import { toastOk, toastError, toastWarn } from '../components/toast.js';
+import { toastOk, toastError } from '../components/toast.js';
+import { copyText } from '../clipboard.js';
+import store from '../store.js';
 import { dateTime, date, bytes } from '../format.js';
 
 const DASH = '—';
@@ -25,25 +29,88 @@ const RES_TYPES = [
 ];
 const RES_LABEL = { record: '病历', file: '附件', policy: '保单' };
 
-/** 复制到剪贴板（Clipboard API → execCommand 兜底） */
-async function copyText(text) {
+/* ---------------- 分享链接：拼接 + 本机 token 缓存 ---------------- */
+
+/** 公开分享页地址（与创建成功弹窗、列表行复制共用同一份拼接逻辑） */
+export function shareUrlOf(token) {
+  return `${location.origin}/#/share/${encodeURIComponent(String(token || ''))}`;
+}
+
+/** 本机 token 缓存键（明文 token 只在本设备保存过；服务端只存 sha256，永不回吐） */
+const TOKEN_STORE_KEY = 'fh.shareTokens';
+const TOKEN_STORE_MAX = 200;
+
+/** 存储介质：localStorage → 换标签页/重开浏览器后仍可复制本设备创建过的分享。
+ *  若安全口径要求「随标签页销毁」，把这里换成 sessionStorage 即可（其余逻辑不变）。 */
+const tokenStoreBackend = (() => {
   try {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch { /* 降级到 execCommand */ }
-  try {
-    const ta = el('textarea', { style: { position: 'fixed', left: '-9999px', top: '0' } });
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    ta.remove();
-    return ok;
+    const probe = '__fh_probe__';
+    window.localStorage.setItem(probe, '1');
+    window.localStorage.removeItem(probe);
+    return window.localStorage;
   } catch {
-    return false;
+    return null;                       // 隐私模式 / 存储被禁：退化为「本次渲染内可复制」
   }
+})();
+const memFallback = new Map();         // 存储不可用时的内存兜底
+
+function readTokenStore() {
+  try {
+    const raw = tokenStoreBackend ? tokenStoreBackend.getItem(TOKEN_STORE_KEY) : (memFallback.get(TOKEN_STORE_KEY) || '');
+    const o = raw ? JSON.parse(raw) : null;
+    return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeTokenStore(map) {
+  try {
+    // 上限保护：超量时按插入序丢弃最旧条目
+    const keys = Object.keys(map);
+    const trimmed = keys.length > TOKEN_STORE_MAX
+      ? Object.fromEntries(keys.slice(keys.length - TOKEN_STORE_MAX).map((k) => [k, map[k]]))
+      : map;
+    const raw = JSON.stringify(trimmed);
+    if (tokenStoreBackend) tokenStoreBackend.setItem(TOKEN_STORE_KEY, raw);
+    else memFallback.set(TOKEN_STORE_KEY, raw);
+  } catch { /* 配额不足等：忽略，行内复制退化为不可用并给出说明 */ }
+}
+
+/** 创建成功后记住该行自己的明文 token（服务端之后不再下发） */
+function rememberShareToken(id, token) {
+  const k = String(id ?? '');
+  const t = String(token || '');
+  if (!k || !t) return;
+  const map = readTokenStore();
+  delete map[k];                 // 先删后写，保证「最近创建」排在最后（淘汰时保留最新）
+  map[k] = t;
+  writeTokenStore(map);
+}
+
+/** 该行是否在本机保存过明文 token（保存过 → 「复制链接」直接可用） */
+function shareTokenOf(id) {
+  return String(readTokenStore()[String(id ?? '')] || '');
+}
+
+/** 撤销后链接已失效，本机缓存也没有再留着的意义 */
+function forgetShareToken(id) {
+  const k = String(id ?? '');
+  const map = readTokenStore();
+  if (!(k in map)) return;
+  delete map[k];
+  writeTokenStore(map);
+}
+
+/** 列表里已不存在的分享（被删 / 超出 500 条上限）→ 清掉本机缓存，避免无限增长 */
+function pruneShareTokens(rows) {
+  const alive = new Set((Array.isArray(rows) ? rows : []).map((s) => String(s.id)));
+  const map = readTokenStore();
+  let changed = false;
+  for (const k of Object.keys(map)) {
+    if (!alive.has(k)) { delete map[k]; changed = true; }
+  }
+  if (changed) writeTokenStore(map);
 }
 
 function statusOf(s) {
@@ -69,6 +136,8 @@ export async function render(ctx) {
   if (typeof ctx.setTitle === 'function') ctx.setTitle('分享管理');
 
   const root = el('div', { class: 'ss' });
+  // viewer：后端 manage_shares 对 viewer 为 false（创建 / 撤销一律 403）→ 前端隐藏写操作入口，避免点了报错
+  const canManageShares = String((ctx && ctx.role) || store.getRole() || '') !== 'viewer';
   const state = {
     shares: [],
     records: [],
@@ -90,6 +159,7 @@ export async function render(ctx) {
       state.listError = (sh.e && sh.e.message) || '无法读取分享列表';
       console.warn('[shares] 列表加载失败：', state.listError);
     }
+    if (sh.ok) pruneShareTokens(state.shares);   // 本机缓存对齐当前列表（清掉已不存在条目）
     state.records = Array.isArray(rec) ? rec : [];
     state.files = Array.isArray(fil) ? fil : [];
     state.policies = Array.isArray(pol) ? pol : [];
@@ -115,18 +185,14 @@ export async function render(ctx) {
   /* ---------------- 一次性链接弹窗 ---------------- */
 
   function showLinkModal(created) {
-    const link = `${location.origin}/#/share/${created.token}`;
+    const link = shareUrlOf(created.token);
     const linkIn = el('input', { class: 'fh-input ss-linkin', type: 'text', value: link, readonly: true });
     linkIn.addEventListener('focus', () => { try { linkIn.select(); } catch { /* 忽略 */ } });
     const copyBtn = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '复制链接' });
-    copyBtn.addEventListener('click', async () => {
-      const ok = await copyText(link);
-      if (ok) toastOk('链接已复制到剪贴板');
-      else toastWarn('复制失败，请手动选择链接文本复制');
-    });
+    copyBtn.addEventListener('click', () => { copyText(link, { inputClass: 'ss-linkin', rowClass: 'ss-linkrow' }); });
     const closeBtn = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '我已保存，关闭' });
     const body = el('div', { class: 'ss-form' }, [
-      el('div', { class: 'ss-warn', text: '明文链接仅本次显示，关闭后不可再次查看（服务端只保存 token 的 SHA-256）。请立即复制保存。' }),
+      el('div', { class: 'ss-warn', text: '明文链接仅本次显示，关闭后服务端不再下发（只保存 token 的 SHA-256）。请立即复制保存。' }),
       el('div', { class: 'ss-linkrow' }, [linkIn, copyBtn]),
       el('div', { class: 'ss-meta' }, [
         el('span', { text: `资源：${resourceName(created.resource_type, created.resource_id)}` }),
@@ -229,6 +295,7 @@ export async function render(ctx) {
         const pw = String(pwIn.value || '');
         if (pw) payload.password = pw;
         const created = await sharesApi.create(payload);
+        rememberShareToken(created && created.id, created && created.token);   // 服务端只下发这一次，行内复制靠本机缓存
         modal.close('ok');
         await loadAll();
         paint();
@@ -254,6 +321,7 @@ export async function render(ctx) {
     if (!yes) return;
     try {
       await sharesApi.revoke(share.id);
+      forgetShareToken(share.id);          // 链接已失效，顺手清掉本机 token 缓存
       toastOk('分享已撤销');
       await loadAll();
       paint();
@@ -261,6 +329,34 @@ export async function render(ctx) {
       console.warn('[shares] 撤销失败：', e && e.message);
       toastError((e && e.message) || '撤销失败');
     }
+  }
+
+  /** 本机没有该行明文 token（在其它设备/浏览器创建，或缓存已清）→ 明确说明，不做静默禁用 */
+  function openNoTokenModal(share) {
+    const body = el('div', { class: 'ss-form' }, [
+      el('div', { class: 'ss-warn', text: '服务端只保存 token 的 SHA-256，明文链接仅在创建成功那一刻返回一次。该行链接不是在本机创建的（或本机缓存已清除），因此无法再次复制。' }),
+      el('div', { class: 'ss-meta' }, [
+        el('span', { text: `资源：${resourceName(share.resource_type, share.resource_id)}` }),
+        el('span', { text: `创建时间：${dateTime(share.created_at) || DASH}` }),
+        el('span', { text: `过期时间：${dateTime(share.expires_at) || DASH}` }),
+      ]),
+      el('div', { style: { fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.6' }, text: '要拿到可分享的链接，请撤销该分享后重新创建（新链接会在创建成功的弹窗中显示，并由本机记住一次）。' }),
+    ]);
+    const okBtn = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '知道了' });
+    const btns = [okBtn];
+    if (!share.revoked_at) {
+      const revokeBtn = el('button', { class: 'fh-btn fh-btn--danger', type: 'button', text: '撤销该分享' });
+      revokeBtn.addEventListener('click', () => { modal.close('revoke'); revoke(share); });
+      btns.unshift(revokeBtn);
+    }
+    const modal = openModal({
+      title: '该行链接无法再次获取',
+      body,
+      width: 520,
+      foot: el('div', { style: { display: 'contents' } }, btns),
+    });
+    okBtn.addEventListener('click', () => modal.close('close'));
+    return modal;
   }
 
   /* ---------------- 绘制 ---------------- */
@@ -275,9 +371,11 @@ export async function render(ctx) {
       el('a', { class: 'ss-link', href: '#/settings', text: '‹ 返回设置' }),
     ]));
 
-    const newBtn = el('button', { class: 'ss-new', type: 'button', text: '+ 创建分享' });
-    newBtn.addEventListener('click', openCreateModal);
-    root.appendChild(el('div', { class: 'ss-toolbar' }, [newBtn]));
+    if (canManageShares) {
+      const newBtn = el('button', { class: 'ss-new', type: 'button', text: '+ 创建分享' });
+      newBtn.addEventListener('click', openCreateModal);
+      root.appendChild(el('div', { class: 'ss-toolbar' }, [newBtn]));
+    }
 
     const table = createTable({
       className: 'ss-table',
@@ -315,14 +413,30 @@ export async function render(ctx) {
           title: '操作',
           render: (s) => {
             const wrap = el('div', { class: 'ss-acts' });
+            if (!canManageShares) {
+              // viewer 后端 manage_shares 已拒绝：无撤销 / 无复制入口，只保留状态展示
+              wrap.appendChild(el('span', { class: 'ss-note', text: '只读' }));
+              return wrap;
+            }
             const b = el('button', { class: 'ss-act ss-act--danger', type: 'button', text: '撤销' });
             if (s.revoked_at) b.disabled = true;
             b.addEventListener('click', () => { revoke(s); });
             wrap.appendChild(b);
-            const copyHint = el('button', { class: 'ss-act', type: 'button', text: '复制链接' });
-            copyHint.disabled = true;
-            copyHint.title = '明文 token 仅创建时返回一次，无法再次获取';
-            wrap.appendChild(copyHint);
+
+            // 每个行按钮复制该行自己的链接：token 从本机缓存按行 id 取，不共、不空、不错位
+            const token = shareTokenOf(s.id);
+            const copyBtn = el('button', { class: 'ss-act', type: 'button', text: '复制链接' });
+            if (token) {
+              const url = shareUrlOf(token);          // 该行自己的完整链接
+              copyBtn.title = url;                    // 悬停可见，便于核对复制内容
+              copyBtn.addEventListener('click', () => {
+                copyText(url, { inputClass: 'ss-linkin', rowClass: 'ss-linkrow' });
+              });
+            } else {
+              copyBtn.title = '明文 token 仅创建时返回一次，本机没有该行链接的缓存';
+              copyBtn.addEventListener('click', () => { openNoTokenModal(s); });   // 不静默：明确说明 + 提供撤销重建路径
+            }
+            wrap.appendChild(copyBtn);
             return wrap;
           },
         },

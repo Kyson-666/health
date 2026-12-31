@@ -21,6 +21,8 @@ import { toastError, toastWarn, toastOk } from '../../components/toast.js';
 import { openModal, confirmModal } from '../../components/modal.js';
 import { renderMarkdown } from '../../markdown.js';
 import { date } from '../../format.js';
+// 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
+import { getRole, canWriteMember } from '../../store.js';
 
 const DASH = '—';
 
@@ -66,6 +68,14 @@ export async function render(ctx) {
     if (ctx && typeof ctx.navigate === 'function') ctx.navigate(hash);
     else location.hash = hash;
   }
+
+  /* ---------------- 写入口门控 ----------------
+   * POST /api/ai/consult 对 viewer 角色恒 403（src/routes/ai.js）→ 只读账号禁用输入 / 发送（placeholder 说明）；
+   * 删除会话 = DELETE /api/ai/chats/:id → acl.requireWrite(chat.member_id)，按会话所属成员逐条门控。
+   * 历史会话与消息仍正常阅读。
+   */
+  const role = (ctx && ctx.role) || getRole() || '';
+  const canConsult = role !== 'viewer';
 
   /* ---------------- 数据 ---------------- */
 
@@ -129,6 +139,7 @@ export async function render(ctx) {
 
   async function send() {
     if (state.sending || !inputEl) return;
+    if (!canConsult) { toastWarn('当前账号只读，无法发起问诊'); return; }
     const text = String(inputEl.value || '').trim();
     if (!text) { toastWarn('请输入要咨询的问题'); return; }
     const memberId = activeMemberId();
@@ -232,7 +243,8 @@ export async function render(ctx) {
             title: `打开来源病历 #${c.record_id}`,
           }) : null,
         ]);
-        const del = el('button', { class: 'mc-picker__del', type: 'button', text: '删除' });
+        // 写入口门控：DELETE /api/ai/chats/:id = acl.requireWrite(member_id) → 不可写会话不渲染「删除」
+        const del = canWriteMember(c.member_id) ? el('button', { class: 'mc-picker__del', type: 'button', text: '删除' }) : null;
         const row = el('div', {
           class: `mc-picker__row${state.chatId === c.id ? ' is-active' : ''}`,
           role: 'button',
@@ -248,7 +260,7 @@ export async function render(ctx) {
         row.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); }
         });
-        del.addEventListener('click', async (e) => {
+        if (del) del.addEventListener('click', async (e) => {
           e.stopPropagation();
           const yes = await confirmModal({
             title: '删除问诊会话',
@@ -326,8 +338,9 @@ export async function render(ctx) {
     root.textContent = '';
 
     /* 页头 */
-    const newBtn = el('button', { class: 'mc-new', type: 'button', text: '+ 新建' });
-    newBtn.addEventListener('click', newChat);
+    // 写入口门控：「+ 新建」= 发起新会话（POST /api/ai/consult 对 viewer 恒 403）→ 只读账号不渲染
+    const newBtn = canConsult ? el('button', { class: 'mc-new', type: 'button', text: '+ 新建' }) : null;
+    if (newBtn) newBtn.addEventListener('click', newChat);
     root.appendChild(el('div', { class: 'mc-head' }, [
       el('span', { class: 'mc-head__t', text: 'AI 问诊' }),
       newBtn,
@@ -346,7 +359,9 @@ export async function render(ctx) {
     if (!state.messages.length) {
       msgBox.appendChild(el('div', {
         class: 'mc-empty',
-        text: state.chatId == null ? '在下方输入问题，开始一次新的问诊' : '该会话暂无消息记录',
+        text: state.chatId == null
+          ? (canConsult ? '在下方输入问题，开始一次新的问诊' : '当前账号只读，仅可查看历史会话')
+          : '该会话暂无消息记录',
       }));
     }
     for (const m of state.messages) msgBox.appendChild(messageNode(m));
@@ -358,9 +373,12 @@ export async function render(ctx) {
     if (state.sending) root.appendChild(typingBubble());
 
     /* 输入条 [14,766,312,44] + 发送圆钮 [336,768,40,40] */
+    // 写入口门控：viewer 只读 → 输入框与发送按钮禁用并写明原因（历史消息照常阅读）
     inputEl = el('input', {
       class: 'mc-input', type: 'text', name: 'message', autocomplete: 'off',
-      placeholder: '继续追问…', 'aria-label': '输入要咨询的问题',
+      placeholder: canConsult ? '继续追问…' : '当前账号只读，无法发起问诊',
+      'aria-label': '输入要咨询的问题',
+      disabled: !canConsult,
     });
     inputEl.value = state.input || '';
     inputEl.addEventListener('keydown', (e) => {
@@ -369,7 +387,11 @@ export async function render(ctx) {
     });
     root.appendChild(el('div', { class: 'mc-composer' }, [inputEl]));
 
-    const sendBtn = el('button', { class: 'mc-send', type: 'button', 'aria-label': '发送' }, [sendIcon()]);
+    const sendBtn = el('button', {
+      class: 'mc-send', type: 'button', 'aria-label': '发送',
+      title: canConsult ? '发送' : '当前账号只读，无法发起问诊',
+      disabled: !canConsult,
+    }, [sendIcon()]);
     sendBtn.addEventListener('click', send);
     root.appendChild(sendBtn);
 

@@ -132,20 +132,29 @@
 }
 .mrd-card__more--trend { right: 12px; }
 
-/* 结论行：card-rel 35 + i*18 */
-.mrd-dx {
+/* 结论区：卡内纵向滚动容器（流式排布，长结论自动换行完整可读，不再单行裁切） */
+.mrd-dxbox {
   position: absolute;
   left: 12px;
   right: 12px;
-  top: 35px;
-  height: 18px;
+  top: 34px;
+  bottom: 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+/* 结论行：card-rel 34 起自然流式，行间距 4px（原 18px 行高节奏≈14px 行高 + 4px） */
+.mrd-dx {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0 0 4px;
   font-size: var(--fs-11);
   font-weight: 400;
   color: var(--text-secondary);
-  line-height: 18px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* 异常指标行：card-rel 40 + i*32 */

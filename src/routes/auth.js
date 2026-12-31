@@ -45,7 +45,13 @@ const routes = [
     handler: async (ctx) => {
       const needSetup = userCount(ctx.db) === 0;
       const s = auth.authenticate(ctx.db, ctx.req);
-      return { needSetup, authed: !!s, user: s ? publicUser(s.user) : null };
+      // 已登录分支附带只读权限快照 perms（未登录保持原结构，不新增字段）
+      return {
+        needSetup,
+        authed: !!s,
+        user: s ? publicUser(s.user) : null,
+        ...(s ? { perms: acl.permsFor(ctx.db, s.user) } : {}),
+      };
     },
   },
   {
@@ -123,7 +129,7 @@ const routes = [
         ip: ctx.ip,
         detail: {},
       });
-      return { ok: true, user: publicUser(row) };
+      return { ok: true, user: publicUser(row), perms: acl.permsFor(ctx.db, row) };
     },
   },
   {
@@ -142,6 +148,7 @@ const routes = [
       user: publicUser(ctx.user),
       role: ctx.user.role,
       member_ids: acl.accessibleMemberIds(ctx.db, ctx.user),
+      perms: acl.permsFor(ctx.db, ctx.user),
     }),
   },
   {

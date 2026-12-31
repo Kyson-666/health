@@ -28,6 +28,7 @@ import { confirmModal, openModal } from '../components/modal.js';
 import { toastError, toastWarn, toastOk } from '../components/toast.js';
 import { renderMarkdown } from '../markdown.js';
 import { date } from '../format.js';
+import store from '../store.js';
 
 const DASH = '—';
 const MAX_SESSIONS = 8;
@@ -57,6 +58,18 @@ export async function render(ctx) {
 
   const root = el('div', { class: 'p15' });
   const q = (ctx && ctx.query) || {};
+
+  /**
+   * 问诊写入口门控（权限 P0 第二步）：
+   *   - POST /api/ai/consult 对 viewer 恒 403（src/routes/ai.js:939，「当前账号为只读角色，无法发起 AI 问诊」）；
+   *     其余角色需有至少一个可见成员/可读会话（requireRead(member_id)）才能发起。
+   *   - viewer / 不可发起会话：输入框与发送按钮 disabled，placeholder 改为只读提示；不渲染「+ 新建问诊」「更换 ∨」。
+   *   - 会话删除（DELETE /api/ai/chats/:id → requireWrite(member_id)）：仅该会话成员可写（store.canWriteMember）时显示。
+   *   - 历史会话浏览 / 切换 / 消息阅读属读操作，保留。
+   */
+  const role = (ctx && (ctx.role || (ctx.user && ctx.user.role))) || store.getRole() || '';
+  const isViewer = role === 'viewer';
+
   const state = {
     chats: [],
     chatId: null,
@@ -129,6 +142,12 @@ export async function render(ctx) {
 
   /* ---------------- 发送 ---------------- */
 
+  /** 当前状态是否允许发起 / 续写问诊（viewer 恒不可；无可见成员且无已选会话也不可） */
+  function canChatNow() {
+    if (isViewer) return false;
+    return !!(state.chat || state.members.length > 0 || state.chats.length > 0);
+  }
+
   let inputEl = null;
   let msgBox = null;
 
@@ -176,6 +195,7 @@ export async function render(ctx) {
 
   async function send() {
     if (state.sending) return;
+    if (!canChatNow()) return;   // 双保险：只读角色 / 无可发起范围不发写请求（后端必 403）
     const text = String((inputEl && inputEl.value) || '').trim();
     if (!text) { toastWarn('请输入要咨询的问题'); return; }
 
@@ -301,26 +321,30 @@ export async function render(ctx) {
 
   function sessionItem(chat, idx) {
     const on = state.chatId === chat.id;
-    const delBtn = el('button', { class: 'p15-sess__del', type: 'button', 'aria-label': '删除会话' });
-    delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">'
-      + '<path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
-    delBtn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const yes = await confirmModal({
-        title: '删除问诊会话',
-        message: `「${chat.title || '未命名会话'}」删除后不可恢复。`,
-        okText: '删除',
-        danger: true,
+    // 删除会话 = 写操作（DELETE /api/ai/chats/:id → requireWrite(member_id)）：不可写不渲染删除按钮
+    let delBtn = null;
+    if (store.canWriteMember(chat.member_id)) {
+      delBtn = el('button', { class: 'p15-sess__del', type: 'button', 'aria-label': '删除会话' });
+      delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">'
+        + '<path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+      delBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const yes = await confirmModal({
+          title: '删除问诊会话',
+          message: `「${chat.title || '未命名会话'}」删除后不可恢复。`,
+          okText: '删除',
+          danger: true,
+        });
+        if (!yes) return;
+        try {
+          await chats.remove(chat.id);
+          toastOk('会话已删除');
+          await afterDelete(chat.id);
+        } catch (err) {
+          toastError((err && err.message) || '删除失败');
+        }
       });
-      if (!yes) return;
-      try {
-        await chats.remove(chat.id);
-        toastOk('会话已删除');
-        await afterDelete(chat.id);
-      } catch (err) {
-        toastError((err && err.message) || '删除失败');
-      }
-    });
+    }
     const item = el('div', {
       class: `p15-sess${on ? ' is-active' : ''}`,
       role: 'button',
@@ -435,6 +459,8 @@ export async function render(ctx) {
       el('span', { class: 'p15-ctx__chip p15-ctx__chip--2', text: recTitle, title: recTitle }),
       el('span', { class: 'p15-ctx__chip p15-ctx__chip--3', text: sum, title: sum }),
       (() => {
+        // 「更换 ∨」= 切换档案范围并新开会话（写入口）：不可发起问诊时不渲染
+        if (!canChatNow()) return null;
         const more = el('button', {
           class: 'p15-ctx__more', type: 'button', text: '更换 ∨',
           'aria-haspopup': 'dialog', 'aria-label': '更换档案范围', title: '更换档案范围（从新会话开始）',
@@ -457,6 +483,7 @@ export async function render(ctx) {
 
   function paint(keepInputFocus) {
     const focusVal = inputEl ? inputEl.value : '';
+    const canChat = canChatNow();
     root.textContent = '';
 
     /* 左会话卡 */
@@ -471,7 +498,8 @@ export async function render(ctx) {
       paint();
       if (inputEl) { try { inputEl.focus(); } catch { /* 忽略 */ } }
     });
-    left.appendChild(newBtn);
+    // 不可发起问诊（viewer / 无可用成员）时不渲染「+ 新建问诊」入口
+    if (canChat) left.appendChild(newBtn);
     const sessions = state.chats.slice(0, MAX_SESSIONS);
     sessions.forEach((c, i) => left.appendChild(sessionItem(c, i)));
     if (!sessions.length) left.appendChild(el('div', { class: 'p15-nosess', text: '暂无历史会话' }));
@@ -485,7 +513,9 @@ export async function render(ctx) {
     if (!state.messages.length) {
       msgBox.appendChild(el('div', {
         class: 'p15-empty',
-        text: state.chatId ? '该会话暂无消息记录' : '选择左侧会话，或在下方输入框直接发起新的问诊',
+        text: state.chatId
+          ? '该会话暂无消息记录'
+          : (canChat ? '选择左侧会话，或在下方输入框直接发起新的问诊' : '当前账号只读，无法发起问诊'),
       }));
     }
     for (const m of state.messages) {
@@ -498,10 +528,11 @@ export async function render(ctx) {
     const bar = el('div', { class: 'p15-inputbar', style: { height: `${clampInputH(state.inputH)}px` } });
     inputEl = el('textarea', {
       class: 'p15-input', name: 'message', rows: '1',
-      placeholder: '继续追问，例如「低嘌呤饮食具体怎么吃？」',
+      placeholder: canChat ? '继续追问，例如「低嘌呤饮食具体怎么吃？」' : '当前账号只读，无法发起问诊',
       autocomplete: 'off', 'aria-label': '输入要咨询的问题',
     });
     inputEl.value = focusVal;
+    if (!canChat) inputEl.disabled = true;
     inputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
@@ -530,6 +561,7 @@ export async function render(ctx) {
     sendBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">'
       + '<path d="M2.6 15.4L16.2 9 2.6 2.6l2 5.6 7.6.8-7.6.8-2 5.6Z" fill="#fff"/></svg>';  // 静态图标（非用户/模型内容）
     sendBtn.addEventListener('click', send);
+    if (!canChat) sendBtn.disabled = true;
     composer.appendChild(sendBtn);
     right.appendChild(composer);
     root.appendChild(right);

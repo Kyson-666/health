@@ -7,7 +7,8 @@
  *      + GET /api/lab-results?limit=1000（同 P07 口径取 indicator_name 作指标显示名）。
  * 错误态（id 非法 / 404）→ .fh-todo 可见，不抛错（console.warn）。
  * 删除病历：底部按钮之后的流内「删除病历」（y>540 空白区）→ confirmModal(danger) →
- *          DELETE /api/records/:id → toastOk + 跳 #/records；viewer 角色不渲染入口。
+ *          DELETE /api/records/:id → toastOk + 跳 #/records；写入口统一按 store.canWriteRecord(record) 门控
+ *          （不可写时不渲染 状态切换 / 指标编辑删除确认 / 编辑记费用 / 删除病历）。
  */
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
@@ -17,6 +18,8 @@ import { toastWarn, toastOk, toastError } from '../../components/toast.js';
 import { openModal, confirmModal } from '../../components/modal.js';
 // 删除病历（文案与副作用口径与桌面 P07 完全一致，复用同一流程函数；导入不触发 CSS 加载）
 import { deleteRecordFlow } from '../p07-record.js';
+// 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
+import { canWriteRecord, getRole } from '../../store.js';
 
 const DASH = '—';
 
@@ -221,11 +224,14 @@ export async function render(ctx) {
 
   let indOpen = false;
   /**
-   * 删除入口可见性：后端 DELETE /api/records/:id 是 acl.requireWrite
-   * （owner / admin 全量；member 需 rw 授权；viewer 只读必 403）→ 只隐藏必然失败的 viewer。
+   * 写入口门控（统一用 store.canWriteRecord，不另写 acl 规则）：
+   * 状态切换 / 指标行编辑·删除·确认 / 编辑·记费用 / 删除病历 = PUT·DELETE /api/records/:id 与
+   * /api/lab-results/:id → 后端 acl.requireWrite({member_id, record_id})；不可写（viewer / 只读授权 / perms 未加载）
+   * 一律不渲染写入口，只保留查看、下载与原文。
+   * AI 解读：仅 viewer 只读角色不展示（会话页另有自己的只读门控）。
    */
-  const role = (ctx && (ctx.role || (ctx.user && ctx.user.role))) || '';
-  const canDelete = role !== 'viewer';
+  const role = (ctx && (ctx.role || (ctx.user && ctx.user.role))) || getRole() || '';
+  const canUseAi = role !== 'viewer';
 
   async function reload() {
     try {
@@ -242,6 +248,8 @@ export async function render(ctx) {
   function paint() {
     root.textContent = '';
     const verified = Number(record.verified) === 1;
+    // per paint 重新求值：reload() 后 record 已刷新
+    const canWrite = canWriteRecord(record);
 
     /* ---------- 头部 ---------- */
     const backBtn = el('button', { class: 'mrd-back', type: 'button', 'aria-label': '返回' }, ['‹']);
@@ -251,21 +259,25 @@ export async function render(ctx) {
 
     /* ---------- 页头卡 [14,88,362,40] ---------- */
     const subParts = [record.member_name || DASH, record.hospital || DASH, date(record.visit_date) || DASH];
-    const statusBtn = el('button', {
-      class: `mrd-head__status${verified ? ' is-ok' : ' is-warn'}`,
-      type: 'button',
-      title: verified ? '点击转回待核对' : '点击标记已核对',
-    }, [el('span', { text: verified ? '已核对' : '待核对' })]);
-    statusBtn.addEventListener('click', async () => {
-      try {
-        if (verified) await recordsApi.update(record.id, { verified: 0 });
-        else await recordsApi.verify(record.id, []);
-        toastOk(verified ? '已转回待核对' : '已核对');
-        await reload();
-      } catch (e) {
-        toastError((e && e.message) || '操作失败');
-      }
-    });
+    const statusLabel = verified ? '已核对' : '待核对';
+    const statusTitle = verified ? '点击转回待核对' : '点击标记已核对';
+    const statusCls = `mrd-head__status${verified ? ' is-ok' : ' is-warn'}`;
+    // 写入口门控：状态切换 = records.verify / records.update（acl.requireWrite）→ 不可写时仅展示状态文字
+    const statusBtn = canWrite
+      ? el('button', { class: statusCls, type: 'button', title: statusTitle }, [el('span', { text: statusLabel })])
+      : el('span', { class: statusCls, title: statusLabel }, [el('span', { text: statusLabel })]);
+    if (canWrite) {
+      statusBtn.addEventListener('click', async () => {
+        try {
+          if (verified) await recordsApi.update(record.id, { verified: 0 });
+          else await recordsApi.verify(record.id, []);
+          toastOk(verified ? '已转回待核对' : '已核对');
+          await reload();
+        } catch (e) {
+          toastError((e && e.message) || '操作失败');
+        }
+      });
+    }
     root.appendChild(el('div', { class: 'mrd-head', 'data-name': '页头卡' }, [
       el('span', { class: 'mrd-head__sub', text: subParts.join(' · ') }),
       statusBtn,
@@ -279,15 +291,12 @@ export async function render(ctx) {
     const dxCard = el('div', { class: 'mrd-card mrd-card--dx', 'data-name': '结论卡' }, [
       el('div', { class: 'mrd-card__t', text: dxLines.length ? '结论（医生书面意见）' : '原文（报告发现）' }),
     ]);
-    showLines.slice(0, 4).forEach((line, i) => {
-      const more = i === 3 && showLines.length > 4;
-      dxCard.appendChild(el('div', {
-        class: 'mrd-dx',
-        style: { top: `${35 + i * 18}px` },
-        text: more ? `${line} …` : line,
-        title: line,
-      }));
+    // 结论行改为流式排布 + 自动换行（长结论完整可读，超出卡高时区域内滚动，不再单行裁切）
+    const dxBox = el('div', { class: 'mrd-dxbox' });
+    showLines.forEach((line) => {
+      dxBox.appendChild(el('div', { class: 'mrd-dx', text: line, title: line }));
     });
+    dxCard.appendChild(dxBox);
     root.appendChild(dxCard);
 
     /* ---------- 异常指标卡 [14,262,362,165] ---------- */
@@ -320,7 +329,8 @@ export async function render(ctx) {
         el('span', { class: 'mrd-arow__n', text: nm, title: nm }),
         el('span', { class: `mrd-arow__v${danger ? '' : ' is-normal'}`, text: val }),
         el('span', { class: 'mrd-arow__r', text: `参考 ${refRange(l)}` }),
-        labActionCluster(l, reload),
+        // 写入口门控：指标行 编辑 / 删除 / 确认 = /api/lab-results/:id（acl.requireWrite）→ 不可写时不渲染操作簇
+        canWrite ? labActionCluster(l, reload) : null,
       ]));
     });
     abnCard.appendChild(body);
@@ -346,15 +356,20 @@ export async function render(ctx) {
     }
 
     /* ---------- 底部两按钮 ---------- */
-    const aiBtn = el('button', { class: 'mrd-btn mrd-btn--ai', type: 'button', text: 'AI 解读' });
-    aiBtn.addEventListener('click', () => navigate(`#/consult?record_id=${record.id || ''}&member_id=${record.member_id || ''}`));
-    const editBtn = el('button', { class: 'mrd-btn mrd-btn--edit', type: 'button', text: '编辑 / 记费用' });
-    editBtn.addEventListener('click', () => {
-      toastWarn('移动端仅支持查看；编辑与记费用请使用桌面端（>900px）');
-      navigate('#/costs');
-    });
-    root.appendChild(aiBtn);
-    root.appendChild(editBtn);
+    if (canUseAi) {
+      const aiBtn = el('button', { class: 'mrd-btn mrd-btn--ai', type: 'button', text: 'AI 解读' });
+      aiBtn.addEventListener('click', () => navigate(`#/consult?record_id=${record.id || ''}&member_id=${record.member_id || ''}`));
+      root.appendChild(aiBtn);
+    }
+    // 写入口门控：编辑 / 记费用入口按 canWriteRecord（移动端当前只做提示 + 跳费用页，同样不向只读账号露出）
+    if (canWrite) {
+      const editBtn = el('button', { class: 'mrd-btn mrd-btn--edit', type: 'button', text: '编辑 / 记费用' });
+      editBtn.addEventListener('click', () => {
+        toastWarn('移动端仅支持查看；编辑与记费用请使用桌面端（>900px）');
+        navigate('#/costs');
+      });
+      root.appendChild(editBtn);
+    }
 
     /* ---------- 原文摘录（流内，基线 y>540 为空白区） ---------- */
     const rawBits = [];
@@ -362,7 +377,8 @@ export async function render(ctx) {
     if (record.treatment) rawBits.push(`处理：${record.treatment}`);
     if (record.notes) rawBits.push(`备注：${record.notes}`);
     root.appendChild(el('div', { class: 'mrd-flow' }, [
-      canDelete ? el('button', {
+      // 写入口门控：DELETE /api/records/:id = acl.requireWrite → 不可写记录不渲染「删除病历」
+      canWrite ? el('button', {
         class: 'mrd-flow__del', type: 'button', text: '删除病历',
         onClick: async () => {
           if (await deleteRecordFlow(record, labs.length)) navigate('#/records');

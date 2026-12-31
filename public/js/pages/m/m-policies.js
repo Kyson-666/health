@@ -16,6 +16,8 @@ import { policies as policiesApi, members as membersApi, files as filesApi } fro
 import { openModal, confirmModal } from '../../components/modal.js';
 import { toastOk, toastError } from '../../components/toast.js';
 import { money, date } from '../../format.js';
+// 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
+import { canWriteAnyMember, canWriteMember } from '../../store.js';
 
 const DASH = '—';
 const POLICY_TYPES = ['医疗险', '重疾险', '意外险', '寿险', '惠民保', '其他'];
@@ -183,8 +185,11 @@ export async function render(ctx) {
       ]),
     ]);
 
-    const editBtn = el('button', { class: 'fh-btn', type: 'button', text: '编辑' });
-    const delBtn = el('button', { class: 'fh-btn fh-btn--ghost mp-del', type: 'button', text: '删除' });
+    // 写入口门控：PUT/DELETE /api/policies/:id = acl.requireWrite(member_id)（附件上传同属写）→
+    // 不可写成员只保留查看（详情字段 / 备注 / 附件预览下载）
+    const canWrite = canWriteMember(p.member_id);
+    const editBtn = canWrite ? el('button', { class: 'fh-btn', type: 'button', text: '编辑' }) : null;
+    const delBtn = canWrite ? el('button', { class: 'fh-btn fh-btn--ghost mp-del', type: 'button', text: '删除' }) : null;
     const close = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '关闭' });
     const modal = openModal({
       title: p.product_name || '保单详情',
@@ -193,8 +198,8 @@ export async function render(ctx) {
       foot: el('div', { style: { display: 'contents' } }, [editBtn, delBtn, close]),
     });
     close.addEventListener('click', () => modal.close('close'));
-    editBtn.addEventListener('click', () => { modal.close('close'); openPolicyModal(p, refresh); });
-    delBtn.addEventListener('click', async () => {
+    if (editBtn) editBtn.addEventListener('click', () => { modal.close('close'); openPolicyModal(p, refresh); });
+    if (delBtn) delBtn.addEventListener('click', async () => {
       const yes = await confirmModal({
         title: '删除保单',
         message: `「${p.product_name || '未命名保单'}」删除后不可恢复。`,
@@ -217,9 +222,11 @@ export async function render(ctx) {
 
   function openPolicyModal(policy, onDone) {
     const isEdit = !!policy;
+    // 写入口门控：POST/PUT /api/policies 与附件 /api/upload = acl.requireWrite(member_id) → 成员下拉只列可写成员
+    const writable = state.members.filter((m) => canWriteMember(m.id));
     const memberSel = el('select', { class: 'fh-select', name: 'member_id' },
-      state.members.map((m) => el('option', { value: String(m.id), text: m.name || '未命名' })));
-    memberSel.value = policy ? String(policy.member_id) : (state.members.length ? String(state.members[0].id) : '');
+      writable.map((m) => el('option', { value: String(m.id), text: m.name || '未命名' })));
+    memberSel.value = policy ? String(policy.member_id) : (writable.length ? String(writable[0].id) : '');
     const nameIn = el('input', { class: 'fh-input', name: 'product_name', type: 'text', placeholder: '产品名（必填）' });
     const typeSel = el('select', { class: 'fh-select', name: 'type' },
       POLICY_TYPES.map((t) => el('option', { value: t, text: t })));
@@ -322,6 +329,8 @@ export async function render(ctx) {
       if (!product_name) { err.textContent = '请填写产品名'; nameIn.focus(); return; }
       if (!effIn.value || !expIn.value) { err.textContent = '请填写生效日与到期日'; return; }
       const memberId = Number(memberSel.value);
+      // 写入口双保险：所选成员不可写时不发保存 / 上传请求
+      if (!canWriteMember(memberId)) { err.textContent = '当前账号对该成员只读，无法保存保单'; return; }
       const payload = {
         member_id: memberId,
         product_name,
@@ -360,7 +369,7 @@ export async function render(ctx) {
       }
     };
     ok.addEventListener('click', submit);
-    if (!state.members.length) err.textContent = '暂无成员，无法录入保单';
+    if (!writable.length) err.textContent = '暂无可写成员，无法录入保单';
   }
 
   async function refresh() {
@@ -423,8 +432,10 @@ export async function render(ctx) {
     const alertText = soon.length ? `${soon.length} 张保单 30 天内到期` : '暂无 30 天内到期的保单';
 
     /* 页头 + 「+ 录入」 */
-    const addBtn = el('button', { class: 'mp-add', type: 'button', text: '+ 录入' });
-    addBtn.addEventListener('click', () => openPolicyModal(null, refresh));
+    // 写入口门控：POST /api/policies = acl.requireWrite(member_id) → 无可写成员（只读账号）不渲染「+ 录入」
+    const canAdd = canWriteAnyMember() && state.members.some((m) => canWriteMember(m.id));
+    const addBtn = canAdd ? el('button', { class: 'mp-add', type: 'button', text: '+ 录入' }) : null;
+    if (addBtn) addBtn.addEventListener('click', () => openPolicyModal(null, refresh));
     root.appendChild(el('div', { class: 'mp-head' }, [
       el('span', { class: 'mp-head__t', text: '保险文件' }),
       addBtn,
@@ -441,7 +452,7 @@ export async function render(ctx) {
     list.forEach((p, i) => root.appendChild(cardEl(p, i)));
 
     if (!visible.length) {
-      root.appendChild(el('div', { class: 'mp-none', text: '暂无保单记录，点右上角「+ 录入」添加' }));
+      root.appendChild(el('div', { class: 'mp-none', text: canAdd ? '暂无保单记录，点右上角「+ 录入」添加' : '暂无保单记录' }));
     } else if (visible.length > FIRST_N) {
       const toggle = el('button', {
         class: 'mp-more',

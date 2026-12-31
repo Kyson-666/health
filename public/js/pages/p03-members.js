@@ -21,6 +21,7 @@ import {
 import { openModal } from '../components/modal.js';
 import { toastOk, toastError } from '../components/toast.js';
 import { money, date } from '../format.js';
+import store from '../store.js';
 
 const PLUS_SVG = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">'
   + '<path d="M6.3 1.6h1.4v4.7h4.7v1.4H7.7v4.7H6.3V7.7H1.6V6.3h4.7V1.6Z" fill="currentColor"/></svg>';
@@ -247,6 +248,9 @@ export async function render(ctx) {
     root.textContent = '';
 
     /* ---------- 头 [264,85,1152,41] ---------- */
+    // 写入口门控：后端 POST /api/members = acl.requireCap('manage_members')（仅 owner），
+    // 非授权角色（admin / member / viewer）不渲染「添加成员」，避免点开弹窗才吃 403
+    const canAddMember = store.hasCap('manage_members');
     const addBtn = el('button', { class: 'p03-add', type: 'button' }, [
       el('span', { class: 'p03-add__icon', 'aria-hidden': 'true', html: PLUS_SVG }),
       el('span', { text: '添加成员' }),
@@ -255,7 +259,7 @@ export async function render(ctx) {
     root.appendChild(el('div', { class: 'p03-head' }, [
       el('div', { class: 'p03-count', text: `${memberList.length} 位成员` }),
       el('div', { class: 'p03-sub', text: '点击成员卡片查看健康时间轴、指标与费用' }),
-      addBtn,
+      canAddMember ? addBtn : null,
     ]));
 
     /* ---------- 成员网格 [264,142, ...] 4×270 + gap 16（右侧余 24） ---------- */
@@ -296,7 +300,12 @@ export async function render(ctx) {
         card.appendChild(delBtn);
       }
     });
-    if (!memberList.length) grid.appendChild(el('div', { class: 'p03-empty', text: '还没有家庭成员，点击右上角「添加成员」开始' }));
+    if (!memberList.length) {
+      grid.appendChild(el('div', {
+        class: 'p03-empty',
+        text: canAddMember ? '还没有家庭成员，点击右上角「添加成员」开始' : '暂无可见成员',
+      }));
+    }
     root.appendChild(grid);
 
     /* ---------- 底部保单条 [264,321,1152,41] ---------- */

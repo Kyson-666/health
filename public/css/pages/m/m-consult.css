@@ -258,6 +258,11 @@
   color: var(--text-faint);
 }
 .mc-input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* 只读账号（viewer）：输入框禁用态（不发 403 请求） */
+.mc-input:disabled {
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
 
 /* ---------- 发送圆钮 [336,768,40,40] brand ---------- */
 .mc-send {
@@ -276,6 +281,11 @@
   cursor: pointer;
 }
 .mc-send__ico { display: flex; }
+/* 只读账号（viewer）：发送圆钮禁用态（不出现可用的发送入口） */
+.mc-send:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 
 /* ---------- 免责声明 [14,816,362,14] ---------- */
 .mc-dis {

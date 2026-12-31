@@ -68,7 +68,11 @@ export async function render(ctx) {
 
   // GET /api/ai/config = manage_ai_indicators（src/routes/ai.js:459，仅 owner/admin）：
   // 非授权角色不发必然 403 的请求（消除浏览器资源错误日志；aiCfg=null 与 403 catch 行为一致，同桌面 p17 口径）
-  const canViewAiConfig = role === 'owner' || role === 'admin';
+  const canViewAiConfig = store.hasCap('manage_ai_indicators');
+  // 管理入口能力位（store.hasCap 消费后端 perms，不复制 acl 规则）：
+  // 备份 ZIP = GET /api/backup、导出 JSON = GET /api/export（均 backup_restore）；分享管理 = manage_shares
+  const canBackup = store.hasCap('backup_restore');
+  const canManageShares = store.hasCap('manage_shares');
   const [membersR, recordsR, filesR, policiesR, indsR, aiR] = await Promise.all([
     membersApi.list().catch((e) => { console.warn('[m-settings] members 失败：', e && e.message); return []; }),
     recordsApi.list({ limit: 1000 }).catch((e) => { console.warn('[m-settings] records 失败：', e && e.message); return []; }),
@@ -301,13 +305,24 @@ export async function render(ctx) {
   }
 
   function openExportModal() {
-    const jsonBtn = el('a', {
+    // 导出入口门控：GET /api/export（JSON）= acl.requireCap('backup_restore') → 无能力位不渲染 JSON 导出；
+    // CSV 是前端用 GET /api/costs（只读接口）拼出来的，属只读功能，保留。
+    const jsonBtn = canBackup ? el('a', {
       class: 'fh-btn fh-btn--primary', href: exportData.url(), download: `health-export-${date(new Date().toISOString()) || 'today'}.json`,
       text: '导出 JSON（档案 + 费用）',
+    }) : null;
+    const csvBtn = el('button', {
+      class: canBackup ? 'fh-btn fh-btn--ghost' : 'fh-btn fh-btn--primary',
+      type: 'button',
+      text: '导出 CSV（费用明细）',
     });
-    const csvBtn = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '导出 CSV（费用明细）' });
     const body = el('div', { class: 'ms-about' }, [
-      el('div', { class: 'ms-kv__v', text: 'JSON 含全部成员 / 病历 / 指标 / 费用 / 保单；CSV 仅费用明细。' }),
+      el('div', {
+        class: 'ms-kv__v',
+        text: canBackup
+          ? 'JSON 含全部成员 / 病历 / 指标 / 费用 / 保单；CSV 仅费用明细。'
+          : 'CSV 仅费用明细（当前账号可读范围内的费用记录）。',
+      }),
       el('div', { class: 'ms-about__foot' }, [jsonBtn, csvBtn]),
     ]);
     const modal = openModal({ title: '导出数据', body, width: 340 });
@@ -315,7 +330,7 @@ export async function render(ctx) {
       await doExportCsv();
       modal.close('csv');
     });
-    jsonBtn.addEventListener('click', () => modal.close('json'));
+    if (jsonBtn) jsonBtn.addEventListener('click', () => modal.close('json'));
   }
 
   function openAboutModal() {
@@ -413,8 +428,14 @@ export async function render(ctx) {
   const menu = [
     { t: 'AI 服务配置', s: aiSub, act: openAiModal },
     { t: '指标字典', s: `${inds.length} 项 · ${indGroups} 分组`, act: () => goto('#/indicators') },
-    { t: '一键完整备份（ZIP）', s: '含全部原件 · 点击下载', act: doBackup, accent: true },
-    { t: '导出 JSON / CSV', s: '费用与档案数据', act: openExportModal },
+    // 备份入口门控：GET /api/backup（ZIP）= acl.requireCap('backup_restore') → 非授权角色不渲染
+    ...(canBackup ? [{ t: '一键完整备份（ZIP）', s: '含全部原件 · 点击下载', act: doBackup, accent: true }] : []),
+    // 导出入口：JSON 需 backup_restore（弹窗内按能力位渲染）；CSV 走只读费用列表，保留
+    {
+      t: canBackup ? '导出 JSON / CSV' : '导出 CSV（费用明细）',
+      s: canBackup ? '费用与档案数据' : '费用明细（只读）',
+      act: openExportModal,
+    },
     { t: '修改密码 / 二次验证', s: 'scrypt + 成员姓名', act: openPasswordModal },
     { t: '关于与免责声明', s: 'v1.0 · 不构成医疗建议', act: openAboutModal },
   ];
@@ -435,8 +456,10 @@ export async function render(ctx) {
   });
   root.appendChild(card);
 
-  /* 分享管理（菜单卡下方，不进基线块） */
-  root.appendChild(el('a', { class: 'ms-shares', href: '#/settings/shares', text: '分享管理（链接 / 有效期 / 撤销）›' }));
+  /* 分享管理（菜单卡下方，不进基线块）：创建 / 撤销 = manage_shares → 无能力位不渲染入口 */
+  if (canManageShares) {
+    root.appendChild(el('a', { class: 'ms-shares', href: '#/settings/shares', text: '分享管理（链接 / 有效期 / 撤销）›' }));
+  }
 
   return root;
 }

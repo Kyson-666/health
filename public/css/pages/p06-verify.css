@@ -657,6 +657,19 @@
 .p06-back:hover { background: var(--bg-field); }
 .p06-back:disabled { opacity: 0.6; cursor: not-allowed; }
 
+/* 只读账号（任务成员不可写）：foot 位置不变，替换为简短只读提示 */
+.p06-rohint {
+  position: absolute;
+  left: 0;
+  top: 11px;
+  width: 328px;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: default;
+}
+
 /* ---------------- 指标展开 / 空态 / 重试按钮 ---------------- */
 
 .p06-indtoggle {

@@ -180,13 +180,6 @@
   color: var(--text-muted);
 }
 
-.sp-tip {
-  font-family: var(--font-ui);
-  font-size: 11px;
-  color: var(--text-faint);
-  line-height: 1.6;
-}
-
 /* ---------------- 密码解锁 ---------------- */
 
 .sp-field { display: flex; flex-direction: column; gap: 6px; }

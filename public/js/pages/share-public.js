@@ -162,9 +162,7 @@ export async function render(ctx) {
       fileBox,
       el('div', { class: 'sp-foot' }, [
         el('span', { text: `有效期至 ${m.expires_at || DASH}` }),
-        el('span', { text: allow ? '允许下载原件' : '仅在线查看（不允许下载原件）' }),
       ]),
-      el('div', { class: 'sp-tip', text: '本页仅展示被分享的最小必要信息，不包含其它档案内容。' }),
     ]);
 
     root.textContent = '';

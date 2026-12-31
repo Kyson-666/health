@@ -24,6 +24,7 @@ import {
 import { openModal, confirmModal } from '../components/modal.js';
 import { toastOk, toastError } from '../components/toast.js';
 import { money, date } from '../format.js';
+import store from '../store.js';
 
 const DASH = '—';
 const POLICY_TYPES = ['医疗险', '重疾险', '意外险', '寿险', '惠民保', '其他'];
@@ -230,32 +231,36 @@ export async function render(ctx) {
       dl.addEventListener('click', () => downloadAttachment(p.attachment_id, p.attachment_name));
       btns.push(prev, dl);
     }
-    const editBtn = el('button', { class: 'fh-btn', type: 'button', text: '编辑' });
-    editBtn.addEventListener('click', () => { modal.close('close'); openPolicyModal(p, refresh); });
-    const delBtn = el('button', { class: 'fh-btn fh-btn--ghost p12-del', type: 'button', text: '删除' });
-    delBtn.addEventListener('click', async () => {
-      const yes = await confirmModal({
-        title: '删除保单',
-        message: `「${p.product_name || '未命名保单'}」删除后不可恢复。`,
-        okText: '删除',
-        danger: true,
+    // 编辑 / 删除 = 写操作（PUT/DELETE /api/policies/:id → requireWrite({member_id})）：不可写成员不渲染
+    if (store.canWriteMember(p.member_id)) {
+      const editBtn = el('button', { class: 'fh-btn', type: 'button', text: '编辑' });
+      editBtn.addEventListener('click', () => { modal.close('close'); openPolicyModal(p, refresh); });
+      const delBtn = el('button', { class: 'fh-btn fh-btn--ghost p12-del', type: 'button', text: '删除' });
+      delBtn.addEventListener('click', async () => {
+        const yes = await confirmModal({
+          title: '删除保单',
+          message: `「${p.product_name || '未命名保单'}」删除后不可恢复。`,
+          okText: '删除',
+          danger: true,
+        });
+        if (!yes) return;
+        try {
+          await policiesApi.remove(p.id);
+          modal.close('close');
+          toastOk('保单已删除');
+          await refresh();
+        } catch (e) {
+          toastError((e && e.message) || '删除失败');
+        }
       });
-      if (!yes) return;
-      try {
-        await policiesApi.remove(p.id);
-        modal.close('close');
-        toastOk('保单已删除');
-        await refresh();
-      } catch (e) {
-        toastError((e && e.message) || '删除失败');
-      }
-    });
+      btns.push(editBtn, delBtn);
+    }
     const close = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '关闭' });
     const modal = openModal({
       title: p.product_name || '保单详情',
       body,
       width: 520,
-      foot: el('div', { style: { display: 'contents' } }, [...btns, editBtn, delBtn, close]),
+      foot: el('div', { style: { display: 'contents' } }, [...btns, close]),
     });
     close.addEventListener('click', () => modal.close('close'));
     return modal;
@@ -265,9 +270,13 @@ export async function render(ctx) {
 
   function openPolicyModal(policy, onDone) {
     const isEdit = !!policy;
+    // 成员下拉只列可写成员（新建）；编辑保留当前成员 + 可写成员，避免选到只读成员保存必 403
+    const selectableMembers = isEdit
+      ? state.members.filter((m) => Number(m.id) === Number(policy.member_id) || store.canWriteMember(m.id))
+      : state.members.filter((m) => store.canWriteMember(m.id));
     const memberSel = el('select', { class: 'fh-select', name: 'member_id' },
-      state.members.map((m) => el('option', { value: String(m.id), text: m.name || '未命名' })));
-    memberSel.value = policy ? String(policy.member_id) : (state.members[0] ? String(state.members[0].id) : '');
+      selectableMembers.map((m) => el('option', { value: String(m.id), text: m.name || '未命名' })));
+    memberSel.value = policy ? String(policy.member_id) : (selectableMembers[0] ? String(selectableMembers[0].id) : '');
     const nameIn = el('input', { class: 'fh-input', name: 'product_name', type: 'text', placeholder: '产品名称（必填）' });
     const typeSel = el('select', { class: 'fh-select', name: 'type' },
       POLICY_TYPES.map((t) => el('option', { value: t, text: t })));
@@ -499,12 +508,14 @@ export async function render(ctx) {
 
     /* 到期提醒条 [264,85,1152,50] r8 danger-bg（BIG） */
     const al = alertText();
+    // 「+ 录入保单」= 新建写入口（POST /api/policies → requireWrite(member_id)）：仅可写任一成员时渲染
+    const canAddPolicy = store.canWriteAnyMember();
     const addBtn = el('button', { class: 'p12-add', type: 'button', text: '+ 录入保单' });
     addBtn.addEventListener('click', () => openPolicyModal(null, refresh));
     root.appendChild(el('div', { class: 'p12-alert' }, [
       warnSvg(),
       el('span', { class: 'p12-alert__text', text: al.text }),
-      addBtn,
+      canAddPolicy ? addBtn : null,
     ]));
 
     /* 保单网格（364×146 r10，3 列 × 2 行） */
@@ -512,7 +523,10 @@ export async function render(ctx) {
     const visible = visiblePolicies();
     visible.forEach((p, i) => grid.appendChild(cardEl(p, i)));
     if (!visible.length) {
-      grid.appendChild(el('div', { class: 'p12-empty', text: '暂无保单，点击右上角「+ 录入保单」添加' }));
+      grid.appendChild(el('div', {
+        class: 'p12-empty',
+        text: canAddPolicy ? '暂无保单，点击右上角「+ 录入保单」添加' : '暂无保单',
+      }));
     }
     root.appendChild(grid);
 

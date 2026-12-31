@@ -2,8 +2,10 @@
  * 侧栏（桌面）：Logo 行 / 「添加资料」主按钮 / 分组小标题 / 导航项。
  * 几何由 layout.css 的 flex（padding 16/12、gap 8、Logo 32、主按钮 40、导航 34、小标题 16）决定，
  * 与基线 y 坐标一一对应：104 / 170 / 212 / 254 / 296 / 338 / 380 / 446 / 488 / 554。
+ * 「添加资料」为写入口：无可写成员（store.canWriteAnyMember()）时不渲染，导航项保持完整。
  */
 import { el } from '../env.js';
+import store from '../store.js';
 
 /** 导航配置（顺序即基线顺序；sec 为分组小标题） */
 export const NAV_ITEMS = [
@@ -72,8 +74,11 @@ export function createSidebar(opts = {}) {
   ]);
   root.appendChild(logo);
 
-  const add = el('a', { class: 'sb-add', href: '#/add' }, [plusIcon(), el('span', { text: '添加资料' })]);
-  root.appendChild(add);
+  // 写入口门控：只读账号（无可写成员）不渲染「添加资料」，导航项照常（store.js canWriteAnyMember）
+  if (store.canWriteAnyMember()) {
+    const add = el('a', { class: 'sb-add', href: '#/add' }, [plusIcon(), el('span', { text: '添加资料' })]);
+    root.appendChild(add);
+  }
 
   for (const item of NAV_ITEMS) {
     if (item.sec) {

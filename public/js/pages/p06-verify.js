@@ -18,6 +18,7 @@ import { ai as aiApi, files as filesApi } from '../api.js';
 import { retryJob, resumeRecognition } from '../ai.js';
 import { toastOk, toastError, toastWarn } from '../components/toast.js';
 import { numTrim, num } from '../format.js';
+import store from '../store.js';
 
 const CATEGORIES = ['就诊记录', '检查报告', '化验', '诊断分析', '用药记录', '手术记录', '疫苗接种', '体检报告', '其他', '保险文件'];
 
@@ -240,6 +241,25 @@ export async function render(ctx) {
   const record = (draft.record && typeof draft.record === 'object' && !Array.isArray(draft.record)) ? draft.record : {};
   const cost = (draft.cost && typeof draft.cost === 'object' && !Array.isArray(draft.cost)) ? draft.cost : null;
 
+  /* ---------------- 写入口门控 ----------------
+   * 确认入库 / 全部确认 = POST /api/ai/jobs/:id/commit → acl.requireWrite(job.member_id)。
+   * jobView 未带 member_id：优先 draft 内字段，缺失时经任务首个附件（GET /api/files/:id）反查成员；
+   * 都拿不到时退化为 canWriteAnyMember()（viewer / 全只读账号一律不可提交，不渲染任何写按钮）。
+   */
+  let jobMemberId = Number(draft.member_id) || (record ? Number(record.member_id) || 0 : 0);
+  if (!jobMemberId) {
+    const firstFileId = ((Array.isArray(job.files) ? job.files : []).find((f) => f && f.id) || {}).id;
+    if (firstFileId) {
+      try {
+        const meta = await filesApi.get(firstFileId);
+        jobMemberId = Number(meta && meta.member_id) || 0;
+      } catch (e) {
+        console.warn('[p06] 附件元数据加载失败：', e && e.message);
+      }
+    }
+  }
+  const canCommit = jobMemberId ? store.canWriteMember(jobMemberId) : store.canWriteAnyMember();
+
   function buildRetryBtn(label) {
     const btn = el('button', { class: 'p06-retry', type: 'button' }, [el('span', { text: label || '重试识别' })]);
     btn.addEventListener('click', async () => {
@@ -313,7 +333,8 @@ export async function render(ctx) {
   root.appendChild(el('div', { class: 'p06-status' }, [
     el('span', { class: 'p06-status__ico', 'aria-hidden': 'true', html: WARN_SVG }),
     el('span', { class: 'p06-status__t', text: statusText, title: statusText }),
-    btnAll,
+    // 写入口门控：不可写成员 → 不渲染「全部确认」（避免可提交按钮）
+    canCommit ? btnAll : null,
   ]));
 
   // 状态条文字右边缘与按钮左边缘留 8px 间距；按钮按文案变宽时，文字宽度按按钮实际位置收窄
@@ -465,6 +486,13 @@ export async function render(ctx) {
       d.node,
     ]));
   });
+  // 只读账号：草稿字段不开放编辑（无可提交按钮，编辑值不落库）
+  if (!canCommit) {
+    for (const d of fldDefs) {
+      if (d.node && d.node.tagName === 'INPUT') d.node.readOnly = true;
+      else if (d.node && d.node.tagName === 'SELECT') d.node.disabled = true;
+    }
+  }
 
   const fieldRefs = { title: titleIn, category: catSel, dateHosp: dateHospIn, diagnosis: diagIn, nextVisit: nextVisitIn };
 
@@ -520,10 +548,15 @@ export async function render(ctx) {
     const chk = el('button', { class: `p06-check${initialOn ? ' is-on' : ''}`, type: 'button', 'aria-pressed': initialOn ? 'true' : 'false' }, [
       el('span', { class: 'p06-check__box', 'aria-hidden': 'true', html: CHECK_SVG }),
     ]);
-    chk.addEventListener('click', () => {
-      if (checked.has(idx)) { checked.delete(idx); chk.classList.remove('is-on'); chk.setAttribute('aria-pressed', 'false'); }
-      else { checked.add(idx); chk.classList.add('is-on'); chk.setAttribute('aria-pressed', 'true'); }
-    });
+    // 写入口门控：不可提交时指标勾选不可交互（避免出现可提交按钮）
+    if (canCommit) {
+      chk.addEventListener('click', () => {
+        if (checked.has(idx)) { checked.delete(idx); chk.classList.remove('is-on'); chk.setAttribute('aria-pressed', 'false'); }
+        else { checked.add(idx); chk.classList.add('is-on'); chk.setAttribute('aria-pressed', 'true'); }
+      });
+    } else {
+      chk.disabled = true;
+    }
 
     const name = it.indicator_name || it.std_name || it.raw_name || `指标 ${idx + 1}`;
     const loc = el('span', { class: 'p06-loc', text: '定位原文' });
@@ -605,7 +638,10 @@ export async function render(ctx) {
   // foot y667：确认入库 198×40 / 存为草稿 120×40
   const saveBtn = el('button', { class: 'p06-save', type: 'button' }, [el('span', { text: '确认入库' })]);
   const backBtn = el('button', { class: 'p06-back', type: 'button' }, [el('span', { text: '存为草稿' })]);
-  col3.appendChild(el('div', { class: 'p06-foot' }, [saveBtn, backBtn]));
+  // 写入口门控：任务所属成员不可写 → 只保留查看，不渲染可提交按钮（简短一行说明）
+  col3.appendChild(canCommit
+    ? el('div', { class: 'p06-foot' }, [saveBtn, backBtn])
+    : el('div', { class: 'p06-foot p06-foot--ro' }, [el('span', { class: 'p06-rohint', text: '当前账号对该成员只读' })]));
 
   backBtn.addEventListener('click', () => {
     ctx.navigate('#/records');

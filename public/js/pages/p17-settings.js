@@ -36,6 +36,7 @@ import {
 import { openModal, confirmModal } from '../components/modal.js';
 import { toastOk, toastError, toastWarn } from '../components/toast.js';
 import { bytes, date, numTrim } from '../format.js';
+import store from '../store.js';
 
 const DASH = '—';
 const FAILED_HTTPS_TEXT = '未配置（建议仅内网使用）';
@@ -521,6 +522,13 @@ export async function render(ctx) {
 
   function backupCard() {
     const totalSize = state.files.reduce((s, f) => s + (Number(f.size) || 0), 0);
+    /**
+     * 备份 / 导出权限（权限 P0 第二步）：GET /api/backup 与 GET /api/export 均为
+     * acl.requireCap('backup_restore')（src/routes/backup.js:38/73，仅 owner / admin）→
+     * 无该能力位时隐藏「一键完整备份（ZIP）」与「导出 JSON」（不渲染必 403 的入口）。
+     * 「导出 CSV（费用）」是纯前端读操作（数据来自 GET /api/costs，本页已按可见范围取回），保留。
+     */
+    const canBackup = store.hasCap('backup_restore');
     const labelEl = el('span', { text: '一键完整备份（ZIP）' });
     const btn = el('button', { class: 'p17-backup__btn', type: 'button' }, [labelEl]);
     btn.addEventListener('click', () => doBackup(btn, labelEl));
@@ -530,19 +538,24 @@ export async function render(ctx) {
       : '';
 
     const exp = el('div', { class: 'p17-exp', style: { top: '136px' } });
-    const bJson = el('button', { class: 'p17-link', type: 'button', text: '导出 JSON' });
-    bJson.addEventListener('click', doExportJson);
+    const sep = () => el('span', { class: 'p17-sep', text: '·' });
+    if (canBackup) {
+      const bJson = el('button', { class: 'p17-link', type: 'button', text: '导出 JSON' });
+      bJson.addEventListener('click', doExportJson);
+      exp.appendChild(bJson);
+      exp.appendChild(sep());
+    }
     const bCsv = el('button', { class: 'p17-link', type: 'button', text: '导出 CSV（费用）' });
     bCsv.addEventListener('click', doExportCsv);
-    exp.appendChild(bJson);
-    exp.appendChild(el('span', { class: 'p17-sep', text: '·' }));
     exp.appendChild(bCsv);
-    exp.appendChild(el('span', { class: 'p17-sep', text: '·' }));
-    exp.appendChild(el('span', { class: 'p17-sep', text: '原件目录直接拷贝 data/uploads/' }));
+    if (canBackup) {
+      exp.appendChild(sep());
+      exp.appendChild(el('span', { class: 'p17-sep', text: '原件目录直接拷贝 data/uploads/' }));
+    }
 
     return el('div', { class: 'p17-backup' }, [
       el('div', { class: 'p17-cardt', text: '备份与导出' }),
-      btn,
+      canBackup ? btn : null,
       el('div', { class: 'p17-note', style: { top: '92px' }, text: `含数据库快照 + 全部原件（${state.files.length} 个文件 / ${bytes(totalSize)}）` }),
       ...(lastBackup ? [el('div', { class: 'p17-note', style: { top: '109px' }, text: lastBackup })] : []),
       exp,
@@ -552,10 +565,14 @@ export async function render(ctx) {
   function secCard() {
     const n = state.users ? state.users.length : null;
     const acctVal = n === null ? '管理 ›' : `${n} 个账号 · 管理 ›`;
+    // 「账号与权限」入口与顶栏同口径（manage_users / manage_grants）；无能力位时只显示占位文本，不给可点链接
+    const canAccounts = store.hasCap('manage_users') || store.hasCap('manage_grants');
 
     const rows = [
       { k: '登录密码', action: true },
-      { k: '账号与权限', v: acctVal, link: '#/settings/accounts' },
+      canAccounts
+        ? { k: '账号与权限', v: acctVal, link: '#/settings/accounts' }
+        : { k: '账号与权限', v: '仅 owner / admin 可管理' },
       { k: '登录失败锁定', v: '5 次失败锁定 15 分钟' },
       { k: 'HTTPS', v: FAILED_HTTPS_TEXT },
     ];

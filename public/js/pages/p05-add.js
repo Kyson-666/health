@@ -20,6 +20,7 @@ import { createJob, resumeRecognition, getJob } from '../ai.js';
 import { openManualRecordModal } from '../components/manual-record-form.js';
 import { toastWarn } from '../components/toast.js';
 import { bytes as fmtBytes } from '../format.js';
+import store from '../store.js';
 
 const ARROW_SVG = '<svg width="24" height="8" viewBox="0 0 24 8" fill="none" aria-hidden="true">'
   + '<path d="M0 4h22M18.6 0.8L22 4l-3.4 3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -41,7 +42,22 @@ const STEPS = [
 export async function render(ctx) {
   await loadPageCss(pageCssFor('p05-add'));
 
-  const memberList = await membersApi.list().then((r) => (Array.isArray(r) ? r : []));
+  const allMembers = await membersApi.list().then((r) => (Array.isArray(r) ? r : []));
+  /* 写入口门控：上传 / 建 job / 手工录入全部要求目标成员可写（后端 acl.requireWrite(member_id)），
+     viewer 恒不可写 → 整页只读提示；member 仅部分可写 → 归档成员只列可写的那些 */
+  const memberList = allMembers.filter((m) => store.canWriteMember(m.id));
+  if (!memberList.length) {
+    if (ctx.setTitle) ctx.setTitle('添加资料');
+    return el('div', { class: 'p05' }, [
+      el('div', { class: 'fh-todo' }, [
+        el('div', { class: 'fh-todo__title', text: '当前账号无可写成员，无法添加资料' }),
+        el('div', { class: 'fh-todo__desc', text: '只读账号仅可查看已授权的档案内容。' }),
+        el('div', { class: 'fh-todo__desc' }, [
+          el('a', { class: 'fh-btn fh-btn--primary', href: '#/overview', text: '返回首页' }),
+        ]),
+      ]),
+    ]);
+  }
   let aiConfigured = false;
   try {
     const cfg = await aiApi.config();

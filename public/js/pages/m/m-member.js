@@ -4,6 +4,8 @@
  * 几何（CSS 内 top = 基线 y − 44）：
  *   顶部 brand 横幅 [0,44,390,78] + 头像 48×48 rgba(255,255,255,.25) @18,58；
  *   4 统计卡 84.5×52 r10 白底 @14/107/199/292,132；时间轴卡 [14,194,362,636] r12 白底。
+ *   时间轴分页：每页 PAGE_SIZE=10 条，.mm-rows 卡内滚动 + .mm-pager 常驻卡底（共 N 条 · 第 X/Y 页 + 上一页/下一页），
+ *   不再「静默只显示前 8 条」；卡 overflow:hidden → 长列表不撑破 636 卡高，也不产生横向溢出。
  * 数据：GET /api/members/:id + records?member_id= + lab-results?member_id=
  *      + costs/summary?member_id=&year= + policies?member_id=。
  * 口径：本页只有「时间轴明细 + 异常行」（含 indName/labsByRecord 查名）与统计卡计数，属**明细/检索类，不过滤**，
@@ -19,8 +21,12 @@ import {
 } from '../../api.js';
 import { money, date, numTrim } from '../../format.js';
 import { openMemberModal, openDeleteMemberModal, canDeleteMember } from '../p03-members.js';
+// 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
+import { canWriteMember } from '../../store.js';
 
 const DASH = '—';
+/** 时间轴分页：每页 10 条（与桌面 P04 同口径）；列表区 .mm-rows 卡内滚动，分页条常驻卡底 */
+const PAGE_SIZE = 10;
 
 function ageOf(birth, todayStr) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(birth || ''));
@@ -77,6 +83,7 @@ export async function render(ctx) {
   let policies = [];
   let inds = [];
   let summary = null;
+  let tlPage = 1;   // 时间轴当前页（切页只重绘，不重新请求）
 
   async function load() {
     member = await membersApi.get(id);
@@ -101,6 +108,13 @@ export async function render(ctx) {
     }
   }
 
+  /** 时间轴翻页：只重绘（无网络请求），新列表容器天然 scrollTop=0 */
+  function setTlPage(n) {
+    if (n === tlPage) return;
+    tlPage = n;
+    paint();
+  }
+
   function paint() {
     root.textContent = '';
     const costTotal = (summary && summary.total && Number(summary.total.amount_total)) || 0;
@@ -120,8 +134,13 @@ export async function render(ctx) {
     const age = ageOf(member.birth_date, today);
     const note = noteBrief(member.notes);
     const subParts = [member.relationship, member.gender, age !== null ? `${age} 岁` : '', note].filter(Boolean);
-    const editBtn = el('button', { class: 'mm-banner__edit', type: 'button', text: '编辑' });
-    editBtn.addEventListener('click', () => openMemberModal(ctx, member, async () => { await load(); paint(); }));
+    // 写入口门控：PUT /api/members/:id = acl.requireWrite(member_id) → 不可写成员不渲染「编辑」
+    const editBtn = canWriteMember(member.id)
+      ? el('button', { class: 'mm-banner__edit', type: 'button', text: '编辑' })
+      : null;
+    if (editBtn) {
+      editBtn.addEventListener('click', () => openMemberModal(ctx, member, async () => { await load(); paint(); }));
+    }
     // 删除成员：仅 owner（后端 manage_members 不放 admin）；带 --del 修饰符时姓名/副标题收 48px 让位
     const delBtn = canDeleteMember(ctx)
       ? el('button', {
@@ -155,7 +174,7 @@ export async function render(ctx) {
       ]));
     });
 
-    /* ---------------- 时间轴卡 [14,194,362,636] ---------------- */
+    /* ---------------- 时间轴卡 [14,194,362,636]（分页 10 条/页，列表区卡内滚动） ---------------- */
     const policyLink = el('a', {
       class: 'mm-tl__more',
       href: `#/policies?member_id=${member.id || ''}`,
@@ -165,12 +184,16 @@ export async function render(ctx) {
       el('div', { class: 'mm-tl__title', text: '健康时间轴' }),
       policyLink,
     ]);
-    const rows = records
+    const allRows = records
       .slice()
-      .sort((a, b) => String(b.visit_date || '').localeCompare(String(a.visit_date || '')))
-      .slice(0, 8);
+      .sort((a, b) => String(b.visit_date || '').localeCompare(String(a.visit_date || '')));
+    const pageCount = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
+    if (tlPage > pageCount) tlPage = pageCount;
+    if (tlPage < 1) tlPage = 1;
+    const rows = allRows.slice((tlPage - 1) * PAGE_SIZE, tlPage * PAGE_SIZE);
 
-    rows.forEach((r, i) => {
+    const list = el('div', { class: 'mm-rows' });
+    rows.forEach((r) => {
       const abn = (labsByRecord.get(Number(r.id)) || [])
         .filter((l) => l.flag && l.flag !== 'normal')
         .map((l) => {
@@ -179,16 +202,31 @@ export async function render(ctx) {
           return `${nm} ${labValue(l)} ${flagTxt}`;
         });
       const abnText = abn.slice(0, 2).join(' · ');
-      const row = el('div', { class: 'mm-row', style: { top: `${37 + i * 44}px` } }, [
+      const row = el('div', { class: 'mm-row' }, [
         el('span', { class: 'mm-row__dot', 'aria-hidden': 'true' }),
         el('span', { class: 'mm-row__date', text: date(r.visit_date) ? date(r.visit_date).slice(5) : DASH }),
         el('span', { class: 'mm-row__t', text: r.title || '未命名病历', title: r.title || '' }),
       ]);
       if (abnText) row.appendChild(el('span', { class: 'mm-row__abn', text: abnText, title: abnText }));
-      card.appendChild(row);
+      list.appendChild(row);
     });
+    if (!rows.length) list.appendChild(el('div', { class: 'mm-none', text: '该成员暂无时间轴记录' }));
+    card.appendChild(list);
 
-    if (!rows.length) card.appendChild(el('div', { class: 'mm-none', text: '该成员暂无时间轴记录' }));
+    const pager = el('div', { class: 'mm-pager' }, [
+      el('span', { class: 'mm-pager__info', text: `共 ${allRows.length} 条 · 第 ${tlPage}/${pageCount} 页` }),
+      el('div', { class: 'mm-pager__btns' }, [
+        el('button', {
+          class: 'mm-pager__btn mm-pager__prev', type: 'button', text: '上一页',
+          disabled: tlPage <= 1, onClick: () => setTlPage(tlPage - 1),
+        }),
+        el('button', {
+          class: 'mm-pager__btn mm-pager__next', type: 'button', text: '下一页',
+          disabled: tlPage >= pageCount, onClick: () => setTlPage(tlPage + 1),
+        }),
+      ]),
+    ]);
+    card.appendChild(pager);
     root.appendChild(card);
   }
 

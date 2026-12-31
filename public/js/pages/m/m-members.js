@@ -14,6 +14,8 @@ import { loadPageCss } from '../../css.js';
 import { members as membersApi, costs as costsApi } from '../../api.js';
 import { money } from '../../format.js';
 import { openMemberModal, openDeleteMemberModal, canDeleteMember } from '../p03-members.js';
+// 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
+import { hasCap } from '../../store.js';
 
 const DASH = '—';
 const AVATAR_BG = ['var(--brand)', 'var(--policy)', 'var(--brand-dark)', 'var(--warn-text)'];
@@ -75,23 +77,27 @@ export async function render(ctx) {
     root.textContent = '';
 
     /* 页头 + 「+ 添加」 */
-    const addBtn = el('button', { class: 'mmb-add', type: 'button', text: '+ 添加' });
-    addBtn.addEventListener('click', async () => {
-      try {
-        await loadPageCss('/css/pages/p03-members.css');
-      } catch { /* 样式加载失败不影响弹窗功能 */ }
-      openMemberModal(ctx, null, async () => {
-        await loadAll();
-        paint();
+    // 写入口门控：POST /api/members = acl.requireCap('manage_members')（仅 owner）→ 非授权角色不渲染
+    const canAddMember = hasCap('manage_members');
+    const addBtn = canAddMember ? el('button', { class: 'mmb-add', type: 'button', text: '+ 添加' }) : null;
+    if (addBtn) {
+      addBtn.addEventListener('click', async () => {
+        try {
+          await loadPageCss('/css/pages/p03-members.css');
+        } catch { /* 样式加载失败不影响弹窗功能 */ }
+        openMemberModal(ctx, null, async () => {
+          await loadAll();
+          paint();
+        });
       });
-    });
+    }
     root.appendChild(el('div', { class: 'mmb-head' }, [
       el('span', { class: 'mmb-head__t', text: '家庭成员' }),
       addBtn,
     ]));
 
     if (!state.members.length) {
-      root.appendChild(el('div', { class: 'mmb-none', text: '暂无成员，点右上角「+ 添加」创建' }));
+      root.appendChild(el('div', { class: 'mmb-none', text: canAddMember ? '暂无成员，点右上角「+ 添加」创建' : '暂无成员' }));
       return;
     }
 

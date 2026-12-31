@@ -9,10 +9,12 @@
  */
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
-import { ai as aiApi } from '../../api.js';
+import { ai as aiApi, files as filesApi } from '../../api.js';
 import { retryJob, resumeRecognition } from '../../ai.js';
 import { numTrim } from '../../format.js';
 import { toastOk, toastWarn, toastError } from '../../components/toast.js';
+// 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
+import { canWriteMember, canWriteAnyMember } from '../../store.js';
 // 阶段中文文案与句式与桌面 P06 同源（STAGES 值集合见 src/routes/ai.js:36），移动端不外露英文 stage；
 // 徽标文案同样复用桌面 itemTag（唯一实现），两端「低/中/高置信 · 字典未命中 · 未识别数值」完全一致。
 import { STAGE_TEXT, STAGE_FALLBACK, stageLabel, itemTag } from '../p06-verify.js';
@@ -139,6 +141,25 @@ export async function render(ctx) {
   const record = (draft.record && typeof draft.record === 'object' && !Array.isArray(draft.record)) ? draft.record : {};
   const cost = (draft.cost && typeof draft.cost === 'object' && !Array.isArray(draft.cost)) ? draft.cost : null;
 
+  /* ---------------- 写入口门控 ----------------
+   * 全部确认 / 确认入库 / 重试识别 都是写操作（commit = POST /api/ai/jobs/:id/commit → acl.requireWrite(member_id)）。
+   * jobView 未带 member_id：优先 draft 内字段，缺失时经任务首个附件（GET /api/files/:id）反查成员；
+   * 都拿不到时退化为 canWriteAnyMember()（只读账号一律不可提交，不渲染任何写按钮）。同桌面 P06 口径。
+   */
+  let jobMemberId = Number(draft.member_id) || (record ? Number(record.member_id) || 0 : 0);
+  if (!jobMemberId) {
+    const firstFileId = ((Array.isArray(job.files) ? job.files : []).find((f) => f && f.id) || {}).id;
+    if (firstFileId) {
+      try {
+        const meta = await filesApi.get(firstFileId);
+        jobMemberId = Number(meta && meta.member_id) || 0;
+      } catch (e) {
+        console.warn('[m-verify] 附件元数据加载失败：', e && e.message);
+      }
+    }
+  }
+  const canCommit = jobMemberId ? canWriteMember(jobMemberId) : canWriteAnyMember();
+
   function buildRetryBtn(label) {
     const btn = el('button', { class: 'mvf-retry', type: 'button' }, [el('span', { text: label || '重试识别' })]);
     btn.addEventListener('click', async () => {
@@ -163,13 +184,14 @@ export async function render(ctx) {
   }
   if (job.status === 'failed') {
     root.appendChild(errorPanel('识别失败', job.error || '识别任务执行失败，请返回「添加资料」重新上传。', hash));
-    root.appendChild(buildRetryBtn('重试识别'));
+    // 写入口门控：重试识别 = POST /api/ai/jobs/:id/retry → 不可写成员不渲染
+    if (canCommit) root.appendChild(buildRetryBtn('重试识别'));
     return root;
   }
   if (job.stage !== 'ready' || !record.title) {
     // 与桌面 p06 同句式（STAGE_TEXT 映射，不直接外露 job.stage 英文值）：「转录中 3/12 页，请稍候。」
     root.appendChild(errorPanel('尚未完成抽取', `${stageLabel(job)}，请稍候。`, hash));
-    root.appendChild(buildRetryBtn('重试识别'));
+    if (canCommit) root.appendChild(buildRetryBtn('重试识别'));
     return root;
   }
 
@@ -184,8 +206,9 @@ export async function render(ctx) {
   root.appendChild(backBtn);
   root.appendChild(el('div', { class: 'mvf-title', text: '核对识别结果' }));
 
-  const btnAll = el('button', { class: 'mvf-all', type: 'button', text: '全部确认' });
-  root.appendChild(btnAll);
+  // 写入口门控：不可写成员不渲染「全部确认」（避免可点击的批量勾选入口）
+  const btnAll = canCommit ? el('button', { class: 'mvf-all', type: 'button', text: '全部确认' }) : null;
+  if (btnAll) root.appendChild(btnAll);
 
   /* ================= 3 个 tab [17/136/254,91] ================= */
   const tabs = [
@@ -263,11 +286,18 @@ export async function render(ctx) {
     if (refText) row.appendChild(el('span', { class: 'mvf-row__r', text: `参考 ${refText}` }));
     const okDot = el('span', { class: `mvf-row__ok${initialOn ? ' is-on' : ''}` });
     row.appendChild(okDot);
-    row.addEventListener('click', () => {
-      if (confirmed.has(entry.idx)) { confirmed.delete(entry.idx); okDot.classList.remove('is-on'); }
-      else { confirmed.add(entry.idx); okDot.classList.add('is-on'); }
-      refreshCommitText();
-    });
+    // 写入口门控：不可提交时指标行不可勾选（勾选只为确认入库服务）
+    if (canCommit) {
+      row.addEventListener('click', () => {
+        if (confirmed.has(entry.idx)) { confirmed.delete(entry.idx); okDot.classList.remove('is-on'); }
+        else { confirmed.add(entry.idx); okDot.classList.add('is-on'); }
+        refreshCommitText();
+      });
+    } else {
+      row.disabled = true;
+      row.setAttribute('aria-disabled', 'true');
+      row.style.cursor = 'default';
+    }
     return { row, okDot };
   }
 
@@ -347,10 +377,12 @@ export async function render(ctx) {
   }
 
   /* ================= 入库按钮 [14,391,362,46] ================= */
-  const commitBtn = el('button', { class: 'mvf-commit', type: 'button' });
-  root.appendChild(commitBtn);
+  // 写入口门控：不可写成员只保留查看，不渲染「确认入库」，同位置换成一行只读说明（同桌面 P06 p06-rohint 口径）
+  const commitBtn = canCommit ? el('button', { class: 'mvf-commit', type: 'button' }) : null;
+  if (commitBtn) root.appendChild(commitBtn);
+  else root.appendChild(el('div', { class: 'mvf-commit mvf-commit--ro', text: '当前账号对该成员只读（仅可查看）' }));
   function refreshCommitText() {
-    commitBtn.textContent = `确认入库（已核对 ${confirmed.size} / ${items.length}）`;
+    if (commitBtn) commitBtn.textContent = `确认入库（已核对 ${confirmed.size} / ${items.length}）`;
   }
   refreshCommitText();
 
@@ -367,47 +399,51 @@ export async function render(ctx) {
   let busy = false;
   const setBusy = (v) => {
     busy = v;
-    commitBtn.disabled = v;
-    btnAll.disabled = v;
+    if (commitBtn) commitBtn.disabled = v;
+    if (btnAll) btnAll.disabled = v;
   };
 
-  btnAll.addEventListener('click', () => {
-    if (busy) return;
-    const allOn = confirmed.size === items.length;
-    if (allOn) {
-      confirmed.clear();
-      for (const r of rowEls) r.okDot.classList.remove('is-on');
-    } else {
-      items.forEach((_, idx) => confirmed.add(idx));
-      for (const r of rowEls) r.okDot.classList.add('is-on');
-    }
-    refreshCommitText();
-  });
+  if (btnAll) {
+    btnAll.addEventListener('click', () => {
+      if (busy) return;
+      const allOn = confirmed.size === items.length;
+      if (allOn) {
+        confirmed.clear();
+        for (const r of rowEls) r.okDot.classList.remove('is-on');
+      } else {
+        items.forEach((_, idx) => confirmed.add(idx));
+        for (const r of rowEls) r.okDot.classList.add('is-on');
+      }
+      refreshCommitText();
+    });
+  }
 
-  commitBtn.addEventListener('click', async () => {
-    if (busy) return;
-    setBusy(true);
-    const set = new Set([...confirmed].filter((i) => i < items.length));
-    const payload = {
-      record: buildRecordPayload(record),
-      items: buildItemsPayload(items, set, record),
-      cost: buildCostPayload(cost),
-      attach_file_ids: files.map((f) => f.id),
-    };
-    try {
-      const res = await aiApi.commit(job.id, payload);
-      toastOk('已确认入库，正在打开病历详情');
-      setBusy(false);
-      navigate(`#/records/${res.record_id}`);
-    } catch (e) {
-      const msg = (e && e.message) || '确认入库失败';
-      console.warn('[m-verify] 确认入库失败：', msg);
-      toastError(msg);
-      const box = el('div', { class: 'mvf-msg', text: `确认入库失败：${msg}` });
-      foot.appendChild(box);
-      setBusy(false);
-    }
-  });
+  if (commitBtn) {
+    commitBtn.addEventListener('click', async () => {
+      if (busy) return;
+      setBusy(true);
+      const set = new Set([...confirmed].filter((i) => i < items.length));
+      const payload = {
+        record: buildRecordPayload(record),
+        items: buildItemsPayload(items, set, record),
+        cost: buildCostPayload(cost),
+        attach_file_ids: files.map((f) => f.id),
+      };
+      try {
+        const res = await aiApi.commit(job.id, payload);
+        toastOk('已确认入库，正在打开病历详情');
+        setBusy(false);
+        navigate(`#/records/${res.record_id}`);
+      } catch (e) {
+        const msg = (e && e.message) || '确认入库失败';
+        console.warn('[m-verify] 确认入库失败：', msg);
+        toastError(msg);
+        const box = el('div', { class: 'mvf-msg', text: `确认入库失败：${msg}` });
+        foot.appendChild(box);
+        setBusy(false);
+      }
+    });
+  }
 
   return root;
 }

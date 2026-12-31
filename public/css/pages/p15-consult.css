@@ -465,6 +465,9 @@ body.p15-resizing {
 
 .p15-input::placeholder { color: var(--text-faint); }
 
+/* 只读账号（无发起问诊权限）：禁用态可见但不抢眼（见 p15-consult.js canChatNow） */
+.p15-input:disabled { color: var(--text-faint); cursor: not-allowed; }
+
 .p15-send {
   flex: 0 0 40px;
   width: 40px;
@@ -480,6 +483,7 @@ body.p15-resizing {
 }
 
 .p15-send:hover { background: #0B6479; }
+.p15-send:disabled, .p15-send:disabled:hover { background: var(--text-faint); cursor: not-allowed; }
 
 /* ---------------- 「更换档案范围」弹窗（openModal 挂 body，不影响页面几何） ---------------- */
 

@@ -15,6 +15,8 @@ import { createUploadQueue } from '../../components/upload-queue.js';
 import { createJob, resumeRecognition, getJob } from '../../ai.js';
 import { openManualRecordModal } from '../../components/manual-record-form.js';
 import { toastOk, toastWarn, toastError } from '../../components/toast.js';
+// 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
+import { canWriteAnyMember, canWriteMember } from '../../store.js';
 
 const MAX_FILES = 3;
 
@@ -36,7 +38,7 @@ export async function render(ctx) {
   } catch (e) {
     console.warn('[m-add] 成员加载失败：', e && e.message);
   }
-  let member = members[0] || null;
+  let member = null;
 
   /* ---------- 头部 ---------- */
   const backBtn = el('button', { class: 'mad-back', type: 'button', 'aria-label': '返回' }, ['‹']);
@@ -44,13 +46,28 @@ export async function render(ctx) {
   root.appendChild(backBtn);
   root.appendChild(el('div', { class: 'mad-title', text: '添加资料' }));
 
+  /* ---------- 写入口门控 ----------
+   * 上传 / 建 job / 手工录入都要 acl.requireWrite(member_id)：只读账号（无可写成员）整页只读提示，
+   * 不渲染拖拽卡 / 拍照相册 PDF / 开始识别 / 手工录入 等可点写入口；成员只写部分时归档成员只列可写的。
+   */
+  const writableMembers = members.filter((m) => canWriteMember(m.id));
+  if (!canWriteAnyMember() || !writableMembers.length) {
+    root.appendChild(el('div', { class: 'fh-todo mad-ro' }, [
+      el('div', { class: 'fh-todo__title', text: '当前账号无可写成员，无法添加资料' }),
+      el('div', { class: 'fh-todo__desc', text: '只读账号仅可查看已授权的档案内容。' }),
+      el('a', { class: 'fh-btn fh-btn--primary', href: '#/records', text: '返回档案' }),
+    ]));
+    return root;
+  }
+  member = writableMembers[0] || null;
+
   const countChip = el('div', { class: 'mad-count', text: `0 / ${MAX_FILES} 选择` });
   root.appendChild(countChip);
 
   /* ---------- 归档成员 ---------- */
   root.appendChild(el('div', { class: 'mad-label', text: '归档成员' }));
   const memberBtns = [];
-  members.slice(0, 4).forEach((m, i) => {
+  writableMembers.slice(0, 4).forEach((m, i) => {
     const btn = el('button', {
       class: `mad-member${i === 0 ? ' is-active' : ''}`,
       type: 'button',
@@ -195,6 +212,8 @@ export async function render(ctx) {
   submitBtn.addEventListener('click', () => {
     if (busy) return;
     if (!member) { toastError('请先选择归档成员'); return; }
+    // 双保险：只读页面已不渲染提交按钮，这里再拦一道，避免任何路径对不可写成员发起上传 / 建 job
+    if (!canWriteMember(member.id)) { toastError('当前账号对该成员只读，无法添加资料'); return; }
     if (!files.length && !jobId && mode !== 'manual') { toastWarn('请先选择要上传的文件（拍照 / 相册 / PDF）'); return; }
     doRun().catch((e) => {
       console.warn('[m-add] 上传流程异常：', e && e.message);

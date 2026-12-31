@@ -14,6 +14,10 @@
  *   - 关联费用：costs 前 2 行 + 合计（医保 / 自付）。
  *   - 附件：files 前 2 行；「下载」→ api.files.url(id, {download:true})。
  *   - 三按钮：「AI 解读」→ #/consult?record_id=<id>；「打印带给医生」→ window.print()；「编辑」→ 编辑弹窗（PUT /api/records/:id）。
+ *   - 打印：paint() 末尾另建 **专用打印 DOM**（div.p07-print，屏幕 display:none，由 el()+textContent 构建，无 innerHTML）；
+ *     print.css 在 @media print 隐藏屏幕卡片（.p07-hero / .p07-card）并显示 .p07-print。
+ *     打印结构（A4 单栏）：标题+基本信息 → 诊断/结论 → 异常指标表（指标/结果/单位/参考范围/标记）→
+ *     报告原文/检查所见（可跨页）→ 关联费用 → 备注；**不输出附件区块与附件文件名**，不输出按钮/徽标等交互元素。
  *   - 第四按钮「删除病历」→ confirmModal(danger) + DELETE /api/records/:id（见 deleteRecordFlow）；
  *     viewer 只读角色（后端 requireWrite 必 403）不渲染入口，位置取头卡空白区 left 803（不改动原三按钮几何）。
  *   - P07 无 action 热区（11 个侧栏 nav 由外壳提供）。
@@ -26,6 +30,7 @@ import { toastOk, toastError } from '../components/toast.js';
 import { money, date, numTrim, bytes, categoryShort } from '../format.js';
 // 统计/趋势/聚合类统一口径（confirmed=1 且 record_verified=1）：复用 p09 唯一实现，见其 labVerifiedOk 注释
 import { labVerifiedOk } from './p09-indicators.js';
+import store from '../store.js';
 
 const CATEGORIES = ['就诊记录', '检查报告', '化验', '诊断分析', '用药记录', '手术记录', '疫苗接种', '体检报告', '其他', '保险文件'];
 
@@ -295,11 +300,11 @@ function openEditModal(record, onDone) {
   const deptIn = mkInput('department', record.department, '科室');
   const doctorIn = mkInput('doctor', record.doctor, '医生');
   const nextIn = el('input', { class: 'fh-input', name: 'next_visit_date', type: 'date', value: date(record.next_visit_date) || '' });
-  const diagIn = el('textarea', { class: 'fh-textarea', name: 'diagnosis', placeholder: '诊断 / 结论（每行一条）' });
+  const diagIn = el('textarea', { class: 'fh-textarea p07-textarea--long', name: 'diagnosis', placeholder: '诊断 / 结论（每行一条）' });
   diagIn.value = record.diagnosis || '';
-  const findIn = el('textarea', { class: 'fh-textarea', name: 'findings', placeholder: '报告原文 / 检查所见' });
+  const findIn = el('textarea', { class: 'fh-textarea p07-textarea--long', name: 'findings', placeholder: '报告原文 / 检查所见' });
   findIn.value = record.findings || '';
-  const notesIn = el('textarea', { class: 'fh-textarea', name: 'notes', placeholder: '备注' });
+  const notesIn = el('textarea', { class: 'fh-textarea p07-textarea--long', name: 'notes', placeholder: '备注' });
   notesIn.value = record.notes || '';
   const err = el('div', { class: 'fh-error', text: '' });
 
@@ -326,7 +331,8 @@ function openEditModal(record, onDone) {
   const ok = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '保存' });
   const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
   const modal = openModal({
-    title: '编辑病历', body, width: 520, foot: el('div', { style: { display: 'contents' } }, [cancel, ok]),
+    title: '编辑病历', body, width: 520, className: 'p07-modal p07-modal--edit',
+    foot: el('div', { style: { display: 'contents' } }, [cancel, ok]),
   });
   cancel.addEventListener('click', () => modal.close('cancel'));
 
@@ -397,6 +403,126 @@ export async function deleteRecordFlow(record, labCount = 0) {
   }
 }
 
+/* ------------------------------ 打印专用 DOM ------------------------------ */
+
+/**
+ * flag → 中文标记（打印表「标记」列，复用 LAB_FLAGS 唯一口径）。
+ */
+function flagLabel(flag) {
+  const hit = LAB_FLAGS.find((f) => f.v === flag);
+  return hit ? hit.t : DASH;
+}
+
+/** 打印分区：小标题 + 内容节点（标题与首行不孤立由 print.css 的 break-after 保证） */
+function printSection(title, nodes, extraClass = '') {
+  const sec = el('div', { class: `p07-print__sec${extraClass ? ` ${extraClass}` : ''}` }, [
+    el('div', { class: 'p07-print__h', text: title }),
+  ]);
+  for (const n of nodes) if (n) sec.appendChild(n);
+  return sec;
+}
+
+/**
+ * 构建打印专用 DOM（A4 单栏顺序流）。
+ *   - 屏幕上 `.p07-print{display:none}`，`@media print` 由 print.css 显示；
+ *   - 内容全部用 el() + textContent 构建（**无 innerHTML**，CSP 友好）；
+ *   - **不输出附件区块 / 附件文件名**，也不输出按钮、状态徽标等交互元素。
+ * @param {object} record 病历
+ * @param {{labs: Array, abnormalAll: Array, costs: Array, labName: Function}} data 派生数据
+ * @returns {HTMLElement}
+ */
+function buildPrintSheet(record, data) {
+  const labs = Array.isArray(data.labs) ? data.labs : [];
+  const abnormalAll = Array.isArray(data.abnormalAll) ? data.abnormalAll : [];
+  const costsList = Array.isArray(data.costs) ? data.costs : [];
+  const labName = typeof data.labName === 'function' ? data.labName : ((l) => l.indicator_raw || '未命名指标');
+
+  const sheet = el('div', { class: 'p07-print' });
+  sheet.appendChild(el('div', { class: 'p07-print__title', text: '病历详情' }));
+  if (record.title) sheet.appendChild(el('div', { class: 'p07-print__subtitle', text: String(record.title) }));
+
+  /* 1) 基本信息（网格多列，单元格可换行） */
+  const meta = el('div', { class: 'p07-print__meta' });
+  [
+    ['成员', record.member_name || DASH],
+    ['就诊日期', date(record.visit_date) || DASH],
+    ['机构', record.hospital || DASH],
+    ['科室', record.department || DASH],
+    ['医生', record.doctor || DASH],
+    ['分类', String(record.category || DASH)],
+    ['状态', Number(record.verified) === 1 ? '已核对' : '待核对'],
+  ].forEach(([k, v]) => meta.appendChild(el('div', { class: 'p07-print__mi' }, [
+    el('span', { class: 'p07-print__k', text: k }),
+    el('span', { class: 'p07-print__v', text: String(v) }),
+  ])));
+  sheet.appendChild(meta);
+
+  /* 2) 诊断 / 结论（全部条目，pre-wrap 完整换行；空则略过） */
+  const dxAll = String(record.diagnosis || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  if (dxAll.length) {
+    sheet.appendChild(printSection('诊断 / 结论', [
+      el('div', { class: 'p07-print__text', text: dxAll.join('\n') }),
+    ]));
+  }
+
+  /* 3) 指标表：优先异常项，无异常则打印全部指标（列：指标/结果/单位/参考范围/标记） */
+  const rows = abnormalAll.length ? abnormalAll : labs;
+  if (rows.length) {
+    const table = el('table', { class: 'p07-print__table' }, [
+      el('thead', {}, [el('tr', {}, ['指标', '结果', '单位', '参考范围', '标记'].map((h) => el('th', { text: h })))]),
+      el('tbody', {}, rows.map((l) => el('tr', {}, [
+        el('td', { class: 'p07-print__cell-name', text: labName(l) }),
+        el('td', { class: 'p07-print__cell-num', text: labValueText(l) }),
+        el('td', { text: l.unit || DASH }),
+        el('td', { text: refRange(l) }),
+        el('td', { text: flagLabel(l.flag) }),
+      ]))),
+    ]);
+    sheet.appendChild(printSection(
+      abnormalAll.length ? `异常指标（${abnormalAll.length}）` : `检查指标（${rows.length}）`,
+      [table],
+    ));
+  }
+
+  /* 4) 报告原文 / 检查所见（长内容允许跨页 → --long 取消 break-inside: avoid） */
+  const findings = String(record.findings || '').trim();
+  if (findings) {
+    sheet.appendChild(printSection('报告原文 / 检查所见', [
+      el('div', { class: 'p07-print__text', text: findings }),
+    ], 'p07-print__sec--long'));
+  }
+
+  /* 5) 关联费用（小表 + 合计行；无费用略过） */
+  if (costsList.length) {
+    const sumOf = (key) => costsList.reduce((a, c) => a + Number(c[key] || 0), 0);
+    const ctable = el('table', { class: 'p07-print__table p07-print__table--cost' }, [
+      el('thead', {}, [el('tr', {}, ['项目', '总额', '医保', '自付'].map((h) => el('th', { text: h })))]),
+      el('tbody', {}, [
+        ...costsList.map((c) => el('tr', {}, [
+          el('td', { class: 'p07-print__cell-name', text: c.item || '未命名费用' }),
+          el('td', { class: 'p07-print__cell-num', text: moneyAuto(c.amount_total) }),
+          el('td', { class: 'p07-print__cell-num', text: moneyAuto(c.amount_insurance) }),
+          el('td', { class: 'p07-print__cell-num', text: moneyAuto(c.amount_self) }),
+        ])),
+        el('tr', { class: 'p07-print__sumrow' }, [
+          el('td', { text: '合计' }),
+          el('td', { class: 'p07-print__cell-num', text: moneyAuto(sumOf('amount_total')) }),
+          el('td', { class: 'p07-print__cell-num', text: moneyAuto(sumOf('amount_insurance')) }),
+          el('td', { class: 'p07-print__cell-num', text: moneyAuto(sumOf('amount_self')) }),
+        ]),
+      ]),
+    ]);
+    sheet.appendChild(printSection('关联费用', [ctable]));
+  }
+
+  /* 6) 备注 */
+  const notes = String(record.notes || '').trim();
+  if (notes) sheet.appendChild(printSection('备注', [el('div', { class: 'p07-print__text', text: notes })]));
+
+  // 明确不输出附件（files）区块：附件原件名对纸质读者无意义，原件可由「对照原件」在线查看
+  return sheet;
+}
+
 /* ------------------------------ 页面 ------------------------------ */
 
 function errorState(title, desc, code) {
@@ -422,11 +548,14 @@ export async function render(ctx) {
   const root = el('div', { class: 'p07' });
   let indOpen = false;
   /**
-   * 删除入口可见性：后端是 acl.requireWrite（owner/admin 全量；member 需 rw 授权；viewer 只读必 403）。
-   * 页面拿不到 record 级 grant，故只按角色隐藏必然 403 的 viewer；member 角色保留入口，失败走 toastError（不静默）。
+   * 写入口可见性（权限 P0 第二步）：全部按后端 perms 门控（store.canWriteRecord(record) →
+   * 与后端 acl.canWrite 同口径的只读快照；未加载 perms / 只读授权 / viewer 一律不可写）。
+   *   - 编辑 / 删除病历 / 状态切换 / 指标行（编辑/删除/确认）/ + 记一笔 / 管理附件：按 canWrite 逐项门控；
+   *   - 「AI 解读」→ #/consult：POST /api/ai/consult 对 viewer 恒 403（src/routes/ai.js:939），仅 viewer 隐藏；
+   *   - 「打印带给医生」「下载」「对照原件」属读操作，保留。
    */
-  const role = (ctx && (ctx.role || (ctx.user && ctx.user.role))) || '';
-  const canDelete = role !== 'viewer';
+  const role = (ctx && (ctx.role || (ctx.user && ctx.user.role))) || store.getRole() || '';
+  const canOpenConsult = role !== 'viewer';
 
   async function paint() {
     const [detail, allLabs] = await Promise.all([
@@ -439,6 +568,7 @@ export async function render(ctx) {
       root.appendChild(errorState('病历不存在', '未找到该病历记录，可能已被删除。', String(ctx.hash || '')));
       return;
     }
+    const canWrite = store.canWriteRecord(record);
     const files = Array.isArray(detail.files) ? detail.files : [];
     const labs = Array.isArray(detail.lab_results) ? detail.lab_results : [];
     const costsList = Array.isArray(detail.costs) ? detail.costs : [];
@@ -460,6 +590,8 @@ export async function render(ctx) {
     const dxLines = String(record.diagnosis || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, 5);
     const totalPages = files.reduce((m, f) => Math.max(m, Number(f.page_count) || 0), 0);
     const findText = String(record.findings || record.notes || '').trim() || '暂无报告原文';
+    /** 指标显示名：indicator_id 命中名称库 → indicator_name，否则 indicator_raw（屏幕表格与打印表共用） */
+    const labName = (l) => (l.indicator_id && nameById.get(Number(l.indicator_id))) || l.indicator_raw || '未命名指标';
 
     root.textContent = '';
 
@@ -478,35 +610,42 @@ export async function render(ctx) {
         el('span', { class: 'p07-mi__l', text: m.label }),
       ]);
       if (m.label === '状态') {
-        const statusBtn = el('button', {
-          class: `p07-mi__v p07-statusbtn ${m.cls}`.trim(),
-          type: 'button',
-          title: m.value,
-        }, [el('span', { text: m.value })]);
-        statusBtn.addEventListener('click', async () => {
-          try {
-            if (verified) await recordsApi.update(record.id, { verified: 0 });
-            else await recordsApi.verify(record.id, []);
-            toastOk(verified ? '已转回待核对' : '已核对');
-            await paint();
-          } catch (e) {
-            toastError((e && e.message) || '操作失败');
-          }
-        });
-        wrap.appendChild(statusBtn);
+        // 状态切换 = 写操作（records update / verify）：无写权限时只读展示，不渲染可点按钮
+        if (canWrite) {
+          const statusBtn = el('button', {
+            class: `p07-mi__v p07-statusbtn ${m.cls}`.trim(),
+            type: 'button',
+            title: m.value,
+          }, [el('span', { text: m.value })]);
+          statusBtn.addEventListener('click', async () => {
+            try {
+              if (verified) await recordsApi.update(record.id, { verified: 0 });
+              else await recordsApi.verify(record.id, []);
+              toastOk(verified ? '已转回待核对' : '已核对');
+              await paint();
+            } catch (e) {
+              toastError((e && e.message) || '操作失败');
+            }
+          });
+          wrap.appendChild(statusBtn);
+        } else {
+          wrap.appendChild(el('span', { class: `p07-mi__v ${m.cls}`.trim(), text: m.value, title: m.value }));
+        }
       } else {
         wrap.appendChild(el('span', { class: `p07-mi__v ${m.cls}`.trim(), text: m.value, title: m.value }));
       }
       hero.appendChild(wrap);
     });
-    hero.appendChild(el('a', { class: 'p07-btn p07-btn--ai', href: `#/consult?record_id=${record.id}` }, [el('span', { text: 'AI 解读' })]));
+    if (canOpenConsult) {
+      hero.appendChild(el('a', { class: 'p07-btn p07-btn--ai', href: `#/consult?record_id=${record.id}` }, [el('span', { text: 'AI 解读' })]));
+    }
     const printBtn = el('button', { class: 'p07-btn p07-btn--pr', type: 'button' }, [el('span', { text: '打印带给医生' })]);
     printBtn.addEventListener('click', () => { try { window.print(); } catch { /* 忽略 */ } });
     hero.appendChild(printBtn);
-    const editBtn = el('button', { class: 'p07-btn p07-btn--ed', type: 'button' }, [el('span', { text: '编辑' })]);
-    editBtn.addEventListener('click', () => openEditModal(record, paint));
-    hero.appendChild(editBtn);
-    if (canDelete) {
+    if (canWrite) {
+      const editBtn = el('button', { class: 'p07-btn p07-btn--ed', type: 'button' }, [el('span', { text: '编辑' })]);
+      editBtn.addEventListener('click', () => openEditModal(record, paint));
+      hero.appendChild(editBtn);
       const delBtn = el('button', { class: 'p07-btn p07-btn--del', type: 'button' }, [el('span', { text: '删除病历' })]);
       delBtn.addEventListener('click', async () => {
         if (await deleteRecordFlow(record, labs.length)) {
@@ -523,14 +662,12 @@ export async function render(ctx) {
     ]);
     {
       const lines = dxLines.length ? dxLines : ['暂无诊断记录'];
-      lines.forEach((t, i) => {
-        dxCard.appendChild(el('div', {
-          class: 'p07-dx',
-          style: { top: `${43 + i * 27}px` },
-          text: t,
-          title: t,
-        }));
+      // 纵向滚动容器内自然流式排布：长结论自动换行完整显示（不再单行省略截断）
+      const dxBox = el('div', { class: 'p07-dxbox' });
+      lines.forEach((t) => {
+        dxBox.appendChild(el('div', { class: 'p07-dx', text: t, title: t }));
       });
+      dxCard.appendChild(dxBox);
     }
     root.appendChild(dxCard);
 
@@ -556,7 +693,7 @@ export async function render(ctx) {
       labsBody.appendChild(el('div', { class: 'p07-empty', text: '本次记录未发现指标' }));
     }
     shownLabs.forEach((l, i) => {
-      const nm = (l.indicator_id && nameById.get(Number(l.indicator_id))) || l.indicator_raw || '未命名指标';
+      const nm = labName(l);
       const trend = l.indicator_id ? trendText(trendMap.get(Number(l.indicator_id))) : DASH;
       const row = el('div', { class: `p07-tr${indOpen ? ' is-flow' : ''}`, style: indOpen ? {} : { top: `${72 + i * 40}px` } }, [
         el('span', { class: 'p07-td p07-td--name', text: nm, title: nm }),
@@ -564,7 +701,8 @@ export async function render(ctx) {
         el('span', { class: 'p07-td p07-td--unit', text: l.unit || DASH }),
         el('span', { class: 'p07-td p07-td--ref', text: refRange(l) }),
         el('span', { class: 'p07-td p07-td--trend', text: trend }),
-        labActionCluster(l, paint),
+        // 指标行编辑 / 删除 / 确认 = 写操作（PUT/DELETE/POST /api/lab-results → requireWrite）：无写权限不渲染
+        canWrite ? labActionCluster(l, paint) : null,
       ]);
       labsBody.appendChild(row);
     });
@@ -587,7 +725,8 @@ export async function render(ctx) {
     const sumSelf = costsList.reduce((a, c) => a + Number(c.amount_self || 0), 0);
     const costCard = el('div', { class: 'p07-card p07-card--cost' }, [
       el('div', { class: 'p07-card__title', text: '关联费用' }),
-      el('a', { class: 'p07-cardlink p07-cardlink--cost', href: '#/costs' }, [el('span', { text: '+ 记一笔' })]),
+      // 「+ 记一笔」为写入口（记账）：本记录不可写（viewer / 只读授权）时隐藏
+      canWrite ? el('a', { class: 'p07-cardlink p07-cardlink--cost', href: '#/costs' }, [el('span', { text: '+ 记一笔' })]) : null,
     ]);
     if (!costsList.length) {
       costCard.appendChild(el('div', { class: 'p07-empty p07-empty--cost', text: '暂无关联费用' }));
@@ -607,7 +746,8 @@ export async function render(ctx) {
     /* ================= 右 2：附件 [1076,310,340,165] ================= */
     const fileCard = el('div', { class: 'p07-card p07-card--file' }, [
       el('div', { class: 'p07-card__title', text: `附件（${files.length}）` }),
-      el('a', { class: 'p07-cardlink p07-cardlink--file', href: '#/files' }, [el('span', { text: '管理附件' })]),
+      // 「管理附件」为写入口（上传/重命名/关联病历）：本记录不可写时隐藏；下载 / 对照原件属读操作保留
+      canWrite ? el('a', { class: 'p07-cardlink p07-cardlink--file', href: '#/files' }, [el('span', { text: '管理附件' })]) : null,
     ]);
     if (!files.length) {
       fileCard.appendChild(el('div', { class: 'p07-empty p07-empty--file', text: '暂无附件' }));
@@ -623,6 +763,10 @@ export async function render(ctx) {
       ]));
     });
     root.appendChild(fileCard);
+
+    /* ================= 打印专用 DOM（屏幕 display:none，@media print 显示） =================
+       附件（files）只用于屏幕「附件」卡与对照原件，不进打印版（用户要求：纸质不带附件区块/文件名）。 */
+    root.appendChild(buildPrintSheet(record, { labs, abnormalAll, costs: costsList, labName }));
   }
 
   try {

@@ -10,6 +10,9 @@
   height: 791px;
 }
 
+/* 打印专用 DOM：屏幕完全不参与布局，只在 @media print 下由 print.css 显示 */
+.p07-print { display: none; }
+
 /* ---------------- 头卡 ---------------- */
 
 .p07-hero {
@@ -202,18 +205,29 @@
 
 /* ---------------- 诊断结论 ---------------- */
 
-.p07-dx {
+/* 纵向滚动容器：长结论自动换行完整显示（区域内滚动，不裁切） */
+.p07-dxbox {
   position: absolute;
   left: 15px;
+  top: 43px;
   width: 764px;
-  height: 19px;
-  line-height: 19px;
+  bottom: 14px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.p07-dx {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0 0 8px;
   font-size: 12px;
   font-weight: 400;
+  line-height: 19px;
   color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* ---------------- 异常指标表 ---------------- */
@@ -328,7 +342,11 @@
   line-height: 15px;
   color: var(--text-muted);
   white-space: pre-wrap;
-  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  /* 长原文完整可读：区域内纵向滚动，不裁切 */
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 /* ---------------- 关联费用 ---------------- */
@@ -462,6 +480,23 @@
 .p07-form__row { display: flex; gap: 12px; }
 .p07-form__row > .fh-field { flex: 1 1 0; min-width: 0; }
 .p07-form .fh-textarea { min-height: 64px; }
+/* 长文本域（诊断/结论、报告原文、备注）：更高最小高度，长内容可编辑（局部覆盖，不动 components.css） */
+.p07-form .p07-textarea--long { min-height: 150px; resize: vertical; }
+
+/* 编辑病历弹窗：面板纵向锁定，body 内部滚动 → 加高文本域后保存/取消始终可点 */
+.fh-modal.p07-modal--edit .fh-modal__panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+}
+.fh-modal.p07-modal--edit .fh-modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 6px;
+}
+.fh-modal.p07-modal--edit .fh-modal__foot { flex: 0 0 auto; }
 
 .p07-orig { display: flex; flex-direction: column; gap: 10px; }
 .p07-orig__stage {

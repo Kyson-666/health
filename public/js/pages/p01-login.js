@@ -146,8 +146,14 @@ export async function render(ctx) {
       const r = needSetup
         ? await authApi.setup({ username, password, display_name: username })
         : await authApi.login(username, password);
+      /* 安全关键：先 reset 清掉「上一账号」（可能是 owner）残留的 user / memberIds / perms，
+         再写入新账号并强制重新拉取 /api/auth/me，确保 store 里的 perms 属于当前会话 */
+      store.reset();
       const user = (r && r.user) || null;
       if (user) store.setUser(user);
+      try { await store.loadMe({ force: true }); } catch (e) {
+        console.warn('[p01] 登录后拉取权限快照失败：', e && e.message);
+      }
       busy = false;
       submitBtn.disabled = false;
       ctx.navigate('#/overview');

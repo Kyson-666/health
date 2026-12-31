@@ -23,6 +23,7 @@ import { files as filesApi, records as recordsApi, downloadBlob } from '../api.j
 import { openModal, confirmModal } from '../components/modal.js';
 import { toastOk, toastWarn, toastError } from '../components/toast.js';
 import { bytes } from '../format.js';
+import store from '../store.js';
 
 const DASH = '—';
 
@@ -311,12 +312,21 @@ export async function render(ctx) {
       download: f.original_name || '',
       text: '下载原件',
     });
-    const rename = el('button', { class: 'p13-act p13-act--mute p13-act--rename', type: 'button', text: '重命名' });
-    rename.addEventListener('click', () => openRenameModal(f));
-    const link = el('button', { class: 'p13-act p13-act--mute p13-act--link', type: 'button', text: '关联病历' });
-    link.addEventListener('click', () => { openLinkRecordModal(f); });
+    const acts = el('div', { class: 'p13-acts' }, [dl]);
 
-    const acts = el('div', { class: 'p13-acts' }, [dl, rename, link]);
+    // 重命名 / 关联病历 = 写操作（PATCH /api/files/:id → requireWrite({member_id, record_id})）：
+    // 该附件不可写（viewer / 只读授权 / perms 未加载）时不渲染；下载原件属读操作保留
+    if (store.canWriteRecord({
+      id: (f.record_id !== null && f.record_id !== undefined && f.record_id !== '') ? f.record_id : null,
+      member_id: f.member_id,
+    })) {
+      const rename = el('button', { class: 'p13-act p13-act--mute p13-act--rename', type: 'button', text: '重命名' });
+      rename.addEventListener('click', () => openRenameModal(f));
+      const link = el('button', { class: 'p13-act p13-act--mute p13-act--link', type: 'button', text: '关联病历' });
+      link.addEventListener('click', () => { openLinkRecordModal(f); });
+      acts.appendChild(rename);
+      acts.appendChild(link);
+    }
 
     return el('div', {
       class: 'p13-card',
@@ -472,8 +482,10 @@ export async function render(ctx) {
     }
     root.appendChild(chips);
 
-    /* 批量下载所选 96×30 r6 白底 + 1px brand 描边 @1320,85；批量删除 danger @1216,85 */
-    root.appendChild(delBtn);
+    /* 批量下载所选 96×30 r6 白底 + 1px brand 描边 @1320,85（读操作，保留）；
+       批量删除所选 danger @1216,85 —— 仅 hasCap('delete_originals')（owner / admin，
+       POST /api/files/batch-delete → requireCap('delete_originals')）时渲染 */
+    if (store.hasCap('delete_originals')) root.appendChild(delBtn);
     root.appendChild(batchBtn);
 
     /* 附件卡网格 */

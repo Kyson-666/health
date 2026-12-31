@@ -7,6 +7,8 @@
  * - 移动页面模块在 M3-5 实现；本批由 main.js 回落桌面模块 + 本外壳，并显示可见提示。
  */
 import { el } from '../../env.js';
+// 写入口门控：底部 FAB「拍照」= POST /api/upload（需可写成员）→ 只读账号不渲染（store.canWriteAnyMember）
+import { canWriteAnyMember } from '../../store.js';
 
 /** 五项：首页 → #/overview、档案 → #/records、拍照(FAB) → #/capture、问诊 → #/consult、我的 → #/settings */
 const TAB_ITEMS = [
@@ -52,6 +54,8 @@ export function createMobileShell(opts = {}) {
     for (const t of TAB_ITEMS) {
       const active = path === t.hash;
       if (t.fab) {
+        // 写入口门控：无可写成员（只读账号）时不渲染 FAB「拍照」入口；其余 tab 导航项照常
+        if (!canWriteAnyMember()) continue;
         const fab = el('button', {
           class: 'm-tabbar__fab', type: 'button', 'data-nav': t.hash,
           'aria-label': `${t.label} → ${t.tab}`, title: `${t.label} → ${t.tab}`,

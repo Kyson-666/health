@@ -14,6 +14,8 @@ import { files as filesApi } from '../../api.js';
 import { openModal, confirmModal } from '../../components/modal.js';
 import { toastOk, toastWarn, toastError } from '../../components/toast.js';
 import { bytes, date } from '../../format.js';
+// 写入口门控复用 store（消费后端 perms，不复制 acl 规则）
+import { hasCap } from '../../store.js';
 
 const DASH = '—';
 const MAX_ROWS = 4;
@@ -119,6 +121,7 @@ export async function render(ctx) {
   }
 
   async function deleteSelected() {
+    if (!hasCap('delete_originals')) return;
     const ids = [...state.selected];
     if (!ids.length) { toastWarn('请先勾选要删除的附件'); return; }
     const yes = await confirmModal({
@@ -242,9 +245,13 @@ export async function render(ctx) {
       const btn = el('button', { class: 'mfl-bar__btn', type: 'button', text: '下载所选' });
       btn.addEventListener('click', downloadSelected);
       bar.appendChild(btn);
-      const delBtn = el('button', { class: 'mfl-bar__btn mfl-bar__btn--danger', type: 'button', text: '删除所选' });
-      delBtn.addEventListener('click', deleteSelected);
-      bar.appendChild(delBtn);
+      // 写入口门控：POST /api/files/batch-delete = acl.requireCap('delete_originals')（仅 owner / admin）→
+      // 非授权角色不渲染「删除所选」，批量下载保留（只读操作）
+      if (hasCap('delete_originals')) {
+        const delBtn = el('button', { class: 'mfl-bar__btn mfl-bar__btn--danger', type: 'button', text: '删除所选' });
+        delBtn.addEventListener('click', deleteSelected);
+        bar.appendChild(delBtn);
+      }
       root.appendChild(bar);
     }
   }

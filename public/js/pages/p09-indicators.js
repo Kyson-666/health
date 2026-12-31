@@ -29,6 +29,7 @@ import { createSparkline } from '../components/sparkline.js';
 import { toastWarn, toastOk, toastError } from '../components/toast.js';
 import { openModal } from '../components/modal.js';
 import { numTrim } from '../format.js';
+import store from '../store.js';
 
 const DASH = '—';
 const UNMATCHED = '__unmatched__';
@@ -723,13 +724,17 @@ export async function render(ctx) {
       }, cells);
       if (!r.id) {
         row.addEventListener('click', (e) => e.preventDefault());
-        const act = el('button', { class: 'p09-relate', type: 'button', text: '归一' });
-        act.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          openRelateModal(r.lab, async () => { await loadAll(); paintAll(); });
-        });
-        sparkBox.replaceWith(act);
+        // 归一 = 写操作（PUT /api/lab-results/:id → acl.requireWrite({member_id, record_id})）：
+        // 该 lab 所在病历/成员不可写（viewer / 只读授权 / perms 未加载）时不渲染「归一」入口
+        if (store.canWriteRecord({ id: r.lab.record_id, member_id: r.lab.member_id })) {
+          const act = el('button', { class: 'p09-relate', type: 'button', text: '归一' });
+          act.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openRelateModal(r.lab, async () => { await loadAll(); paintAll(); });
+          });
+          sparkBox.replaceWith(act);
+        }
       }
       rowsWrap.appendChild(row);
     });

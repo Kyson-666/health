@@ -193,9 +193,12 @@ export function createTopbar(opts = {}) {
     const role = u ? (ROLE_LABEL[u.role] || u.role || '') : '';
     name.textContent = display ? (role ? `${display} · ${role}` : display) : '';
     trigger.title = display ? `${display} · 账号菜单` : '账号菜单';
-    const full = !!u && (u.role === 'owner' || u.role === 'admin');
-    if (full) itemAccounts.removeAttribute('hidden');
+    // 写/管理入口按后端 perms 能力位门控（store.hasCap），只读账号不渲染，避免点进去 403
+    const canAccounts = store.hasCap('manage_users') || store.hasCap('manage_grants');
+    if (canAccounts) itemAccounts.removeAttribute('hidden');
     else itemAccounts.setAttribute('hidden', '');
+    if (store.hasCap('manage_shares')) itemShares.removeAttribute('hidden');
+    else itemShares.setAttribute('hidden', '');
   }
 
   function setSearchValue(v) {

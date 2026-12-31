@@ -299,6 +299,12 @@
   cursor: pointer;
 }
 .mvf-commit:disabled { opacity: 0.6; }
+/* 只读态（不可写成员）：同位置改为非按钮说明条，不出现可点的确认入库 */
+.mvf-commit--ro {
+  background: var(--bg-head);
+  color: var(--text-muted);
+  cursor: default;
+}
 
 /* 其它两个 tab 的内容区（非门禁几何，流内） */
 .mvf-flow {

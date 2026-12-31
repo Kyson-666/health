@@ -304,3 +304,12 @@
   top: 120px;
   width: 358px;
 }
+
+/* 只读空态（无可写成员）：流内提示块，避开页头（left 14 / 宽 362 与卡片同宽，不产生横向溢出） */
+.mad-ro {
+  position: absolute;
+  left: 14px;
+  top: 80px;
+  width: 362px;
+  box-sizing: border-box;
+}
