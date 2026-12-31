@@ -6,10 +6,13 @@
  *   - 左会话卡 [264,85,280,791] r10 白底 + 1px border（BIG）：「+ 新建问诊」252×36 r8 brand @278,99；
  *     4 个会话项 252×53 r8 @x278，y=143/204/265/326（步进 61）：选中 bg-chip + brand-soft 描边，
  *     未选白底 + #EEF4F3 描边；标题 12px/500 primary @+12,+12、meta 10px faint @+12,+30。
- *   - 右对话卡 [560,85,856,791] r10（BIG）：上下文条 [580,101,816,40] r8 bg-head（BIG）+ 3 chip 24 高 r12
- *     bg-chip @x655/716/881,y109（宽 53/157/104）；输入条 [580,393,766,44] r22 bg-subtle（BIG）
- *     + 发送圆钮 40×40 brand @1356,395。
- *   - 消息气泡：user 右对齐 brand 底白字；assistant 左对齐白底 + 头像 28×28 r8 bg-chip。
+ *   - 右对话卡 [560,85,856,791] r10（BIG）：卡片内为纵向 flex（padding 15/19/15，内容宽 816）：
+ *     上下文条 816×40 r8 bg-head（BIG）+ 3 chip 24 高 r12 bg-chip（「更换 ∨」为 button，打开档案范围单选弹窗）；
+ *     消息流 flex:1 自适应（min-height:0，可滚动）；其下 6px 拖拽把手（.p15-resizer，可调输入区高度 44–200px，
+ *     高度存 state.inputH）；底部 composer 行贴底（距卡片底边 16px）= 输入条 766×h r22 bg-subtle（textarea，
+ *     Enter 发送 / Shift+Enter 换行）+ 发送圆钮 40×40 brand 行内右侧底部对齐（gap 10）。
+ *   - 消息气泡：user 右对齐 brand 底白字（纯文本 pre-wrap）；assistant 左对齐白底 + 头像 28×28 r8 bg-chip，
+ *     **内容走 renderMarkdown（js/markdown.js，零 innerHTML）**，错误气泡纯文本。
  *   - 数据：GET /api/ai/chats + GET /api/ai/chats/:id；发送用 ai.js 的 consultStream（SSE）。
  *   - **AI 不可达时给可见错误提示（气泡内错误文案 + toast），不 console.error，ready=1**。
  *   - 无 action 热区（侧栏 10 个 nav 由外壳提供）。
@@ -21,12 +24,17 @@ import { el } from '../env.js';
 import { loadPageCss, pageCssFor } from '../css.js';
 import { ai as aiApi, records as recordsApi, members as membersApi } from '../api.js';
 import { consultStream, chats } from '../ai.js';
-import { confirmModal } from '../components/modal.js';
+import { confirmModal, openModal } from '../components/modal.js';
 import { toastError, toastWarn, toastOk } from '../components/toast.js';
+import { renderMarkdown } from '../markdown.js';
 import { date } from '../format.js';
 
 const DASH = '—';
 const MAX_SESSIONS = 8;
+const INPUT_MIN_H = 44;   // 输入条拖拽高度下限（px）
+const INPUT_MAX_H = 200;  // 输入条拖拽高度上限（px）
+
+const clampInputH = (h) => Math.min(INPUT_MAX_H, Math.max(INPUT_MIN_H, Math.round(h) || INPUT_MIN_H));
 
 /** 会话 meta：成员 · 今天 / MM-DD */
 function metaOf(chat) {
@@ -62,6 +70,7 @@ export async function render(ctx) {
     presetRecordId: Number(q.record_id) || null,
     sending: false,
     error: '',
+    inputH: INPUT_MIN_H,   // 输入条高度（拖拽把手调整，仅存页面内存；paint 重建后按此还原）
   };
 
   /* ---------------- 数据 ---------------- */
@@ -133,14 +142,35 @@ export async function render(ctx) {
     ]);
   }
 
+  /** AI 气泡 → Markdown 渲染（全部 textContent 落 DOM，见 markdown.js 安全说明） */
+  function setBubbleMarkdown(bubble, text) {
+    bubble.classList.add('p15-bubble--md');
+    bubble.textContent = '';
+    bubble.appendChild(renderMarkdown(String(text || '')));
+  }
+
+  /** 错误气泡保持纯文本（不解析 markdown） */
+  function setBubblePlainError(bubble, msg) {
+    bubble.classList.remove('p15-bubble--md');
+    bubble.classList.add('is-error');
+    bubble.textContent = String(msg || '');
+  }
+
   function bubbleAi(text, isError) {
-    const bubble = el('div', {
-      class: `p15-bubble p15-bubble--ai${isError ? ' is-error' : ''}`,
-      text: String(text || ''),
-    });
+    const bubble = el('div', { class: `p15-bubble p15-bubble--ai${isError ? ' is-error' : ''}` });
+    if (isError) bubble.textContent = String(text || '');
+    else setBubbleMarkdown(bubble, text);
     return el('div', { class: 'p15-msg p15-msg--ai' }, [
       el('span', { class: 'p15-avatar', 'aria-hidden': 'true' }),
       bubble,
+    ]);
+  }
+
+  /** 流式占位气泡（纯文本「正在思考…」，首个 delta 起切换为 Markdown） */
+  function aiPlaceholder(text) {
+    return el('div', { class: 'p15-msg p15-msg--ai' }, [
+      el('span', { class: 'p15-avatar', 'aria-hidden': 'true' }),
+      el('div', { class: 'p15-bubble p15-bubble--ai', text: String(text || '') }),
     ]);
   }
 
@@ -176,10 +206,17 @@ export async function render(ctx) {
     state.error = '';
     inputEl.value = '';
 
-    const aiNode = bubbleAi('正在思考…', false);
+    const aiNode = aiPlaceholder('正在思考…');
     const aiBubble = aiNode.querySelector('.p15-bubble');
     let acc = '';
     let started = false;
+    let rafId = 0;
+    // 流式增量 → rAF 节流整段重绘 Markdown（避免每个 token 全量重建）
+    const flushMd = () => {
+      rafId = 0;
+      setBubbleMarkdown(aiBubble, acc);
+      scrollBottom();
+    };
     if (msgBox) {
       msgBox.appendChild(bubbleUser(text));
       msgBox.appendChild(aiNode);
@@ -199,24 +236,26 @@ export async function render(ctx) {
           onDelta: (t) => {
             started = true;
             acc += t;
-            aiBubble.textContent = acc;
-            scrollBottom();
+            if (!rafId) rafId = requestAnimationFrame(flushMd);
           },
           onError: () => {},
         },
       );
-      if (!started && res && res.text) { acc = res.text; aiBubble.textContent = acc; }
-      if (!acc) { aiBubble.textContent = '（本轮未返回内容）'; aiBubble.classList.add('is-error'); }
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      if (!started && res && res.text) acc = res.text;
+      if (acc) setBubbleMarkdown(aiBubble, acc);   // 终绘一次
+      else setBubblePlainError(aiBubble, '（本轮未返回内容）');
+      scrollBottom();
       state.sending = false;
       await loadAll();
       if (state.chatId) await loadChat(state.chatId);
       paint(true);
     } catch (e) {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       state.sending = false;
       const msg = (e && e.message) || 'AI 服务暂时不可用';
       state.error = msg;
-      aiBubble.textContent = `发送失败：${msg}`;
-      aiBubble.classList.add('is-error');
+      setBubblePlainError(aiBubble, `发送失败：${msg}`);
       scrollBottom();
       toastError(`AI 问诊失败：${msg}`);
       // 保留用户刚输入的内容，便于重试
@@ -225,6 +264,40 @@ export async function render(ctx) {
   }
 
   /* ---------------- 绘制 ---------------- */
+
+  /** 拖拽把手：pointerdown/move/up 调整输入区高度（44–200px），消息区 flex 自动收缩 */
+  function attachResizer(handle, bar) {
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      const startY = e.clientY;
+      const startH = bar.getBoundingClientRect().height;
+      handle.classList.add('is-dragging');
+      document.body.classList.add('p15-resizing');   // 拖拽期间全局禁止文本选中 + row-resize 光标
+      try { handle.setPointerCapture(e.pointerId); } catch { /* 忽略 */ }
+      const onMove = (ev) => {
+        const h = clampInputH(startH + (startY - ev.clientY)); // 向上拖 → 变高
+        if (h !== state.inputH) {
+          state.inputH = h;
+          bar.style.height = `${h}px`;
+        }
+      };
+      const onUp = (ev) => {
+        handle.removeEventListener('pointermove', onMove);
+        handle.removeEventListener('pointerup', onUp);
+        handle.removeEventListener('pointercancel', onUp);
+        try {
+          if (handle.hasPointerCapture && handle.hasPointerCapture(ev.pointerId)) handle.releasePointerCapture(ev.pointerId);
+        } catch { /* 忽略 */ }
+        handle.classList.remove('is-dragging');
+        document.body.classList.remove('p15-resizing');
+        scrollBottom();
+      };
+      handle.addEventListener('pointermove', onMove);
+      handle.addEventListener('pointerup', onUp);
+      handle.addEventListener('pointercancel', onUp);
+    });
+  }
 
   function sessionItem(chat, idx) {
     const on = state.chatId === chat.id;
@@ -282,6 +355,62 @@ export async function render(ctx) {
     return item;
   }
 
+  /**
+   * 「更换 ∨」→ 档案范围单选弹窗（桌面端补充能力；后端问诊会话 member_id 创建后不可变，
+   * 故切换范围 = 清空当前会话并从新会话开始，与移动端「更换」挑既有会话的行为不同）。
+   */
+  function openScopePicker() {
+    const members = Array.isArray(state.members) ? state.members : [];
+    const currentId = state.chat
+      ? Number(state.chat.member_id)
+      : (state.presetMemberId ? Number(state.presetMemberId) : null);
+    let selectedId = currentId;
+    if (!selectedId || !members.some((m) => Number(m.id) === selectedId)) {
+      selectedId = members.length ? Number(members[0].id) : null;
+    }
+
+    const body = el('div', { class: 'p15-pick' });
+    if (!members.length) {
+      body.appendChild(el('div', { class: 'p15-pick__empty', text: '暂无成员' }));
+    } else {
+      for (const m of members) {
+        const meta = [m.relationship, m.gender, m.birth_date].filter(Boolean).join(' · ');
+        const radio = el('input', { class: 'p15-pick__radio', type: 'radio', name: 'p15-scope', value: String(m.id) });
+        radio.checked = Number(m.id) === selectedId;
+        radio.addEventListener('change', () => { if (radio.checked) selectedId = Number(m.id); });
+        body.appendChild(el('label', { class: 'p15-pick__row' }, [
+          radio,
+          el('span', { class: 'p15-pick__txt' }, [
+            el('span', { class: 'p15-pick__name', text: m.name || DASH }),
+            meta ? el('span', { class: 'p15-pick__meta', text: meta }) : null,
+          ]),
+        ]));
+      }
+    }
+
+    const cancel = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '取消' });
+    const ok = el('button', { class: 'fh-btn fh-btn--primary', type: 'button', text: '确定' });
+    const foot = el('div', { style: { display: 'contents' } }, [cancel, ok]);
+    const modal = openModal({ title: '更换档案范围', body, foot, width: 400 });
+
+    cancel.addEventListener('click', () => modal.close('cancel'));
+    ok.addEventListener('click', () => {
+      modal.close('ok');
+      if (!members.length) { toastWarn('暂无成员'); return; }
+      const m = members.find((x) => Number(x.id) === Number(selectedId)) || members[0];
+      if (!m) { toastWarn('暂无成员'); return; }
+      state.presetMemberId = Number(m.id);
+      state.presetRecordId = null;
+      state.chatId = null;
+      state.chat = null;
+      state.messages = [];
+      state.records = [];
+      state.error = '';
+      paint(true);
+      toastOk('已切换档案：' + (m.name || DASH));
+    });
+  }
+
   function contextBar() {
     const chat = state.chat;
     let memberName = (chat && chat.member_name) || DASH;
@@ -305,7 +434,14 @@ export async function render(ctx) {
       el('span', { class: 'p15-ctx__chip p15-ctx__chip--1', text: memberName, title: memberName }),
       el('span', { class: 'p15-ctx__chip p15-ctx__chip--2', text: recTitle, title: recTitle }),
       el('span', { class: 'p15-ctx__chip p15-ctx__chip--3', text: sum, title: sum }),
-      el('span', { class: 'p15-ctx__more', text: '更换 ∨' }),
+      (() => {
+        const more = el('button', {
+          class: 'p15-ctx__more', type: 'button', text: '更换 ∨',
+          'aria-haspopup': 'dialog', 'aria-label': '更换档案范围', title: '更换档案范围（从新会话开始）',
+        });
+        more.addEventListener('click', openScopePicker);
+        return more;
+      })(),
     ]);
     // 会话详情（GET /api/ai/chats/:id → chat.record_id）：有来源病历才渲染，可点击跳 #/records/:id
     if (chat && chat.record_id) {
@@ -358,25 +494,44 @@ export async function render(ctx) {
     }
     right.appendChild(msgBox);
 
-    /* 输入条 766×44 r22 + 发送圆钮 40×40 */
-    const bar = el('div', { class: 'p15-inputbar' });
-    inputEl = el('input', {
-      class: 'p15-input', type: 'text', name: 'message',
+    /* 输入条：textarea（Enter 发送 / Shift+Enter 换行 / IME 组词防误发），高度按 state.inputH 还原 */
+    const bar = el('div', { class: 'p15-inputbar', style: { height: `${clampInputH(state.inputH)}px` } });
+    inputEl = el('textarea', {
+      class: 'p15-input', name: 'message', rows: '1',
       placeholder: '继续追问，例如「低嘌呤饮食具体怎么吃？」',
-      autocomplete: 'off',
+      autocomplete: 'off', 'aria-label': '输入要咨询的问题',
     });
     inputEl.value = focusVal;
     inputEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); send(); }
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault();
+        send();
+      }
     });
     bar.appendChild(inputEl);
-    right.appendChild(bar);
+
+    /* 拖拽把手（输入区上方，6px）：pointer 事件调整 .p15-inputbar 高度（clamp 44–200px），
+       消息区 flex 自动收缩；高度存 state.inputH，paint() 重建后还原 */
+    const resizer = el('div', {
+      class: 'p15-resizer',
+      role: 'separator',
+      'aria-orientation': 'horizontal',
+      'aria-label': '拖拽调整输入框高度',
+      title: '按住上下拖拽调整输入框高度',
+    });
+    attachResizer(resizer, bar);
+    right.appendChild(resizer);
+
+    /* 底部 composer 行：输入条（textarea 可调高，宽 766）+ 发送圆钮 40×40 底部对齐（gap 10） */
+    const composer = el('div', { class: 'p15-composer' });
+    composer.appendChild(bar);
 
     const sendBtn = el('button', { class: 'p15-send', type: 'button', 'aria-label': '发送' });
     sendBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">'
-      + '<path d="M2.6 15.4L16.2 9 2.6 2.6l2 5.6 7.6.8-7.6.8-2 5.6Z" fill="#fff"/></svg>';
+      + '<path d="M2.6 15.4L16.2 9 2.6 2.6l2 5.6 7.6.8-7.6.8-2 5.6Z" fill="#fff"/></svg>';  // 静态图标（非用户/模型内容）
     sendBtn.addEventListener('click', send);
-    right.appendChild(sendBtn);
+    composer.appendChild(sendBtn);
+    right.appendChild(composer);
     root.appendChild(right);
 
     scrollBottom();

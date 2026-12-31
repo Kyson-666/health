@@ -1,8 +1,9 @@
 /*
  * P15 AI 问诊（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
- * 左会话卡 280×791 @(0,0)；右对话卡 856×791 @(296,0)；
- * 上下文条 816×40 @右卡 padding box (19,15) + 3 chip 53/157/104×24 @x75/136/301,y8；
- * 输入条 766×44 r22 bg-subtle @(19,307) + 发送圆钮 40×40 @(795,309)。
+ * 左会话卡 280×791 @(0,0)；右对话卡 856×791 @(296,0)：卡片内纵向 flex（padding 15/19/15，内容宽 816）——
+ * 上下文条 816×40（relative flex 首项）/ 消息流 flex:1 自适应可滚动 / 6px 拖拽把手（调输入区高度 44–200px）/
+ * composer 行贴底（距卡片底边 16px=15 padding+1 border）：输入条 flex:1（默认 44 高 r22 bg-subtle，textarea）
+ * + 发送圆钮 40×40 右端底部对齐（gap 10，行宽 816=766+10+40，与原设计等宽）。
  */
 
 .p15 {
@@ -146,7 +147,7 @@
   color: var(--text-faint);
 }
 
-/* ---------------- 右：对话区 ---------------- */
+/* ---------------- 右：对话区（纵向 flex：上下文条 / 消息流自适应 / 拖拽把手 / composer 贴底） ---------------- */
 
 .p15-right {
   position: absolute;
@@ -157,12 +158,15 @@
   border-radius: 10px;
   background: var(--bg-card);
   border: 1px solid var(--border);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 15px 19px 15px;   /* 内容宽 816；composer 底边距卡片底边 16px（15 padding + 1 border） */
 }
 
 .p15-ctx {
-  position: absolute;
-  left: 19px;
-  top: 15px;
+  position: relative;        /* flex 首项；子元素仍相对本条绝对定位（坐标不变） */
+  flex: 0 0 40px;
   width: 816px;
   height: 40px;
   border-radius: 8px;
@@ -215,27 +219,35 @@
 }
 .p15-ctx__chip--rec:hover { background: var(--brand-soft); text-decoration: underline; }
 
+/* 「更换 ∨」：span → button，重置 UA 样式，视觉与原 11px/faint 文本一致 */
 .p15-ctx__more {
   position: absolute;
   right: 12px;
   top: 13px;
   height: 16px;
   line-height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 400;
   color: var(--text-faint);
   white-space: nowrap;
+  cursor: pointer;
 }
 
-/* ---------------- 消息流 ---------------- */
+.p15-ctx__more:hover {
+  color: var(--brand-dark);
+  text-decoration: underline;
+}
+
+/* ---------------- 消息流（flex:1 自适应 ctx 与 composer 之间，可滚动） ---------------- */
 
 .p15-msgs {
-  position: absolute;
-  left: 19px;
-  top: 55px;
+  flex: 1 1 auto;
+  min-height: 0;
   width: 816px;
-  height: 232px;
   padding-top: 14px;
   box-sizing: border-box;
   overflow-y: auto;
@@ -252,7 +264,7 @@
   color: var(--text-faint);
 }
 
-.p15-msg { display: flex; }
+.p15-msg { display: flex; flex: 0 0 auto; }
 
 .p15-msg--user { justify-content: flex-end; }
 
@@ -299,40 +311,162 @@
   color: var(--danger-text);
 }
 
-/* ---------------- 输入条 + 发送 ---------------- */
+/* ---------------- AI 气泡 Markdown（renderMarkdown 输出的 md-* 结构） ---------------- */
+
+.p15-bubble--md {
+  white-space: normal;          /* 覆盖 .p15-bubble 的 pre-wrap：换行由 <br>/<p> 承担 */
+}
+
+.p15-bubble--md > :first-child { margin-top: 0; }
+.p15-bubble--md > :last-child { margin-bottom: 0; }
+
+.p15-bubble--md .md-p { margin: 0 0 8px; }
+
+.p15-bubble--md .md-h {
+  margin: 14px 0 6px;
+  color: var(--text-primary);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.p15-bubble--md .md-h1 { font-size: 16px; }
+.p15-bubble--md .md-h2 { font-size: 14px; }
+.p15-bubble--md .md-h3 { font-size: 13px; }
+.p15-bubble--md .md-h4,
+.p15-bubble--md .md-h5,
+.p15-bubble--md .md-h6 { font-size: 12px; }
+
+.p15-bubble--md .md-list { margin: 0 0 8px; padding-left: 20px; }
+.p15-bubble--md .md-li { margin: 2px 0; }
+
+.p15-bubble--md .md-quote {
+  margin: 0 0 8px;
+  padding: 1px 0 1px 10px;
+  border-left: 3px solid var(--brand-soft);
+  color: var(--text-muted);
+}
+
+.p15-bubble--md .md-hr { margin: 10px 0; border: 0; border-top: 1px solid var(--border); }
+
+.p15-bubble--md .md-pre {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  overflow-x: auto;
+  max-width: 100%;
+}
+.p15-bubble--md .md-pre .md-code {
+  display: block;
+  background: transparent;
+  padding: 0;
+  white-space: pre;
+  word-break: normal;
+}
+
+.p15-bubble--md .md-code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  font-size: 11px;
+  background: var(--bg-subtle);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.p15-bubble--md .md-tablewrap { margin: 0 0 8px; max-width: 100%; overflow-x: auto; }
+.p15-bubble--md .md-table {
+  border-collapse: collapse;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.p15-bubble--md .md-table th,
+.p15-bubble--md .md-table td {
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.p15-bubble--md .md-table th {
+  background: var(--bg-head);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.p15-bubble--md .md-strong { font-weight: 600; color: var(--text-primary); }
+.p15-bubble--md .md-em { font-style: italic; }
+.p15-bubble--md .md-del { text-decoration: line-through; }
+.p15-bubble--md .md-link { color: var(--brand-dark); text-decoration: underline; }
+
+/* ---------------- 底部：拖拽把手 + composer 行（textarea 输入条 + 发送圆钮） ---------------- */
+
+body.p15-resizing {
+  user-select: none;          /* 拖拽期间禁止文本选中 */
+  cursor: row-resize;
+}
+
+.p15-resizer {
+  flex: 0 0 6px;
+  height: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+/* 居中短横线视觉提示：常态很淡，hover / 拖拽中加深（不引入整条边框） */
+.p15-resizer::before {
+  content: "";
+  width: 36px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.p15-resizer:hover::before,
+.p15-resizer.is-dragging::before { background: var(--border-strong); }
+
+.p15-composer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;      /* 发送钮底部对齐，输入条增高时不跟着上移 */
+  gap: 10px;
+  width: 816px;
+}
 
 .p15-inputbar {
-  position: absolute;
-  left: 19px;
-  top: 307px;
-  width: 766px;
-  height: 44px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;               /* 默认；JS 内联 style 按 state.inputH 覆盖（clamp 44–200px） */
+  min-height: 44px;
+  max-height: 200px;
   border-radius: 22px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-strong);
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
 }
 
 .p15-input {
-  position: absolute;
-  left: 14px;
-  top: 0;
-  width: 736px;
-  height: 42px;
-  padding: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  padding: 11.5px 14px;       /* 单行 19px 行高在 44px 高度内垂直居中 */
   border: 0;
   outline: 0;
   background: transparent;
   font-family: var(--font-ui);
   font-size: 12px;
+  line-height: 19px;
   color: var(--text-primary);
+  resize: none;               /* 高度只由拖拽把手控制 */
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .p15-input::placeholder { color: var(--text-faint); }
 
 .p15-send {
-  position: absolute;
-  left: 795px;
-  top: 309px;
+  flex: 0 0 40px;
   width: 40px;
   height: 40px;
   padding: 0;
@@ -346,3 +480,34 @@
 }
 
 .p15-send:hover { background: #0B6479; }
+
+/* ---------------- 「更换档案范围」弹窗（openModal 挂 body，不影响页面几何） ---------------- */
+
+.p15-pick { display: flex; flex-direction: column; gap: 6px; }
+
+.p15-pick__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  cursor: pointer;
+}
+
+.p15-pick__row:hover { border-color: var(--brand-soft); background: var(--bg-chip); }
+
+.p15-pick__radio { flex: 0 0 auto; accent-color: var(--brand); cursor: pointer; }
+
+.p15-pick__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.p15-pick__name { font-family: var(--font-ui); font-size: 12px; font-weight: 500; color: var(--text-primary); }
+.p15-pick__meta { font-family: var(--font-ui); font-size: 10px; color: var(--text-faint); }
+
+.p15-pick__empty {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-faint);
+  text-align: center;
+  padding: 16px 0;
+}

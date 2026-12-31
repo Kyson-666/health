@@ -266,7 +266,7 @@
 /* 一级弹窗 380 → 面板内容宽 380−48=332；二级 340 → 292；均在 390 视口的 max-width(358) 内 */
 .mi-form { display: flex; flex-direction: column; gap: 10px; }
 .mi-indrow { display: flex; align-items: center; gap: 8px; }
-.mi-indrow > .fh-select { flex: 1 1 auto; min-width: 0; }
+.mi-indrow > .mi-combo { flex: 1 1 auto; min-width: 0; }
 .mi-newind {
   flex: 0 0 auto;
   height: 42px;
@@ -274,6 +274,97 @@
   border-color: var(--border);
   color: var(--text-secondary);
   font-size: var(--fs-12);
+  white-space: nowrap;
+}
+
+/* ---------------- combobox（可搜索字典下拉，替代原生 select） ----------------
+   面板 absolute 挂在 .mi-combo（relative）下，宽度 = combobox 宽（≤ 弹窗内宽，390 视口不横向溢出）；
+   归一弹窗 panel 用 overflow:visible 避免被弹窗裁切，列表 max-height 220 内部滚动，选项高 ≥ 40 触摸友好。 */
+.fh-modal--mirelate .fh-modal__panel { overflow: visible; }
+
+.mi-combo { position: relative; min-width: 0; }
+
+.mi-combo__input {
+  width: 100%;
+  height: 42px;
+  padding: 0 32px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-8);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-14);
+  font-weight: 400;
+  outline: 0;
+  -webkit-appearance: none;   /* iOS 不套原生 input 样式（原生 appearance 会带来额外内边距） */
+}
+
+.mi-combo__input::placeholder { color: var(--text-faint); }
+.mi-combo__input:focus { border-color: var(--brand); background: var(--bg-card); }
+.mi-combo.is-open .mi-combo__input { border-color: var(--brand); background: var(--bg-card); }
+
+.mi-combo__chev {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 32px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+  font-size: var(--fs-12);
+  line-height: 42px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.mi-combo.is-open .mi-combo__chev { color: var(--brand); transform: rotate(180deg); }
+
+.mi-combo__list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  display: none;
+  max-height: 220px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-8);
+  box-shadow: 0 12px 28px var(--shadow-float);
+}
+
+.mi-combo.is-open .mi-combo__list { display: block; }
+
+.mi-combo__opt {
+  padding: 12px 10px;      /* 20 行高 + 24 内边距 = 44，触摸高度 ≥ 40 */
+  min-height: 44px;
+  border-radius: var(--r-8);
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+  line-height: 20px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mi-combo__opt:active, .mi-combo__opt.is-hi { background: var(--bg-field); color: var(--text-primary); }
+.mi-combo__opt[aria-selected='true'] { color: var(--brand-dark); font-weight: 500; background: var(--bg-chip); }
+.mi-combo__opt[aria-selected='true'].is-hi { background: var(--bg-field); color: var(--brand-dark); }
+
+.mi-combo__empty {
+  padding: 12px 10px;
+  font-size: var(--fs-12);
+  color: var(--text-faint);
+  text-align: center;
   white-space: nowrap;
 }
 

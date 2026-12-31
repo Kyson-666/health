@@ -373,9 +373,9 @@
 
 .p09-form { display: flex; flex-direction: column; gap: 10px; }
 
-/* 「匹配字典指标」下拉 + 「+ 新建」同行；下拉吃满剩余宽度，按钮 ghost 与主按钮「归一」区分 */
+/* 「匹配字典指标」可搜索下拉 + 「+ 新建」同行；combobox 吃满剩余宽度，按钮 ghost 与主按钮「归一」区分 */
 .p09-indrow { display: flex; align-items: center; gap: 8px; }
-.p09-indrow > .fh-select { flex: 1 1 auto; min-width: 0; }
+.p09-indrow > .p09-combo { flex: 1 1 auto; min-width: 0; }
 .p09-newind {
   flex: 0 0 auto;
   height: 42px;
@@ -383,6 +383,96 @@
   border-color: var(--border);
   color: var(--text-secondary);
   font-size: var(--fs-12);
+}
+
+/* ---------------- combobox（可搜索字典下拉，替代原生 select） ----------------
+   面板 absolute 挂在 .p09-combo（relative）下，z-index 高于弹窗内容；
+   归一弹窗的 panel 用 overflow:visible（见 .fh-modal--p09relate）避免被弹窗裁切，
+   列表自身 max-height 220 + overflow-y:auto 兜住字典项较多的情况。 */
+.fh-modal--p09relate .fh-modal__panel { overflow: visible; }
+
+.p09-combo { position: relative; min-width: 0; }
+
+.p09-combo__input {
+  width: 100%;
+  height: 42px;
+  padding: 0 34px 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-8);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-14);
+  font-weight: 400;
+  outline: 0;
+}
+
+.p09-combo__input::placeholder { color: var(--text-faint); }
+.p09-combo__input:focus { border-color: var(--brand); background: var(--bg-card); }
+.p09-combo.is-open .p09-combo__input { border-color: var(--brand); background: var(--bg-card); }
+
+.p09-combo__chev {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 32px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+  font-size: var(--fs-12);
+  line-height: 42px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.p09-combo.is-open .p09-combo__chev { color: var(--brand); transform: rotate(180deg); }
+
+.p09-combo__list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  display: none;
+  max-height: 220px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-8);
+  box-shadow: 0 12px 28px var(--shadow-float);
+}
+
+.p09-combo.is-open .p09-combo__list { display: block; }
+
+.p09-combo__opt {
+  padding: 8px 10px;
+  min-height: 34px;
+  border-radius: var(--r-6);
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+  line-height: 18px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p09-combo__opt:hover, .p09-combo__opt.is-hi { background: var(--bg-field); color: var(--text-primary); }
+.p09-combo__opt[aria-selected='true'] { color: var(--brand-dark); font-weight: 500; background: var(--bg-chip); }
+.p09-combo__opt[aria-selected='true'].is-hi { background: var(--bg-field); color: var(--brand-dark); }
+
+.p09-combo__empty {
+  padding: 10px;
+  font-size: var(--fs-12);
+  color: var(--text-faint);
+  text-align: center;
+  white-space: nowrap;
 }
 
 /* 二级弹窗（新建字典项）：字段纵向 10px，单位 / 分组两列 */

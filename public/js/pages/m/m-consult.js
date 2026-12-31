@@ -19,6 +19,7 @@ import { ai as aiApi, members as membersApi } from '../../api.js';
 import { consultStream, chats } from '../../ai.js';
 import { toastError, toastWarn, toastOk } from '../../components/toast.js';
 import { openModal, confirmModal } from '../../components/modal.js';
+import { renderMarkdown } from '../../markdown.js';
 import { date } from '../../format.js';
 
 const DASH = '—';
@@ -154,6 +155,8 @@ export async function render(ctx) {
 
     let acc = '';
     let started = false;
+    let rafId = 0;
+    const flushMd = () => { rafId = 0; if (aiBubble) setBubbleMarkdown(aiBubble, acc); };
     const aiBubble = msgBox ? el('div', { class: 'mc-bubble mc-bubble--ai', text: '正在思考…' }) : null;
     if (aiBubble && msgBox) {
       msgBox.appendChild(el('div', { class: 'mc-msg mc-msg--ai' }, [
@@ -175,12 +178,14 @@ export async function render(ctx) {
           onDelta: (t) => {
             started = true;
             acc += t;
-            if (aiBubble) aiBubble.textContent = acc;
+            if (aiBubble && !rafId) rafId = requestAnimationFrame(flushMd); // rAF 节流重绘 markdown
           },
           onError: () => {},
         },
       );
-      if (!started && res && res.text) { acc = res.text; if (aiBubble) aiBubble.textContent = acc; }
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      if (!started && res && res.text) acc = res.text;
+      if (acc && aiBubble) setBubbleMarkdown(aiBubble, acc); // 终绘一次
       state.sending = false;
       if (!acc) {
         state.messages = [...state.messages, { role: 'assistant', content: '（本轮未返回内容）', error: true }];
@@ -191,6 +196,7 @@ export async function render(ctx) {
       if (state.chatId != null) await loadChat(state.chatId);
       paint();
     } catch (e) {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       state.sending = false;
       const msg = (e && e.message) || 'AI 服务暂时不可用';
       state.error = msg;
@@ -290,16 +296,30 @@ export async function render(ctx) {
     return `范围：${memberName} · ${scope}`;
   }
 
+  /** AI 气泡内容 → Markdown（零 innerHTML，见 markdown.js）；错误气泡保持纯文本 */
+  function setBubbleMarkdown(bubble, text) {
+    bubble.classList.add('mc-bubble--md');
+    bubble.textContent = '';
+    bubble.appendChild(renderMarkdown(String(text || '')));
+  }
+
+  function aiBubbleNode(text, isError) {
+    const bubble = el('div', { class: `mc-bubble mc-bubble--ai${isError ? ' is-error' : ''}` });
+    if (isError) bubble.textContent = String(text || '');
+    else setBubbleMarkdown(bubble, text);
+    return el('div', { class: 'mc-msg mc-msg--ai' }, [
+      el('span', { class: 'mc-av', 'aria-hidden': 'true', text: 'AI' }),
+      bubble,
+    ]);
+  }
+
   function messageNode(m) {
     if (m.role === 'user') {
       return el('div', { class: 'mc-msg mc-msg--user' }, [
         el('div', { class: 'mc-bubble mc-bubble--user', text: String(m.content || '') }),
       ]);
     }
-    return el('div', { class: 'mc-msg mc-msg--ai' }, [
-      el('span', { class: 'mc-av', 'aria-hidden': 'true', text: 'AI' }),
-      el('div', { class: `mc-bubble mc-bubble--ai${m.error ? ' is-error' : ''}`, text: String(m.content || '') }),
-    ]);
+    return aiBubbleNode(m.content, !!m.error);
   }
 
   function paint() {
@@ -344,7 +364,8 @@ export async function render(ctx) {
     });
     inputEl.value = state.input || '';
     inputEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); send(); }
+      // Enter 发送；IME 组词中的 Enter 不发送（isComposing / keyCode 229 防误发）
+      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); }
     });
     root.appendChild(el('div', { class: 'mc-composer' }, [inputEl]));
 
