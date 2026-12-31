@@ -230,3 +230,28 @@
 .mp-form { display: flex; flex-direction: column; gap: 10px; }
 .mp-form__row { display: flex; gap: 10px; }
 .mp-form__row > * { flex: 1 1 0; min-width: 0; }
+
+/* 录入/编辑弹窗：附件行（暂存 File → 保存时上传） */
+.mp-form-attach { position: relative; display: flex; align-items: center; gap: 6px; margin-top: 4px; min-height: 28px; }
+.mp-form-attach__name {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: var(--fs-11);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mp-form-attach__name.is-empty { color: var(--text-faint); }
+.mp-form-attach__del { color: var(--danger); }
+/* 隐藏原生 file input（参考 m-capture：opacity 0 不占位） */
+.mp-form-file {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}

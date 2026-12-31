@@ -7,7 +7,12 @@
  * 数据：GET /api/auth/me + members + records?limit=1000 + files + policies + indicators + ai/config + settings。
  *   （auth/me 已由 store.loadMe 缓存，这里用 ctx.user / store.getUser()，不重复请求。）
  * 角色：AI 配置读 / 写、测试连接均 manage_ai_indicators（仅 owner/admin）。非授权角色不发 ai/config 请求
- *   （同桌面 p17 口径），且弹窗内「测试连接 / 保存密钥 / 清除」全部 disabled（可见禁用态），不出现点了吃 403。
+ *   （同桌面 p17 口径），且弹窗内「测试连接 / 保存配置 / 保存密钥 / 清除」+ 四个配置输入框全部 disabled
+ *   （可见禁用态），不出现点了吃 403。
+ * AI 弹窗可编辑：接口地址 + 识别（视觉）/ 抽取（文本）/ 问诊（文本）三个模型 + 密钥。
+ *   后端 PUT /api/ai/config 的 SETTING_FIELDS（src/routes/ai.js:45）支持这四个字段，空串 = 删除该键；
+ *   provider 无内置默认模型（src/ai/provider.js:31），哪个用途没填就会在真正调用时 400。
+ *   历史 bug：此处曾用 `c.extract_model || c.transcribe_model` 只读展示，掩盖「抽取模型未配置」→ 识别必失败。
  */
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
@@ -18,7 +23,7 @@ import {
 } from '../../api.js';
 import store from '../../store.js';
 import { openModal } from '../../components/modal.js';
-import { toastOk, toastError } from '../../components/toast.js';
+import { toastOk, toastWarn, toastError } from '../../components/toast.js';
 import { bytes, date } from '../../format.js';
 
 const DASH = '—';
@@ -110,6 +115,35 @@ export async function render(ctx) {
     ]);
     const msg = el('div', { class: 'ms-kv__v', text: '' });
     const testBtn = el('button', { class: 'fh-btn fh-btn--ghost', type: 'button', text: '测试连接' });
+
+    /**
+     * 端点 + 三个用途模型：可编辑输入区（同桌面 p17 fields，空串提交 = 删除该配置）。
+     * 模型一律逐用途填写，不做跨用途兜底（provider 无内置默认模型）。
+     */
+    const cfgFields = [
+      { k: 'base', label: '接口地址', ph: 'http://host:port/v1' },
+      { k: 'transcribe_model', label: '识别模型（视觉）', ph: '如 flash' },
+      { k: 'extract_model', label: '抽取模型（文本）', ph: '如 flash' },
+      { k: 'consult_model', label: '问诊模型（文本）', ph: '如 flash' },
+    ].map((f) => {
+      const input = el('input', {
+        class: 'fh-input fh-input--sm', type: 'text', name: `ai_${f.k}`,
+        value: String(c[f.k] || ''), placeholder: f.ph, autocomplete: 'off',
+      });
+      return { ...f, input };
+    });
+    /** 打开弹窗时的原值（四个都未变更则不发 PUT） */
+    const cfgOrig = {};
+    cfgFields.forEach((f) => { cfgOrig[f.k] = String(c[f.k] || '').trim(); });
+    const saveCfgBtn = el('button', { class: 'fh-btn fh-btn--primary fh-btn--sm', type: 'button', text: '保存配置' });
+    const cfgBox = el('div', { class: 'ms-key ms-key--cfg' }, [
+      ...cfgFields.map((f) => el('label', { class: 'fh-field' }, [
+        el('span', { class: 'fh-label', text: f.label }),
+        f.input,
+      ])),
+      el('div', { class: 'ms-key__btns' }, [saveCfgBtn]),
+    ]);
+
     /**
      * 非 owner/admin（canViewAiConfig=false，同桌面 p17 canManageIndicators）：
      * POST /api/ai/test、PUT /api/ai/config 均为 manage_ai_indicators（src/routes/ai.js:513/467）→ 必 403。
@@ -124,15 +158,16 @@ export async function render(ctx) {
         clearKeyBtn.disabled = true;
         clearKeyBtn.title = '仅 owner / admin 可修改 AI 配置';
       }
+      cfgFields.forEach((f) => { f.input.disabled = true; });
+      saveCfgBtn.disabled = true;
+      saveCfgBtn.title = '仅 owner / admin 可修改 AI 配置';
       testBtn.disabled = true;
       testBtn.title = '仅 owner / admin 可测试 AI 连通性';
-      msg.textContent = '当前角色只读：仅 owner / admin 可测试连接 / 修改密钥';
+      msg.textContent = '当前角色只读：仅 owner / admin 可测试连接 / 修改 AI 配置与密钥';
     }
     const body = el('div', { class: 'ms-about' }, [
       el('div', { class: 'ms-kv' }, [el('span', { class: 'ms-kv__k', text: '状态' }), statusVal]),
-      row('接口地址', c.base || ''),
-      row('抽取模型', c.extract_model || c.transcribe_model || ''),
-      row('问诊模型', c.consult_model || ''),
+      cfgBox,
       keyBox,
       row('脱敏发送', c.desensitize ? '开启' : '关闭'),
       row('发送页图', c.send_images || c.ai_send_images ? '开启' : '关闭'),
@@ -140,6 +175,39 @@ export async function render(ctx) {
       el('div', { class: 'ms-about__foot' }, [testBtn]),
     ]);
     const modal = openModal({ title: 'AI 服务配置', body, width: 340 });
+
+    /* 端点 + 模型：PUT /api/ai/config {base, transcribe_model, extract_model, consult_model}
+       （四个都传，空串 = 清除该项；后端 base 非 http(s) → 400「base 需为 http(s) 地址」直接展示） */
+    let cfgBusy = false;
+    saveCfgBtn.addEventListener('click', async () => {
+      if (cfgBusy || !canViewAiConfig) return; // 双保险：非授权输入区已禁用
+      const payload = {};
+      cfgFields.forEach((f) => { payload[f.k] = String(f.input.value || '').trim(); });
+      if (cfgFields.every((f) => payload[f.k] === cfgOrig[f.k])) return; // 无变更不发请求
+      cfgBusy = true;
+      saveCfgBtn.disabled = true;
+      cfgFields.forEach((f) => { f.input.disabled = true; });
+      try {
+        const r = await aiApi.updateConfig(payload);
+        if (r && typeof r === 'object') {
+          cfgFields.forEach((f) => {
+            const v = String(r[f.k] || '');
+            f.input.value = v;
+            cfgOrig[f.k] = v;
+          });
+          if (aiCfg) Object.assign(aiCfg, r);
+          if (typeof r.configured === 'boolean') statusVal.textContent = r.configured ? '已配置' : '未配置';
+        }
+        toastOk('AI 配置已保存');
+      } catch (e) {
+        console.warn('[m-settings] AI 配置保存失败：', e && e.message);
+        toastError((e && e.message) || '保存失败'); // 不静默、不关弹窗
+      } finally {
+        cfgBusy = false;
+        saveCfgBtn.disabled = false;
+        cfgFields.forEach((f) => { f.input.disabled = false; });
+      }
+    });
 
     /* 密钥：PUT /api/ai/config {key} 替换 / {clear_key} 清除；空值不发请求；非 owner/admin 双保险直接 return（按钮已禁用） */
     let keyBusy = false;
@@ -189,10 +257,13 @@ export async function render(ctx) {
       msg.textContent = '正在测试…';
       msg.style.color = 'var(--text-muted)';
       try {
-        await aiApi.test({});
+        const r = await aiApi.test({});
         msg.textContent = '连接成功';
         msg.style.color = 'var(--ok)';
-        toastOk('AI 服务连接成功');
+        // 连通 ≠ 三个用途都能用：缺失模型显式提示（防「测试成功但识别报未配置模型」）
+        const missing = (r && Array.isArray(r.missing_models)) ? r.missing_models : [];
+        if (missing.length) toastWarn(`连接正常，但尚未填写：${missing.join('、')}`);
+        else toastOk('AI 服务连接成功');
       } catch (e) {
         const m = (e && e.message) || '无法连接 AI 服务';
         msg.textContent = `连接失败：${m}`;

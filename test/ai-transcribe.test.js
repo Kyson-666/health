@@ -224,6 +224,56 @@ test('2 连通性：mock 成功返回 reply；401 / 非 JSON / 连接失败 → 
   provider.setTransport(null);
 });
 
+/* ------------------------------ 2b. 连通性暴露缺失模型 ------------------------------ */
+
+/**
+ * POST /api/ai/test 的 missing_models（防「测试连接成功但识别报未配置模型」）：
+ * 连通性只走 transcribe_model，抽取 / 问诊的模型没填不会让测试失败，只能靠该字段暴露。
+ * 全程 provider.setTransport 打桩，**不发真实网络请求**。
+ */
+test('2b 连通性 missing_models：配置齐全为 []；只配识别模型时含抽取 / 问诊两项中文名且 ok/reply 不变', async () => {
+  const t = makeTransport({ reply: 'OK' });
+  provider.setTransport(t);
+
+  // ① 三项齐全（test 1 已写入 transcribe / extract / consult）→ 空数组
+  const full = await owner.json('POST', '/api/ai/test', { body: {} });
+  assert.equal(full.status, 200, full.text);
+  assert.equal(full.data.ok, true);
+  assert.deepEqual(full.data.missing_models, [], '三项模型都配置时 missing_models 应为空');
+
+  // ② 清空抽取 / 问诊（PUT 空串 = 删除该键），只留识别模型
+  const cleared = await owner.json('PUT', '/api/ai/config', { body: { extract_model: '', consult_model: '' } });
+  assert.equal(cleared.status, 200, cleared.text);
+  assert.equal(cleared.data.extract_model, '');
+  assert.equal(cleared.data.consult_model, '');
+
+  const partial = await owner.json('POST', '/api/ai/test', { body: {} });
+  assert.equal(partial.status, 200, partial.text);
+  assert.equal(partial.data.ok, true, '缺失其他模型不得改变 ok 语义');
+  assert.equal(partial.data.reply, 'OK', '缺失其他模型不得改变 reply 语义');
+  assert.deepEqual(partial.data.missing_models, [provider.MODEL_LABELS.extract_model, provider.MODEL_LABELS.consult_model],
+    '只配识别模型时 missing_models 应含抽取 / 问诊两项中文名');
+  assert.deepEqual(partial.data.missing_models, ['抽取模型', '问诊模型']);
+  assert.ok(!partial.data.missing_models.includes(provider.MODEL_LABELS.transcribe_model),
+    '已配置的识别模型不得出现在 missing_models');
+
+  // ③ 测试连接仍只用 transcribe_model（逻辑未被改动）
+  assert.ok(t.calls.length >= 2, '打桩 transport 应记录到调用');
+  assert.deepEqual([...new Set(t.calls.map((c) => c.body.model))], ['ling-3.1-flash'], '测试连接只走识别模型');
+  assert.ok(!partial.text.includes(DUMMY_KEY), '响应不得包含 Key 明文');
+
+  // ④ 还原 test 1 的配置，避免影响后续用例
+  const restore = await owner.json('PUT', '/api/ai/config', {
+    body: { extract_model: 'GLM-5.3-Flash', consult_model: 'GLM-5.3-Flash' },
+  });
+  assert.equal(restore.status, 200, restore.text);
+  assert.deepEqual([restore.data.extract_model, restore.data.consult_model], ['GLM-5.3-Flash', 'GLM-5.3-Flash']);
+  const afterRestore = await owner.json('POST', '/api/ai/test', { body: {} });
+  assert.deepEqual(afterRestore.data.missing_models, [], '还原后 missing_models 应回到空数组');
+
+  provider.setTransport(null);
+});
+
 /* ------------------------------ 3. 创建任务 ------------------------------ */
 
 test('3 创建任务：owner 成功；member 有写权限成功；viewer 403；无授权 404；文件不属于该成员 400/404；空 file_ids 400', async () => {

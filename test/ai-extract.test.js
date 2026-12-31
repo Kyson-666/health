@@ -984,6 +984,272 @@ test('11d 问诊会话强绑定来源病历 record_id：落库 + 列表/详情�
   provider.setTransport(null);
 });
 
+/* ---------------- 11e~11h 问诊上下文并集（record_id ∪ record_ids） ---------------- */
+
+/** 上下文里某份病历出现次数（用 `【病历 #id】[` 前缀，避免 #1 命中 #12） */
+function ctxRecordHits(text, recordId) {
+  return text.split(`【病历 #${recordId}】[`).length - 1;
+}
+
+test('11e 问诊上下文并集①：只带 record_id 发起也必须带该病历全文，record_ids 落库不膨胀（构造数据）', async () => {
+  // 构造数据：新成员 + 一条 findings 含唯一可识别串的病历
+  const m = (await createMember(owner, { name: '并集甲' })).data;
+  const rec = (await createRecord(owner, m.id, {
+    title: '超声报告（并集①）',
+    findings: '甲状腺左叶结节 TEST-FINDING-超声-26x9mm，边界清，未见血流',
+  })).data;
+
+  const t = makeTransport({ reply: '已结合报告全文回答。' });
+  provider.setTransport(t);
+
+  // 从病历页发起：只传 record_id，不传 record_ids
+  const r1 = await owner.json('POST', '/api/ai/consult', {
+    body: { member_id: m.id, record_id: rec.id, message: '这份超声怎么看？' },
+  });
+  assert.equal(r1.status, 200, r1.text);
+  assert.equal(r1.data.record_id, rec.id, '响应应回传来源病历');
+
+  const sys = t.calls[0].body.messages.find((msg) => msg.role === 'system').content;
+  assert.ok(sys.includes(`【病历 #${rec.id}】[`), '上下文应含来源病历标题行');
+  assert.ok(sys.includes('TEST-FINDING-超声-26x9mm'), '上下文应含来源病历 findings 全文');
+  assert.ok(!sys.includes('本次会话未指定病历'), '有来源病历时不得再提示「未指定病历」');
+
+  // 存储语义不变：record_ids 仍为原始入参数组（空），不被并集改写
+  const chat = env.db.prepare('SELECT * FROM ai_chats WHERE id = ?').get(r1.data.chat_id);
+  assert.equal(chat.record_ids, '[]', 'ai_chats.record_ids 落库值不得膨胀');
+  assert.equal(chat.record_id, rec.id);
+
+  // 详情：chat.record_ids 回传原始存储值，records 数组含来源病历（前端上下文条可显示）
+  const detail = await owner.json('GET', `/api/ai/chats/${r1.data.chat_id}`);
+  assert.equal(detail.status, 200);
+  assert.deepEqual(detail.data.chat.record_ids, [], '响应 chat.record_ids 仍为原始存储值');
+  assert.equal(detail.data.chat.record_id, rec.id);
+  assert.deepEqual(detail.data.records.map((x) => x.id), [rec.id], 'records 应含来源病历');
+
+  // 病历删除 → 并集里自然消失，无异常（ON DELETE SET NULL + 失效 id 忽略）
+  const delRec = await owner.json('DELETE', `/api/records/${rec.id}`);
+  assert.equal(delRec.status, 200, delRec.text);
+  const r2 = await owner.json('POST', '/api/ai/consult', { body: { chat_id: r1.data.chat_id, message: '报告删了还问一次' } });
+  assert.equal(r2.status, 200, r2.text);
+  const sysDel = t.calls[1].body.messages.find((msg) => msg.role === 'system').content;
+  assert.ok(!sysDel.includes(`【病历 #${rec.id}】[`), '已删除病历不应再进入上下文');
+  assert.ok(sysDel.includes('本次会话未指定病历'), '来源病历删除后回到「未指定病历」口径');
+  provider.setTransport(null);
+});
+
+test('11f 问诊上下文并集②：续聊（chat_id）仍带来源病历全文（构造数据）', async () => {
+  // 构造数据：新成员 + 唯一 findings 串病历
+  const m = (await createMember(owner, { name: '并集乙' })).data;
+  const rec = (await createRecord(owner, m.id, {
+    title: '超声报告（并集②）',
+    findings: '颈动脉斑块 TEST-FINDING-续聊-7x3mm',
+  })).data;
+
+  const t = makeTransport({ reply: '好的。' });
+  provider.setTransport(t);
+
+  const first = await owner.json('POST', '/api/ai/consult', {
+    body: { member_id: m.id, record_id: rec.id, message: '第一问' },
+  });
+  assert.equal(first.status, 200, first.text);
+
+  // 续聊只带 chat_id，不带 member_id / record_id / record_ids
+  const again = await owner.json('POST', '/api/ai/consult', {
+    body: { chat_id: first.data.chat_id, message: '第二问：还需要复查什么？' },
+  });
+  assert.equal(again.status, 200, again.text);
+  assert.equal(again.data.chat_id, first.data.chat_id);
+
+  const sys2 = t.calls[1].body.messages.find((msg) => msg.role === 'system').content;
+  assert.ok(sys2.includes(`【病历 #${rec.id}】[`), '续聊上下文应继续含来源病历');
+  assert.ok(sys2.includes('TEST-FINDING-续聊-7x3mm'), '续聊上下文应含来源病历 findings 全文');
+  assert.ok(!sys2.includes('本次会话未指定病历'));
+  assert.ok(t.calls[1].body.messages.some((msg) => msg.content.includes('第一问')), '历史应仍在上下文');
+  assert.equal(env.db.prepare('SELECT record_ids FROM ai_chats WHERE id = ?').get(first.data.chat_id).record_ids, '[]',
+    '续聊不得回写 record_ids');
+  provider.setTransport(null);
+});
+
+test('11g 问诊上下文并集③：record_id=A 且 record_ids=[A,B] → A 只出现一次、B 也在（构造数据）', async () => {
+  // 构造数据：两份病历，A 同时作为来源绑定与预选，B 只在 record_ids
+  const m = (await createMember(owner, { name: '并集丙' })).data;
+  const a = (await createRecord(owner, m.id, {
+    title: '去重病历 A', findings: 'A 内容 TEST-FINDING-去重-A',
+  })).data;
+  const b = (await createRecord(owner, m.id, {
+    title: '去重病历 B', findings: 'B 内容 TEST-FINDING-去重-B',
+  })).data;
+
+  const t = makeTransport({ reply: '两份都看了。' });
+  provider.setTransport(t);
+
+  const r = await owner.json('POST', '/api/ai/consult', {
+    body: { member_id: m.id, record_id: a.id, record_ids: [a.id, b.id], message: '两份对比一下' },
+  });
+  assert.equal(r.status, 200, r.text);
+
+  const sys = t.calls[0].body.messages.find((msg) => msg.role === 'system').content;
+  assert.equal(ctxRecordHits(sys, a.id), 1, 'A 在上下文中只应出现一次（并集去重）');
+  assert.equal(ctxRecordHits(sys, b.id), 1, 'B 应出现一次');
+  assert.ok(sys.includes('TEST-FINDING-去重-A') && sys.includes('TEST-FINDING-去重-B'), '两份病历全文都应在上下文');
+
+  // 落库与详情：record_ids 保持原始入参，records 含 A、B 且不重复
+  assert.equal(env.db.prepare('SELECT record_ids FROM ai_chats WHERE id = ?').get(r.data.chat_id).record_ids,
+    JSON.stringify([a.id, b.id]), 'record_ids 落库仍为入参数组');
+  const detail = await owner.json('GET', `/api/ai/chats/${r.data.chat_id}`);
+  assert.equal(detail.status, 200);
+  assert.deepEqual(detail.data.chat.record_ids, [a.id, b.id]);
+  const gotIds = detail.data.records.map((x) => x.id).sort((x, y) => x - y);
+  assert.deepEqual(gotIds, [a.id, b.id].sort((x, y) => x - y), 'records 应含 A、B');
+  assert.equal(new Set(detail.data.records.map((x) => x.id)).size, detail.data.records.length, 'records 不得重复');
+
+  // 补充：record_id 不在 record_ids 里（A 只作为来源绑定）→ 并集仍含两份，且 A 只出现一次
+  const r2 = await owner.json('POST', '/api/ai/consult', {
+    body: { member_id: m.id, record_id: a.id, record_ids: [b.id], message: '来源 A + 预选 B' },
+  });
+  assert.equal(r2.status, 200, r2.text);
+  const sys2 = t.calls[1].body.messages.find((msg) => msg.role === 'system').content;
+  assert.equal(ctxRecordHits(sys2, a.id), 1, '仅作为 record_id 的 A 应出现且只出现一次');
+  assert.equal(ctxRecordHits(sys2, b.id), 1, 'record_ids 里的 B 应出现一次');
+  const d2 = await owner.json('GET', `/api/ai/chats/${r2.data.chat_id}`);
+  assert.deepEqual(d2.data.chat.record_ids, [b.id], 'chat.record_ids 仍只回传原始存储值（不含 A）');
+  assert.deepEqual(d2.data.records.map((x) => x.id).sort((x, y) => x - y), [a.id, b.id].sort((x, y) => x - y),
+    'records 应为 A、B 并集且不重复');
+  provider.setTransport(null);
+});
+
+test('11h 问诊上下文并集④回归：只传 record_ids 行为不变 / 都不传仍提示未指定病历（构造数据）', async () => {
+  // 构造数据：一条唯一 findings 串病历
+  const m = (await createMember(owner, { name: '并集丁' })).data;
+  const rec = (await createRecord(owner, m.id, {
+    title: '回归病历', findings: '回归内容 TEST-FINDING-回归-只record_ids',
+  })).data;
+
+  const t = makeTransport({ reply: '收到。' });
+  provider.setTransport(t);
+
+  // ① 只传 record_ids（无 record_id）→ 与原来一致：含病历全文、详情 records 含该病历、record_id 为 null
+  const withIds = await owner.json('POST', '/api/ai/consult', {
+    body: { member_id: m.id, record_ids: [rec.id], message: '只预选' },
+  });
+  assert.equal(withIds.status, 200, withIds.text);
+  assert.equal(withIds.data.record_id, null, '未传 record_id 时仍为 null');
+  const sys1 = t.calls[0].body.messages.find((msg) => msg.role === 'system').content;
+  assert.ok(sys1.includes(`【病历 #${rec.id}】[`));
+  assert.ok(sys1.includes('TEST-FINDING-回归-只record_ids'));
+  assert.ok(!sys1.includes('本次会话未指定病历'));
+  const d1 = await owner.json('GET', `/api/ai/chats/${withIds.data.chat_id}`);
+  assert.deepEqual(d1.data.chat.record_ids, [rec.id]);
+  assert.deepEqual(d1.data.records.map((x) => x.id), [rec.id]);
+
+  // ② 都不传 → 保持「未指定病历」说明，records 为空
+  const none = await owner.json('POST', '/api/ai/consult', { body: { member_id: m.id, message: '什么都不带' } });
+  assert.equal(none.status, 200, none.text);
+  const sys2 = t.calls[1].body.messages.find((msg) => msg.role === 'system').content;
+  assert.ok(sys2.includes('本次会话未指定病历'), '两者都不传时应保留原提示');
+  assert.ok(!sys2.includes('【病历 #'), '无病历上下文不应出现病历块');
+  const d2 = await owner.json('GET', `/api/ai/chats/${none.data.chat_id}`);
+  assert.deepEqual(d2.data.chat.record_ids, []);
+  assert.equal(d2.data.chat.record_id, null);
+  assert.deepEqual(d2.data.records, []);
+  provider.setTransport(null);
+});
+
+test('11i 问诊记录列表按成员过滤：病历改挂他人后不再出现在本会话（构造数据）', async () => {
+  // 构造数据：两个成员 + 一条病历；先用 record_id 建会话，再把病历改挂到另一成员
+  const mA = (await createMember(owner, { name: '改挂甲' })).data;
+  const mB = (await createMember(owner, { name: '改挂乙' })).data;
+  const rec = (await createRecord(owner, mA.id, {
+    title: '将被改挂的病历', findings: '改挂前内容 TEST-FINDING-改挂-9x4mm',
+  })).data;
+
+  const t = makeTransport({ reply: '好的' });
+  provider.setTransport(t);
+
+  const r1 = await owner.json('POST', '/api/ai/consult', {
+    body: { member_id: mA.id, record_id: rec.id, message: '改挂前提问' },
+  });
+  assert.equal(r1.status, 200, r1.text);
+  const d1 = await owner.json('GET', `/api/ai/chats/${r1.data.chat_id}`);
+  assert.deepEqual(d1.data.records.map((x) => x.id), [rec.id], '改挂前 records 应含该病历');
+
+  // 借用既有生产口径「PUT /api/records/:id 可改归属成员」构造改挂状态（本用例不改动该接口语义）
+  const move = await owner.json('PUT', `/api/records/${rec.id}`, { body: { member_id: mB.id } });
+  assert.equal(move.status, 200, move.text);
+  assert.equal(env.db.prepare('SELECT member_id FROM records WHERE id = ?').get(rec.id).member_id, mB.id);
+
+  // 详情 records 与 buildContext 同口径（AND member_id）：改挂到别的成员后不再返回；存储值不清洗
+  const d2 = await owner.json('GET', `/api/ai/chats/${r1.data.chat_id}`);
+  assert.equal(d2.status, 200);
+  assert.deepEqual(d2.data.records, [], 'records 不得再含已改挂的病历');
+  assert.equal(d2.data.chat.record_id, rec.id, '存储的 record_id 不被后端改写');
+  assert.deepEqual(d2.data.chat.record_ids, [], 'record_ids 仍为原始存储值');
+
+  // 上下文同样按成员过滤：改挂后模型看不到该病历，回到「未指定病历」口径
+  const r2 = await owner.json('POST', '/api/ai/consult', { body: { chat_id: r1.data.chat_id, message: '改挂后续聊' } });
+  assert.equal(r2.status, 200, r2.text);
+  const sys = t.calls[1].body.messages.find((msg) => msg.role === 'system').content;
+  assert.ok(!sys.includes('TEST-FINDING-改挂-9x4mm'), '上下文不得含改挂给其它成员的病历');
+  assert.ok(!sys.includes(`【病历 #${rec.id}】[`));
+  assert.ok(sys.includes('本次会话未指定病历'));
+
+  // 会话列表保持现状：仍按存储值回传 record_id / record_ids
+  const list = await owner.json('GET', '/api/ai/chats');
+  const row = list.data.find((c) => c.id === r1.data.chat_id);
+  assert.ok(row);
+  assert.equal(row.record_id, rec.id);
+  assert.deepEqual(row.record_ids, []);
+  provider.setTransport(null);
+});
+
+test('11j 问诊上下文裁剪：来源绑定 record_id 永不被 MAX_CONSULT_RECORDS 裁掉（构造数据）', async () => {
+  const MAX = 20; // = src/routes/ai.js 的 MAX_CONSULT_RECORDS（未导出，按常量断言）
+  // 构造数据：同一成员 21 条病历；record_ids 取前 20 条，record_id 指向第 21 条（不在预选数组里）
+  const m = (await createMember(owner, { name: '裁剪戊' })).data;
+  const recs = [];
+  for (let i = 0; i <= MAX; i++) {
+    const r = await createRecord(owner, m.id, { title: `裁剪病历 ${i}`, findings: `内容 ${i} TEST-FINDING-裁剪-${i}` });
+    assert.equal(r.status, 201, r.text);
+    recs.push(r.data);
+  }
+  const preselected = recs.slice(0, MAX).map((r) => r.id);
+  const bound = recs[MAX];
+
+  const t = makeTransport({ reply: '好' });
+  provider.setTransport(t);
+  const r = await owner.json('POST', '/api/ai/consult', {
+    body: { member_id: m.id, record_id: bound.id, record_ids: preselected, message: '二十一份一起问' },
+  });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.data.context_truncated, false, '构造数据很短，不应触发 20000 字截断');
+
+  // 落库值不变：record_ids 仍是入参的 20 条（resolveConsultRecords 自身截断），不含来源病历
+  assert.deepEqual(
+    JSON.parse(env.db.prepare('SELECT record_ids FROM ai_chats WHERE id = ?').get(r.data.chat_id).record_ids),
+    preselected, 'record_ids 落库仍为入参数组');
+
+  const sys = t.calls[0].body.messages.find((msg) => msg.role === 'system').content;
+  const hits = (sys.match(/【病历 #\d+】\[/g) || []).length;
+  assert.ok(hits <= MAX, `上下文病历数应 ≤ ${MAX}，实际 ${hits}`);
+  assert.equal(hits, MAX, '应恰好用满 20 个名额');
+  assert.equal(ctxRecordHits(sys, bound.id), 1, '来源绑定病历必须留在上下文里');
+  assert.ok(sys.includes('TEST-FINDING-裁剪-20'), '来源绑定病历全文应在上下文');
+  // 被裁掉的是 record_ids 的末位，而不是来源绑定
+  assert.equal(ctxRecordHits(sys, preselected[MAX - 1]), 0, '预选数组末位应被裁掉');
+  assert.equal(ctxRecordHits(sys, preselected[0]), 1, '预选数组首位应保留');
+
+  // 详情 records 同口径：保来源、总量 ≤ MAX、不重复；chat.record_ids 仍为原始 20 条
+  const d = await owner.json('GET', `/api/ai/chats/${r.data.chat_id}`);
+  assert.equal(d.status, 200);
+  assert.ok(d.data.records.length <= MAX, `records 数量应 ≤ ${MAX}，实际 ${d.data.records.length}`);
+  assert.equal(d.data.records.length, MAX);
+  assert.ok(d.data.records.some((x) => x.id === bound.id), 'records 必须含来源病历');
+  assert.ok(!d.data.records.some((x) => x.id === preselected[MAX - 1]), 'records 同样裁掉预选末位');
+  assert.equal(new Set(d.data.records.map((x) => x.id)).size, d.data.records.length, 'records 不得重复');
+  assert.equal(d.data.chat.record_ids.length, MAX, 'chat.record_ids 仍为原始存储的 20 条');
+  provider.setTransport(null);
+});
+
 /* ------------------------------ 12/13. M2a 收紧 ------------------------------ */
 
 test('12 GET /api/ai/config 对 member / viewer → 403', async () => {
@@ -1241,13 +1507,13 @@ test('18 无内置默认模型：库内未配置即空串 + 调用 AI 接口 400
   provider.setTransport(null);
 });
 
-test('19 分用途超时：transcribe=180000 / extract=300000 / consult=180000；env 覆盖生效', async () => {
+test('19 分用途超时：transcribe=180000 / extract=600000 / consult=180000；env 覆盖生效', async () => {
   const config = require('../src/config');
   assert.equal(config.aiTimeoutFor('transcribe_model'), 180000);
-  assert.equal(config.aiTimeoutFor('extract_model'), 300000);
+  assert.equal(config.aiTimeoutFor('extract_model'), 600000);
   assert.equal(config.aiTimeoutFor('consult_model'), 180000);
   assert.equal(config.AI_TIMEOUT_TRANSCRIBE, 180000);
-  assert.equal(config.AI_TIMEOUT_EXTRACT, 300000);
+  assert.equal(config.AI_TIMEOUT_EXTRACT, 600000);
   assert.equal(config.AI_TIMEOUT_CONSULT, 180000);
 
   // mock 记录实际传入的 timeoutMs
@@ -1256,7 +1522,7 @@ test('19 分用途超时：transcribe=180000 / extract=300000 / consult=180000�
   provider.setTransport(tExtract);
   const ex = await owner.json('POST', `/api/ai/jobs/${jobId}/extract`, { body: {} });
   assert.equal(ex.status, 200, ex.text);
-  assert.equal(tExtract.calls[0].timeoutMs, 300000, '抽取应使用 300s 超时');
+  assert.equal(tExtract.calls[0].timeoutMs, 600000, '抽取应使用 600s 超时');
 
   const up = await uploadFile(owner, {
     member_id: member.id, name: '超时转录.png', content: pngBytes(), contentType: 'image/png', page_count: 1,
@@ -1441,30 +1707,140 @@ test('22 重试默认：1 次、退避 2000ms（实测等待）；4xx 不重试'
   assert.equal(calls2, 1, '非 JSON 响应不应重试');
 });
 
-test('23 transcript 超 30000 字 → 提示词截断 + draft.truncated=true + 原始字数（span 校验仍用完整文本）', async () => {
-  const longText = `${REPORT_TEXT}\n${'补充说明：指标结果正常。'.repeat(3000)}\n尾部标记TAILMARKER`;
-  assert.ok(longText.length > extract.MAX_TRANSCRIPT_CHARS);
-  assert.equal(extract.MAX_TRANSCRIPT_CHARS, 30000);
+/* ---------------- 23. 大报告：按页分片抽取 + 合并（构造数据） ---------------- */
 
-  const { jobId } = await makeJobWithTranscript(owner, { name: '超长转录.pdf', text: longText });
-  const t = makeTransport({ reply: extractReply() });
+/** 构造数据：一页约 len 字的体检明细（表格行在最前，填充文字无数字，便于按页定位 span） */
+function bigPageText(page, len = 6000) {
+  const head = [
+    `第 ${page} 页 年度健康体检明细`,
+    '| 项目 | 结果 | 单位 | 参考区间 |',
+    '| --- | --- | --- | --- |',
+    `| 尿酸 UA | ${400 + page} | umol/L | 208-428 |`,
+    `| 血糖 GLU | ${5 + page}.${page} | mmol/L | 3.9-6.1 |`,
+  ].join('\n');
+  const filler = '本页其余为常规检验项目描述，结果见报告单正文，结论以医师意见为准。';
+  let text = head;
+  while (text.length < len) text += `\n${filler}`;
+  return text.slice(0, len);
+}
+
+/** 从抽取请求的 body 里取出本片携带的页码（提示词里的 `--- 第 N 页 ---` 分节标记） */
+function pagesInBody(body) {
+  const msgs = (body && body.messages) || [];
+  const user = String(msgs[msgs.length - 1] && msgs[msgs.length - 1].content || '');
+  return [...user.matchAll(/--- 第 (\d+) 页 ---/g)].map((m) => Number(m[1]));
+}
+
+/**
+ * 构造数据：分片打桩回复——按本片请求里出现的页码，每页返回 2 条能定位 span 的条目；
+ * 标题/医院/费用只在第一片非空，findings 在第 1、3 片故意给同一段文本（验证去重）。
+ */
+function chunkReplyFor(nums, { emptyTitle = true } = {}) {
+  const first = nums[0];
+  const items = [];
+  for (const p of nums) {
+    items.push({ raw_name: '尿酸 UA', value: String(400 + p), unit: 'umol/L', ref: '208-428', flag: '↑', page: p, span: String(400 + p), confidence: 0.9 });
+    items.push({ raw_name: '血糖 GLU', value: `${5 + p}.${p}`, unit: 'mmol/L', ref: '3.9-6.1', flag: 'normal', page: p, span: `${5 + p}.${p}`, confidence: 0.9 });
+  }
+  return JSON.stringify({
+    title: first === 1 ? '年度健康体检（分片合并）' : (emptyTitle ? '' : '同一片标题'),
+    category: first === 1 ? '体检报告' : '',
+    member_name: '',
+    visit_date: first === 1 ? '2026-12-20' : '',
+    hospital: first === 1 ? '协和医院' : '',
+    department: '',
+    doctor: '',
+    exam_item: '',
+    next_visit_date: '',
+    chief_complaint: first === 1 ? '体检复查' : '',
+    findings: first === 3 ? 'FINDING-DIFF 中间片所见' : 'FINDING-SAME 首片与末片所见',
+    diagnosis: first === 3 ? '尿酸偏高，建议复查' : '',
+    treatment: first === 3 ? '低嘌呤饮食，两周后复查' : '',
+    notes: '',
+    abnormal_summary: first === 1 ? '尿酸高于参考区间' : '',
+    items,
+    cost: first === 1 ? { total: 300, insurance: 100, self: 200 } : null,
+  });
+}
+
+/** 构造数据：6 页 × 6000 字 = 36000 字（> 30000 → 触发分片路径；36000 / 12000 → 恰好 3 片） */
+function makeSixPages() {
+  return [1, 2, 3, 4, 5, 6].map((n) => ({ page: n, text: bigPageText(n, 6000) }));
+}
+
+/** 构造数据：把多页 transcript 直接写入任务（避免真造 6 页 PDF；页内容仍是纯文本） */
+function setJobTranscript(jobId, fileId, pages) {
+  const entries = pages.map((p) => ({ file_id: fileId, page: p.page, source: 'vision', text: p.text }));
+  env.db.prepare("UPDATE ai_jobs SET transcript = ?, stage = 'transcribe', status = 'running' WHERE id = ?")
+    .run(JSON.stringify(entries), jobId);
+}
+
+test('23 transcript 超 30000 字 → 按页分片多次抽取再合并：不丢后面页、truncated=false（构造数据）', async () => {
+  assert.equal(extract.MAX_TRANSCRIPT_CHARS, 30000);
+  assert.equal(extract.EXTRACT_CHUNK_CHARS, 12000);
+  assert.equal(extract.EXTRACT_CHUNK_CONCURRENCY, 2);
+
+  const pages = makeSixPages();
+  const total = pages.reduce((s, p) => s + p.text.length, 0);
+  assert.equal(total, 36000);
+  assert.ok(total > extract.MAX_TRANSCRIPT_CHARS, '用例前提：必须超过单次路径上限才会分片');
+
+  const { jobId, fileId } = await makeJobWithTranscript(owner, { name: '超长体检报告.pdf' });
+  setJobTranscript(jobId, fileId, pages);
+
+  const t = makeTransport({ reply: (req) => chunkReplyFor(pagesInBody(JSON.parse(req.body))), delayMs: 20 });
   provider.setTransport(t);
   const ex = await owner.json('POST', `/api/ai/jobs/${jobId}/extract`, { body: {} });
   assert.equal(ex.status, 200, ex.text);
-  assert.equal(ex.data.draft.truncated, true);
-  assert.ok(ex.data.draft.original_chars > 30000, `原始字数应 > 30000，实际 ${ex.data.draft.original_chars}`);
-  assert.ok(ex.data.draft.prompt_chars <= 30000);
+  const draft = ex.data.draft;
 
-  const sent = t.calls[0].body.messages[1].content;
-  assert.ok(sent.includes('尿酸 UA'), '开头内容应保留');
-  assert.ok(!sent.includes('TAILMARKER'), '超出上限的尾部应被截断');
+  // ① 调用次数：36000 字按 12000 字/片 → 3 次（不再是一次性发 30000 字）
+  assert.ok(t.calls.length >= 3, `大报告应分片多次调用，实际 ${t.calls.length} 次`);
+  assert.equal(t.calls.length, 3, '6 页 × 6000 字应切成 3 片');
+  // ② 并发受 EXTRACT_CHUNK_CONCURRENCY 约束（且确实并行）
+  assert.ok(t.peak() >= 2, `分片应并行执行，实测峰值 ${t.peak()}`);
+  assert.ok(t.peak() <= extract.EXTRACT_CHUNK_CONCURRENCY, `并发不得超过 ${extract.EXTRACT_CHUNK_CONCURRENCY}`);
 
-  // span 校验用完整转录文本，不受提示词截断影响
-  const ua = ex.data.draft.items.find((it) => it.raw_name === '尿酸 UA');
-  assert.equal(ua.span_ok, true);
+  // ③ 每片发送的 transcript 字数 ≤ 分片上限；每页恰好被发送一次（不重复、不丢弃）
+  const covered = [];
+  for (const c of t.calls) {
+    const nums = pagesInBody(c.body);
+    assert.ok(nums.length >= 1 && nums.length <= 2, `每片最多 2 页，实际 ${nums.length} 页`);
+    assert.ok(nums.length * 6000 <= extract.EXTRACT_CHUNK_CHARS, '每片 transcript 字数不得超过片上限');
+    const user = c.body.messages[c.body.messages.length - 1].content;
+    assert.ok(user.includes('尿酸 UA'), '每片都应带上该页正文');
+    covered.push(...nums);
+  }
+  covered.sort((a, b) => a - b);
+  assert.deepEqual(covered, [1, 2, 3, 4, 5, 6], '全部页各出现一次（后面的页不再被截断丢弃）');
+
+  // ④ 合并后的草稿：items = 各片之和，truncated 不再是 true
+  assert.equal(draft.items.length, 12, '6 页 × 2 条 = 12 条（含第 5、6 页）');
+  assert.equal(draft.truncated, false, '分片覆盖全部页 → 不再提示「内容过长」');
+  assert.equal(draft.original_chars, total);
+  assert.ok(draft.original_chars > 30000, `original_chars 应 > 30000，实际 ${draft.original_chars}`);
+  assert.equal(draft.prompt_chars, total, 'prompt_chars = 各片实际发送字数之和（覆盖全部页）');
+  assert.deepEqual(draft.pages, [1, 2, 3, 4, 5, 6]);
+
+  // ⑤ 标量字段取第一个非空片
+  assert.equal(draft.record.title, '年度健康体检（分片合并）');
+  assert.equal(draft.record.category, '体检报告');
+  assert.equal(draft.record.visit_date, '2026-12-20');
+  assert.equal(draft.record.hospital, '协和医院');
+  assert.equal(draft.cost.amount_total, 300, 'cost 取第一个非空片');
+
+  // ⑥ 文本字段按片顺序拼接 + 完全相同字符串去重（第 1、3 片 findings 相同）
+  assert.equal(draft.record.findings, 'FINDING-SAME 首片与末片所见\nFINDING-DIFF 中间片所见');
+  assert.equal((draft.record.findings.match(/FINDING-SAME/g) || []).length, 1, '相同文本只保留一次');
+  assert.equal(draft.record.diagnosis, '尿酸偏高，建议复查');
+
+  // ⑦ 归一/span 校验仍用完整页列表：最后一页的条目也能定位
+  const last = draft.items.filter((it) => it.page === 6);
+  assert.equal(last.length, 2, '第 6 页条目应存在');
+  assert.ok(last.every((it) => it.span_ok === true), '末尾页条目 span 应可定位（未被截断）');
   provider.setTransport(null);
 
-  // 纯函数
+  // ⑧ truncatePages 仍保留（单次路径 + 单页兜底），行为不变
   const trimmed = extract.truncatePages([{ page: 1, text: 'a'.repeat(20000) }, { page: 2, text: 'b'.repeat(20000) }]);
   assert.equal(trimmed.truncated, true);
   assert.equal(trimmed.original_chars, 40000);
@@ -1475,6 +1851,216 @@ test('23 transcript 超 30000 字 → 提示词截断 + draft.truncated=true + �
   assert.equal(noTrim.truncated, false);
   assert.equal(noTrim.original_chars, 3);
 });
+
+test('23b planChunks：按页装箱 ≤ 片上限、单页超限独占一片不截断、单页 >30000 才截断、空输入安全（构造数据）', () => {
+  assert.equal(extract.EXTRACT_CHUNK_CHARS, 12000);
+  assert.equal(extract.EXTRACT_CHUNK_CONCURRENCY, 2);
+  assert.equal(extract.MAX_TRANSCRIPT_CHARS, 30000);
+
+  // 4 页 × 5000 字 → 每片 ≤12000、页顺序保持、不跨片重复
+  const four = [1, 2, 3, 4].map((n) => ({ page: n, text: '甲'.repeat(5000) }));
+  const r = extract.planChunks(four);
+  assert.equal(r.original_chars, 20000);
+  assert.equal(r.prompt_chars, 20000);
+  assert.equal(r.truncated, false);
+  assert.ok(r.chunks.length >= 2, `20000 字应切成多片，实际 ${r.chunks.length} 片`);
+  for (const ch of r.chunks) {
+    assert.ok(ch.length > 0, '不得产生空片');
+    assert.ok(ch.reduce((s, p) => s + p.text.length, 0) <= extract.EXTRACT_CHUNK_CHARS, '每片字数不得超上限');
+  }
+  assert.deepEqual(r.chunks.flat().map((p) => p.page), [1, 2, 3, 4], '页不跨片重复、顺序不变');
+
+  // 单页 15000 字（> 片上限、< 30000）→ 独占一片且不截断
+  const mid = extract.planChunks([{ page: 1, text: '乙'.repeat(15000) }]);
+  assert.equal(mid.chunks.length, 1);
+  assert.equal(mid.chunks[0].length, 1);
+  assert.equal(mid.chunks[0][0].text.length, 15000, '单页超分片上限应独占一片、原样发送');
+  assert.equal(mid.truncated, false);
+  assert.equal(mid.prompt_chars, 15000);
+
+  // 单页 35000 字（> 30000）→ 截断到 30000 且 truncated:true
+  const huge = extract.planChunks([{ page: 1, text: '丙'.repeat(35000) }, { page: 2, text: '丁'.repeat(100) }]);
+  assert.equal(huge.truncated, true);
+  assert.equal(huge.chunks.length, 2, '超大单页独占一片，后续页另起一片');
+  assert.equal(huge.chunks[0][0].text.length, 30000);
+  assert.equal(huge.original_chars, 35100);
+  assert.equal(huge.prompt_chars, 30100);
+
+  // 大小页混排：小页先成一片，超上限的大页另起一片
+  const mixed = extract.planChunks([
+    { page: 1, text: 'a'.repeat(8000) },
+    { page: 2, text: 'b'.repeat(15000) },
+    { page: 3, text: 'c'.repeat(3000) },
+  ]);
+  assert.deepEqual(mixed.chunks.map((ch) => ch.map((p) => p.page)), [[1], [2], [3]]);
+  assert.equal(mixed.truncated, false);
+
+  // 空数组 / null / 空页 / 缺字段 安全
+  assert.deepEqual(extract.planChunks([]), { chunks: [], truncated: false, original_chars: 0, prompt_chars: 0 });
+  assert.deepEqual(extract.planChunks(null).chunks, []);
+  assert.deepEqual(extract.planChunks(undefined).chunks, []);
+  assert.deepEqual(extract.planChunks([{ page: 1, text: '' }, { page: 2, text: '   ' }]).chunks, [], '空白页不得产生空片');
+  assert.deepEqual(extract.planChunks([{}, { page: 3, text: '戊' }]).chunks, [[{ page: 3, text: '戊' }]]);
+
+  // 自定义片上限 + 非法值回落默认
+  assert.equal(extract.planChunks(four, 5000).chunks.length, 4);
+  assert.equal(extract.planChunks(four, 0).chunks.length, 2);
+});
+
+test('23c mergeChunks：标量取第一个非空、文本按序拼接去重、items 全并、cost 第一个非空、丢弃顶层 error（构造数据）', () => {
+  const merged = extract.mergeChunks([
+    { title: '', category: '体检报告', member_name: '', visit_date: '2026-12-20', findings: 'F1', diagnosis: '', notes: 'N1', items: [{ raw_name: 'A', value: '1', page: 1 }], cost: null },
+    { error: '本页为封面页', title: '第二片标题', findings: 'F1', notes: 'N2', items: [{ raw_name: 'B', value: '2', page: 2 }], cost: { total: 10, insurance: 6, self: 4 } },
+    { title: '第三片标题', findings: 'F2', abnormal_summary: '异常项汇总', items: [], cost: { total: 99 } },
+  ]);
+  assert.equal(merged.title, '第二片标题', '标量字段取第一个非空值');
+  assert.equal(merged.category, '体检报告');
+  assert.equal(merged.visit_date, '2026-12-20');
+  assert.equal(merged.member_name, '', '全部为空 → 空串');
+  assert.equal(merged.findings, 'F1\nF2', '相同字符串去重 + 按片顺序 \\n 连接');
+  assert.equal(merged.notes, 'N1\nN2');
+  assert.equal(merged.abnormal_summary, '异常项汇总');
+  assert.equal(merged.diagnosis, '');
+  assert.deepEqual(merged.items.map((i) => i.raw_name), ['A', 'B'], 'items 按片顺序全部拼接');
+  assert.deepEqual(merged.cost, { total: 10, insurance: 6, self: 4 }, 'cost 取第一个非空');
+  assert.equal(merged.error, undefined, '顶层 error 不得带入合并结果');
+  assert.equal(Object.prototype.hasOwnProperty.call(merged, 'error'), false);
+
+  // 空输入安全
+  assert.deepEqual(extract.mergeChunks([]).items, []);
+  assert.equal(extract.mergeChunks([]).cost, null);
+  assert.equal(extract.mergeChunks([]).title, '');
+  assert.equal(extract.mergeChunks(null).title, '');
+});
+
+test('23d 小报告回归：总字数 ≤30000 仍只调用抽取模型 1 次、truncated=false（构造数据）', async () => {
+  const dictionary = extract.loadDictionary(env.db);
+  const reply = JSON.stringify({
+    title: '单次小报告',
+    category: '检查报告',
+    visit_date: '2026-12-20',
+    findings: '尿酸偏高',
+    items: [{ raw_name: '尿酸 UA', value: '458', unit: 'umol/L', ref: '208-428', flag: '↑', page: 1, span: '458', confidence: 0.9 }],
+    cost: null,
+  });
+
+  const pages = [
+    { page: 1, text: '检验报告单第一页\n| 尿酸 UA | 458 | umol/L | 208-428 |'.padEnd(1000, '基') },
+    { page: 2, text: '检验报告单第二页\n| 血糖 GLU | 5.4 | mmol/L | 3.9-6.1 |'.padEnd(1000, '线') },
+  ];
+  const t = makeTransport({ reply });
+  const out = await extract.extractAndNormalize({ db: env.db, pages, dictionary, transport: t });
+  assert.equal(t.calls.length, 1, '小报告必须仍是单次调用（分片改造不得影响此路径）');
+  assert.equal(out.truncated, false);
+  assert.equal(out.original_chars, 2000);
+  assert.equal(out.prompt_chars, 2000);
+  assert.equal(out.record.title, '单次小报告');
+  assert.equal(out.items.length, 1);
+  assert.equal(out.items[0].span_ok, true);
+  assert.equal(out.cost, null);
+
+  // 边界：总字数恰好 = 30000 → 仍单次；30001 → 分片
+  const edge = [{ page: 1, text: '甲'.repeat(extract.MAX_TRANSCRIPT_CHARS) }];
+  const tEdge = makeTransport({ reply });
+  await extract.extractAndNormalize({ db: env.db, pages: edge, dictionary, transport: tEdge });
+  assert.equal(tEdge.calls.length, 1, '总字数等于上限时仍走单次路径');
+
+  const over = [{ page: 1, text: '甲'.repeat(20000) }, { page: 2, text: '乙'.repeat(10001) }];
+  const tOver = makeTransport({ reply: (req) => chunkReplyFor(pagesInBody(JSON.parse(req.body))) });
+  const outOver = await extract.extractAndNormalize({ db: env.db, pages: over, dictionary, transport: tOver });
+  assert.equal(tOver.calls.length, 2, '总字数超上限 1 字即分片（2 页各超/近片上限 → 2 片）');
+  assert.equal(outOver.truncated, false);
+  assert.equal(outOver.parsed.items.length, 4);
+});
+
+test('23e 分片容错：单片 error 跳过、全部 error 抛 502、结构错误与调用失败不吞错（构造数据）', async () => {
+  const dictionary = extract.loadDictionary(env.db);
+  // 3 页 × 13000 字（每页都 > 片上限 → 每页独占一片，共 3 片）
+  const pages = [1, 2, 3].map((n) => ({ page: n, text: bigPageText(n, 13000) }));
+  assert.equal(pages.reduce((s, p) => s + p.text.length, 0), 39000);
+
+  // ① 第 2 片自述无法抽取 → 跳过该片，整体成功
+  const t = makeTransport({
+    reply: (req) => {
+      const nums = pagesInBody(JSON.parse(req.body));
+      if (nums[0] === 2) return JSON.stringify({ error: '此页为封面页，无法抽取' });
+      return chunkReplyFor(nums);
+    },
+  });
+  const out = await extract.extractAndNormalize({ db: env.db, pages, dictionary, transport: t });
+  assert.equal(t.calls.length, 3, '三片都应调用');
+  assert.equal(out.parsed.items.length, 4, 'items 只来自第 1/3 片');
+  assert.equal(out.items.length, 4);
+  assert.deepEqual(out.items.map((i) => i.page).sort((a, b) => a - b), [1, 1, 3, 3]);
+  assert.equal(out.truncated, false);
+  assert.equal(out.prompt_chars, 39000, '跳过的片仍计入发送字数（确实发过请求）');
+  assert.equal(out.record.title, '年度健康体检（分片合并）');
+
+  // ② 全部片都返回 error → 502，文案含「AI 未能抽取该资料」+ 第一片原因
+  const tAll = makeTransport({ reply: JSON.stringify({ error: '此页与医疗健康完全无关' }) });
+  await assert.rejects(
+    extract.extractAndNormalize({ db: env.db, pages, dictionary, transport: tAll }),
+    (e) => e.status === 502 && /AI 未能抽取该资料/.test(e.message) && /此页与医疗健康完全无关/.test(e.message),
+    '全部分片失败必须明确报错，不得静默产出空草稿',
+  );
+  assert.equal(tAll.calls.length, 3);
+
+  // ③ 某片结构错误（缺 items）→ 502 不静默，并带「第 X/Y 片」
+  const tBad = makeTransport({
+    reply: (req) => {
+      const nums = pagesInBody(JSON.parse(req.body));
+      if (nums[0] === 2) return JSON.stringify({ title: '缺 items 的响应' });
+      return chunkReplyFor(nums);
+    },
+  });
+  await assert.rejects(
+    extract.extractAndNormalize({ db: env.db, pages, dictionary, transport: tBad }),
+    (e) => e.status === 502 && /缺少 items 数组/.test(e.message) && /第 \d\/3 片/.test(e.message),
+  );
+
+  // ④ 某片模型调用失败（5xx）→ 抛原错误（路由 markFailed，transcript 保留供重试）
+  const t503 = makeTransport({ status: 503, raw: 'gateway down' });
+  await assert.rejects(
+    extract.extractAndNormalize({ db: env.db, pages, dictionary, transport: t503 }),
+    (e) => e.status === 502 && /503/.test(e.message) && /片/.test(e.message),
+  );
+
+  // ⑤ validateShape 向后兼容：默认仍要求 title，requireTitle:false 才放宽
+  assert.throws(() => extract.validateShape({ items: [] }), (e) => e.status === 502 && /缺少标题/.test(e.message));
+  assert.doesNotThrow(() => extract.validateShape({ items: [] }, { requireTitle: false }));
+  assert.throws(() => extract.validateShape({ items: [] }), (e) => e.status === 502);
+  assert.throws(() => extract.validateShape([], { requireTitle: false }), (e) => e.status === 502 && /不是 JSON 对象/.test(e.message));
+});
+
+test('23f 大报告分片中途失败：整体抛错不出半成品草稿、任务 failed、transcript 保留可重试成功（构造数据）', async () => {
+  const pages = makeSixPages();
+  const { jobId, fileId } = await makeJobWithTranscript(owner, { name: '分片失败.pdf' });
+  setJobTranscript(jobId, fileId, pages);
+  const before = businessCounts();
+
+  provider.setTransport(makeTransport({ status: 503, raw: 'gateway down' }));
+  const r = await owner.json('POST', `/api/ai/jobs/${jobId}/extract`, { body: {} });
+  assert.equal(r.status, 502, r.text);
+  assert.match(r.data.error, /503/);
+  assert.match(r.data.error, /片/, '错误文案应带分片序号，便于定位');
+  const f = await owner.json('GET', `/api/ai/jobs/${jobId}`);
+  assert.equal(f.data.status, 'failed');
+  assert.equal(f.data.transcript.length, 6, 'transcript 必须保留供重试');
+  assert.deepEqual(f.data.draft.items || [], [], '失败不得留下半成品 draft');
+  assert.deepEqual(businessCounts(), before, '分片失败不得写任何业务表');
+
+  // 重试：同一任务再次抽取走分片路径成功
+  const t = makeTransport({ reply: (req) => chunkReplyFor(pagesInBody(JSON.parse(req.body))) });
+  provider.setTransport(t);
+  const ok = await owner.json('POST', `/api/ai/jobs/${jobId}/extract`, { body: {} });
+  assert.equal(ok.status, 200, ok.text);
+  assert.equal(ok.data.draft.items.length, 12);
+  assert.equal(ok.data.draft.truncated, false);
+  assert.ok(t.calls.length >= 3);
+  provider.setTransport(null);
+});
+
+/* ---------- 24. 提示词瘦身（truncatePages 的回归断言在 23 号用例末尾） ---------- */
 
 test('24 提示词瘦身：字典每项别名最多 6 个（归一匹配仍用全量别名）', () => {
   const prompts = require('../src/ai/prompts');
@@ -1566,4 +2152,182 @@ test('25b assertTranscriptReadable：中文/英文正常文本通过，空文本
     (e) => e.status === 422);
   assert.throws(() => extract.assertTranscriptReadable([{ page: 1, text: '   ' }]), (e) => e.status === 422);
   assert.equal(extract.TRANSCRIPT_GATE_CHARS, 5000);
+});
+
+/* ---------- 26. 问诊上下文纳入病历 lab_results（构造数据） ---------- */
+
+/** 上下文里某病历块的文本（从 `【病历 #id】[` 起到下一病历块或结尾），用于验证指标按 record 分组不串 */
+function ctxRecordBlock(text, recordId) {
+  const marker = `【病历 #${recordId}】[`;
+  const i = text.indexOf(marker);
+  if (i < 0) return '';
+  const j = text.indexOf('【病历 #', i + marker.length);
+  return j < 0 ? text.slice(i) : text.slice(i, j);
+}
+
+test('26 问诊上下文含病历检查指标：lab_results 行拼入（名称/数值/单位/参考/flag 中文），文字字段回归（构造数据）', async () => {
+  // 构造数据：新成员 + 血常规病历 + 3 条不同 flag 的指标（1 条命中字典、2 条待归一且 confirmed=0）
+  const m = (await createMember(owner, { name: '指标甲' })).data;
+  const rec = (await createRecord(owner, m.id, {
+    title: '血常规（问诊指标）',
+    findings: 'TEST-FINDING-问诊指标-血常规全文',
+    diagnosis: '轻度异常，建议复查',
+    chief_complaint: '乏力',
+  })).data;
+  const wbcDict = env.db.prepare("SELECT id FROM indicators WHERE name_std = '白细胞'").get();
+  assert.ok(wbcDict, '内置字典应含白细胞');
+
+  // ① 命中字典（无 ref_text → ref_low/ref_high 拼接；flag=high；带 abnormal_note）
+  const l1 = await owner.json('POST', '/api/lab-results', {
+    body: { record_id: rec.id, indicator_raw: '白细胞计数 WBC', indicator_id: wbcDict.id,
+      value_num: 10.2, unit: '10^9/L', ref_low: 3.5, ref_high: 9.5, flag: 'high', abnormal_note: '报告标注 ↑' },
+  });
+  assert.equal(l1.status, 201, l1.text);
+  // ② 待归一（indicator_id NULL）+ 未确认（confirmed 默认 0）：ref_text 优先；flag=low
+  const l2 = await owner.json('POST', '/api/lab-results', {
+    body: { record_id: rec.id, indicator_raw: '嗜酸性粒细胞百分数', value_num: 15.2, unit: '%', ref_text: '0-8', flag: 'low' },
+  });
+  assert.equal(l2.status, 201, l2.text);
+  assert.equal(env.db.prepare('SELECT confirmed FROM lab_results WHERE id = ?').get(l2.data.id).confirmed, 0);
+  // ③ 无单位、无参考区间：unit 省略、参考为「无」；0.79 原样数字
+  const l3 = await owner.json('POST', '/api/lab-results', {
+    body: { record_id: rec.id, indicator_raw: '血小板计数', value_num: 0.79, flag: 'normal' },
+  });
+  assert.equal(l3.status, 201, l3.text);
+
+  const t = makeTransport({ reply: '已结合三项指标解读。' });
+  provider.setTransport(t);
+  const r = await owner.json('POST', '/api/ai/consult', {
+    body: { member_id: m.id, record_id: rec.id, message: '这份血常规怎么看？' },
+  });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.data.context_truncated, false);
+
+  const sys = t.calls[0].body.messages.find((msg) => msg.role === 'system').content;
+  // 指标标题行（数量正确，且仅一条）
+  assert.ok(sys.includes('检查指标（3 项）：'), '应输出指标数量标题行');
+  assert.equal((sys.match(/检查指标（/g) || []).length, 1);
+  // 命中字典：名称取 name_std（白细胞）而非 indicator_raw；数值/单位/参考/flag 中文
+  assert.ok(sys.includes('- 指标：白细胞；结果 10.2 10^9/L；参考 3.5-9.5；偏高'), sys);
+  assert.ok(!sys.includes('白细胞计数 WBC；'), '名称应优先 name_std');
+  assert.ok(sys.includes('；说明：报告标注 ↑'), 'abnormal_note 应追加');
+  // 待归一 + 未确认（confirmed=0）：仍进入上下文（问诊=病历全文口径，不做统计过滤）；ref_text 优先
+  assert.ok(sys.includes('- 指标：嗜酸性粒细胞百分数；结果 15.2 %；参考 0-8；偏低'), sys);
+  // 无单位 + 无参考区间：unit 省略、参考「无」、flag 正常；数值原样无千分位/科学计数
+  assert.ok(sys.includes('- 指标：血小板计数；结果 0.79；参考 无；正常'), sys);
+  // 病历文字字段回归：标题/主诉/findings/诊断 仍在场
+  assert.ok(sys.includes('TEST-FINDING-问诊指标-血常规全文'));
+  assert.ok(sys.includes('主诉：乏力'));
+  assert.ok(sys.includes('诊断：轻度异常，建议复查'));
+  provider.setTransport(null);
+});
+
+test('26b 问诊上下文回归：无 lab_results 的病历不输出「检查指标」行，其余与改前一致（构造数据）', async () => {
+  // 构造数据：仅文字字段、无任何指标的病历
+  const m = (await createMember(owner, { name: '无指标甲' })).data;
+  const rec = (await createRecord(owner, m.id, {
+    title: '超声报告（无指标）', findings: 'TEST-FINDING-无指标-26b',
+  })).data;
+  const t = makeTransport({ reply: '好的' });
+  provider.setTransport(t);
+  const r = await owner.json('POST', '/api/ai/consult', {
+    body: { member_id: m.id, record_ids: [rec.id], message: '解读一下' },
+  });
+  assert.equal(r.status, 200, r.text);
+  const sys = t.calls[0].body.messages.find((msg) => msg.role === 'system').content;
+  assert.ok(sys.includes(`【病历 #${rec.id}】[`));
+  assert.ok(sys.includes('TEST-FINDING-无指标-26b'));
+  assert.ok(!sys.includes('检查指标'), '0 项指标不得输出标题行或指标行');
+  provider.setTransport(null);
+});
+
+test('26c 问诊上下文多病历指标归属：record_id=A + record_ids=[A,B] → A 块 2 项、B 块 1 项，不串块（构造数据）', async () => {
+  // 构造数据：A 两条指标 / B 一条指标；指标名与 findings 串各不相同便于断言归属
+  const m = (await createMember(owner, { name: '分组甲' })).data;
+  const a = (await createRecord(owner, m.id, { title: '分组病历A', findings: 'TEST-FINDING-分组-A' })).data;
+  const b = (await createRecord(owner, m.id, { title: '分组病历B', findings: 'TEST-FINDING-分组-B' })).data;
+  const mkLab = (recordId, raw, v) => owner.json('POST', '/api/lab-results', {
+    body: { record_id: recordId, indicator_raw: raw, value_num: v, flag: 'normal' },
+  });
+  assert.equal((await mkLab(a.id, 'A指标一号', 1.1)).status, 201);
+  assert.equal((await mkLab(a.id, 'A指标二号', 2.2)).status, 201);
+  assert.equal((await mkLab(b.id, 'B指标唯一号', 3.3)).status, 201);
+
+  const t = makeTransport({ reply: '两份都看了' });
+  provider.setTransport(t);
+  const r = await owner.json('POST', '/api/ai/consult', {
+    body: { member_id: m.id, record_id: a.id, record_ids: [a.id, b.id], message: '两份一起解读' },
+  });
+  assert.equal(r.status, 200, r.text);
+  const sys = t.calls[0].body.messages.find((msg) => msg.role === 'system').content;
+
+  const blockA = ctxRecordBlock(sys, a.id);
+  const blockB = ctxRecordBlock(sys, b.id);
+  assert.ok(blockA && blockB, '两份病历块都应在上下文');
+  assert.ok(blockA.includes('检查指标（2 项）：'), 'A 块应含 2 项');
+  assert.ok(blockA.includes('- 指标：A指标一号；结果 1.1') && blockA.includes('- 指标：A指标二号；结果 2.2'), blockA);
+  assert.ok(!blockA.includes('B指标唯一号'), 'B 的指标不得混入 A 块');
+  assert.ok(blockB.includes('检查指标（1 项）：'), 'B 块应含 1 项');
+  assert.ok(blockB.includes('- 指标：B指标唯一号；结果 3.3'), blockB);
+  assert.ok(!blockB.includes('A指标'), 'A 的指标不得混入 B 块');
+  // 文字字段与病历标题仍各自在块内（并集去重语义不变）
+  assert.ok(blockA.includes('TEST-FINDING-分组-A') && blockB.includes('TEST-FINDING-分组-B'));
+  assert.equal(ctxRecordHits(sys, a.id), 1);
+  assert.equal(ctxRecordHits(sys, b.id), 1);
+  provider.setTransport(null);
+});
+
+/* ---------- 26d. 归一同义写法：百分数/百分率/比率 → 百分比（构造数据 + 内置字典 seed） ---------- */
+
+test('26d 归一同义词：中性粒细胞/淋巴细胞「百分数/比率」命中字典「百分比」，字典没有的写法仍待归一，既有匹配不回归', () => {
+  // normalizeName 级单测：三种同义写法归一后与「百分比」等价
+  assert.equal(normalize.normalizeName('中性粒细胞百分数'), normalize.normalizeName('中性粒细胞百分比'));
+  assert.equal(normalize.normalizeName('中性粒细胞百分率'), normalize.normalizeName('中性粒细胞百分比'));
+  assert.equal(normalize.normalizeName('中性粒细胞比率'), normalize.normalizeName('中性粒细胞百分比'));
+  assert.equal(normalize.normalizeName('淋巴细胞百分数'), normalize.normalizeName('淋巴细胞百分比'));
+  assert.equal(normalize.normalizeName('百分比'), '百分比', '「百分比」本身不得被改动');
+  assert.equal(normalize.normalizeName('中性粒细胞 百分数（NEUT%）'), normalize.normalizeName('中性粒细胞百分比neut'),
+    '去标点空白与同义映射叠加生效');
+  assert.equal(normalize.normalizeName('尿酸'), '尿酸', '不含同义后缀的名称不受影响');
+
+  // 构造字典（只有 name_std，不靠别名）：证明命中来自 normalizeName 同义归一而非别名表
+  const dict = [
+    { id: 101, name_std: '中性粒细胞百分比', aliases: [] },
+    { id: 102, name_std: '淋巴细胞百分比', aliases: [] },
+    { id: 103, name_std: '白细胞', aliases: ['白细胞计数'] },
+  ];
+  const neut = normalize.matchIndicator(dict, '中性粒细胞百分数', '');
+  assert.equal(neut.indicator_id, 101);
+  assert.equal(neut.indicator_name, '中性粒细胞百分比');
+  assert.equal(neut.match, 'exact', '同义归一后应走精确命中');
+  const lymph = normalize.matchIndicator(dict, '淋巴细胞百分数', '');
+  assert.equal(lymph.indicator_id, 102);
+  assert.equal(lymph.match, 'exact');
+  const ratio = normalize.matchIndicator(dict, '中性粒细胞比率', '');
+  assert.equal(ratio.indicator_id, 101);
+  const rate = normalize.matchIndicator(dict, '中性粒细胞百分率', '');
+  assert.equal(rate.indicator_id, 101);
+
+  // 内置字典 seed（迁移 v7 写入本测试库）：图片报告实测写法 → 本应命中的 2 项现在命中
+  const seed = extract.loadDictionary(env.db);
+  assert.ok(seed.length > 0, '测试库应已 seed 指标字典');
+  const sNeut = normalize.matchIndicator(seed, '中性粒细胞百分数', '');
+  assert.equal(sNeut.indicator_name, '中性粒细胞百分比');
+  assert.ok(sNeut.indicator_id > 0);
+  const sLymph = normalize.matchIndicator(seed, '淋巴细胞百分数', '');
+  assert.equal(sLymph.indicator_name, '淋巴细胞百分比');
+  assert.ok(sLymph.indicator_id > 0);
+  // 「比率」写法（内置别名里就有）仍命中同一条目
+  assert.equal(normalize.matchIndicator(seed, '中性粒细胞比率', '').indicator_id, sNeut.indicator_id);
+
+  // 字典确实没有的 5 项保持待归一（不改字典种子，交用户 P09 新建/归一）
+  for (const missName of ['单核细胞百分数', '嗜酸性粒细胞百分数', '嗜碱性粒细胞百分数', '中性粒细胞绝对值', '淋巴细胞绝对值']) {
+    assert.equal(normalize.matchIndicator(seed, missName, '').indicator_id, null, `${missName} 应保持待归一`);
+  }
+
+  // 既有用例不回归：exact / alias / contains 路径与评分优先级不变
+  assert.equal(normalize.matchIndicator(seed, '尿酸', '').match, 'exact');
+  assert.equal(normalize.matchIndicator(seed, '白细胞计数', '').match, 'alias');
+  assert.equal(normalize.matchIndicator(seed, '低密度脂蛋白 LDL-C', '').match, 'contains');
+  assert.equal(normalize.matchIndicator(seed, '白细胞', '').indicator_name, '白细胞');
 });

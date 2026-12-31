@@ -33,10 +33,12 @@ const LOG_RETENTION_DAYS = numEnv('LOG_RETENTION_DAYS', 30);
 const AI_TIMEOUT = numEnv('AI_TIMEOUT', 120000);                           // AI 请求超时兜底（ms）
 /**
  * 分用途超时（ms）：AI_TIMEOUT_<用途> > AI_TIMEOUT（兜底）> 各自默认值。
- * 抽取段输入最长、最慢，默认给 300s；转录 / 问诊 180s。
+ * 抽取段输入最长、最慢，默认给 600s：复杂报告（实测 24 页体检报告）+ 慢速推理模型
+ * 单次分片抽取可跑到 300s 以上（曾出现 300s 超时后重试 288s 才成功），窗口需放宽；
+ * 仍可用 AI_TIMEOUT_EXTRACT 环境变量按部署实际下调。转录 / 问诊 180s。
  */
 const AI_TIMEOUT_TRANSCRIBE = numEnv('AI_TIMEOUT_TRANSCRIBE', numEnv('AI_TIMEOUT', 180000));
-const AI_TIMEOUT_EXTRACT = numEnv('AI_TIMEOUT_EXTRACT', numEnv('AI_TIMEOUT', 300000));
+const AI_TIMEOUT_EXTRACT = numEnv('AI_TIMEOUT_EXTRACT', numEnv('AI_TIMEOUT', 600000));
 const AI_TIMEOUT_CONSULT = numEnv('AI_TIMEOUT_CONSULT', numEnv('AI_TIMEOUT', 180000));
 
 const AI_TIMEOUTS = {

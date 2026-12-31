@@ -90,6 +90,24 @@ function parseIdList(raw) {
   } catch { return []; }
 }
 
+/**
+ * 会话「参与问诊上下文与记录列表」的病历 ids = record_ids ∪ record_id（去重）。
+ *
+ * 存储语义不变（record_ids = 本轮预选数组，record_id = 会话从哪份病历发起），落库值不改写；
+ * 只是计算上下文 / 记录列表时取并集：从病历页发起问诊时只带 record_id，模型与前端上下文条
+ * 仍必须拿到该病历全文，否则会出现「上下文条显示（全文）但模型说未提供报告全文」。
+ * 顺序与裁剪：**record_id 排在最前**，其后依次是 record_ids 中不等于它的项，再 slice(MAX_CONSULT_RECORDS)。
+ * 这样即使预选数组已占满 20 个名额，来源绑定病历也永远不会被裁掉（牺牲的是 record_ids 的末位）。
+ * 非法值（parseIdList / toId）自然过滤；顺序不影响结果（上下文按就诊日期排序、列表按 id 查询）。
+ * @param {{record_ids?:unknown, record_id?:unknown}|null|undefined} chat
+ * @returns {number[]}
+ */
+function consultContextIds(chat) {
+  const bind = toId(chat && chat.record_id);
+  const rest = parseIdList(chat && chat.record_ids).filter((n) => n !== bind);
+  return (bind ? [bind, ...rest] : rest).slice(0, MAX_CONSULT_RECORDS);
+}
+
 function classifyFile(row) {
   const mime = String(row.mime_type || '').toLowerCase();
   if (mime.startsWith('image/')) return 'image';
@@ -270,6 +288,21 @@ function configView(db) {
   };
 }
 
+/**
+ * 库内尚未填写的模型用途中文名（POST /api/ai/test 的 missing_models 字段）。
+ * 连通性测试只走 transcribe_model，成功不代表抽取 / 问诊可用——provider 无内置默认模型
+ * （src/ai/provider.js:31），某用途为空会在真正调用前 400「未配置 xx 模型 ID」。
+ * 前端据此提示「连接正常，但尚未填写：…」，避免「测试通过但识别报错」。名称复用 provider.MODEL_LABELS。
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @returns {string[]}
+ */
+function missingModels(db) {
+  const cfg = provider.readConfig(db);
+  return Object.keys(provider.MODEL_LABELS)
+    .filter((purpose) => !String(cfg[purpose] || '').trim())
+    .map((purpose) => provider.MODEL_LABELS[purpose]);
+}
+
 function optStr(v, field, max) {
   if (v === undefined) return undefined;
   if (v === null) return '';
@@ -432,10 +465,12 @@ function resolveConsultRecords(db, user, memberId, raw) {
 /**
  * 问诊会话的「来源病历」强绑定（ai_chats.record_id，可空）。
  *
- * 与 record_ids 语义**互相独立**：record_ids 是「本轮上下文要带哪几份病历」的预选数组，
- * record_id 只回答「这个会话是从哪份病历发起的」（供前端展示 / 跳回病历页）。
+ * 存储语义与 record_ids 各自保留：record_ids 是「本轮预选哪几份病历」的数组（落库值不改写），
+ * record_id 记录「这个会话是从哪份病历发起的」（供前端展示 / 跳回病历页）。
+ * 但两者**同时参与问诊上下文与记录列表计算**——由 consultContextIds 取并集去重，
+ * 因此只带 record_id 发起问诊时，模型同样能看到该病历全文（前端上下文条显示「（全文）」）。
  * 口径与 record_ids 一致：不存在 / 不可见统一 404（不泄露存在性）；跨成员 400；非法值 400。
- * 病历被删除时由外键 ON DELETE SET NULL 置空，会话本身保留。
+ * 病历被删除时由外键 ON DELETE SET NULL 置空，会话本身保留（并集里自然消失）。
  * @returns {number|null}
  */
 function resolveConsultBindRecord(db, user, memberId, raw) {
@@ -520,7 +555,8 @@ const routes = [
         model: optStr(b.model, 'model', 200),
         key: optStr(b.key, 'key', 500),
       });
-      return { ok: true, reply };
+      // ok / reply 语义不变；追加库内缺失的模型用途中文名（见 missingModels）
+      return { ok: true, reply, missing_models: missingModels(ctx.db) };
     },
   },
   {
@@ -927,7 +963,7 @@ const routes = [
         acl.requireRead(ctx.db, ctx.user, { member_id: memberId });
         if (!ctx.db.prepare('SELECT 1 FROM members WHERE id = ?').get(memberId)) throw new HttpError(404, NOT_FOUND);
         const recordIds = resolveConsultRecords(ctx.db, ctx.user, memberId, b.record_ids);
-        // record_id：从病历页发起问诊时的来源绑定（可空，不影响 record_ids 预选语义）
+        // record_id：从病历页发起问诊时的来源绑定（可空；不改 record_ids 落库值，但参与下面的上下文并集）
         const bindRecordId = resolveConsultBindRecord(ctx.db, ctx.user, memberId, b.record_id);
         const info = ctx.db.prepare("INSERT INTO ai_chats(member_id, title, record_ids, record_id, kind) VALUES(?, ?, ?, ?, 'chat')")
           .run(memberId, question.slice(0, 30), JSON.stringify(recordIds), bindRecordId);
@@ -939,7 +975,8 @@ const routes = [
         try { ctx.db.prepare('DELETE FROM ai_chats WHERE id = ?').run(chat.id); } catch { /* 忽略 */ }
       };
 
-      const ctxInfo = consult.buildContext(ctx.db, { memberId: chat.member_id, recordIds: parseIdList(chat.record_ids) });
+      // 上下文病历 = record_ids ∪ 来源绑定 record_id（见 consultContextIds）；新建与续聊（chat_id）两条路径共用
+      const ctxInfo = consult.buildContext(ctx.db, { memberId: chat.member_id, recordIds: consultContextIds(chat) });
       const history = consult.loadHistory(ctx.db, chat.id);
       const messages = prompts.buildConsultMessages({ context: ctxInfo.text, history, question });
       const session = desensitize.createSession({ names: memberNames(ctx.db), enabled: cfg.desensitize });
@@ -1043,7 +1080,7 @@ const routes = [
         FROM ai_chats c JOIN members m ON m.id = c.member_id
         WHERE ${where.join(' AND ')}
         ORDER BY c.updated_at DESC, c.id DESC LIMIT 200`).all(...args);
-      // record_id = 会话的来源病历（可空）；record_ids = 上下文预选数组，两者语义独立
+      // 列表只回传存储值：record_id = 会话的来源病历（可空）；record_ids = 预选数组（两者并集口径只用于详情 records 与上下文）
       return rows.map((c) => ({ ...c, record_ids: parseIdList(c.record_ids), record_id: c.record_id ?? null }));
     },
   },
@@ -1057,13 +1094,16 @@ const routes = [
         : null;
       if (!chat) throw new HttpError(404, NOT_FOUND);
       acl.requireRead(ctx.db, ctx.user, { member_id: chat.member_id });
-      const ids = parseIdList(chat.record_ids);
+      // 记录列表与上下文口径完全一致：ids 取 record_ids ∪ 来源绑定 record_id（去重），
+      // 且同样按 chat.member_id 过滤（病历改挂到别的成员后不再出现在本会话里，见 consult.buildContext 的 AND member_id）
+      const contextIds = consultContextIds(chat);
       const messages = ctx.db.prepare('SELECT id, role, content, created_at FROM ai_messages WHERE chat_id = ? ORDER BY id').all(id);
-      const records = ids.length
-        ? ctx.db.prepare(`SELECT id, title, visit_date, category FROM records WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids)
+      const records = contextIds.length
+        ? ctx.db.prepare(`SELECT id, title, visit_date, category FROM records
+          WHERE id IN (${contextIds.map(() => '?').join(',')}) AND member_id = ?`).all(...contextIds, chat.member_id)
         : [];
-      // record_id = 来源病历（可空，随病历删除变 NULL）；record_ids = 上下文预选数组
-      return { chat: { ...chat, record_ids: ids, record_id: chat.record_id ?? null }, messages, records };
+      // record_id = 来源病历（可空，随病历删除变 NULL）；record_ids 仍回传原始存储值（不并集膨胀）
+      return { chat: { ...chat, record_ids: parseIdList(chat.record_ids), record_id: chat.record_id ?? null }, messages, records };
     },
   },
   {

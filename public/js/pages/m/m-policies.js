@@ -7,6 +7,8 @@
  * 数据：GET /api/policies（6 份，按 expiry ASC；首屏只渲染前 3 张，其余「查看全部」）。
  *   状态 chip 按到期天数：≤30 天 danger（N 天）/ 已过期 warn / 长期有效 brand-dark。
  *   有附件 → 文件名 + 预览/下载；无附件 → 「暂无附件原件」占位（保持 334×32 块）。
+ *   录入/编辑弹窗字段与桌面齐平：成员/产品名/险种/保费/保险公司/保单号/生效/到期/保障摘要/备注(notes)/附件原件
+ *   （隐藏 file input 暂存 File，保存时 api.files.upload → attachment_id；弹窗挂 body，面板 overflow:auto 可滚动）。
  */
 import { el } from '../../env.js';
 import { loadPageCss } from '../../css.js';
@@ -222,21 +224,67 @@ export async function render(ctx) {
     const typeSel = el('select', { class: 'fh-select', name: 'type' },
       POLICY_TYPES.map((t) => el('option', { value: t, text: t })));
     const insurerIn = el('input', { class: 'fh-input', name: 'insurer', type: 'text', placeholder: '保险公司' });
+    const noIn = el('input', { class: 'fh-input', name: 'policy_no', type: 'text', placeholder: '保单号' });
     const effIn = el('input', { class: 'fh-input', name: 'effective_date', type: 'date' });
     const expIn = el('input', { class: 'fh-input', name: 'expiry_date', type: 'date' });
     const premIn = el('input', { class: 'fh-input', name: 'premium', type: 'number', min: '0', step: '1', placeholder: '0' });
     const covIn = el('textarea', { class: 'fh-textarea', name: 'coverage_summary', placeholder: '保障摘要（可选）' });
+    const notesIn = el('textarea', { class: 'fh-textarea', name: 'notes', placeholder: '备注（可选）', maxlength: '2000' });
     const err = el('div', { class: 'fh-error', text: '' });
 
     if (isEdit) {
       nameIn.value = policy.product_name || '';
       typeSel.value = policy.type || POLICY_TYPES[0];
       insurerIn.value = policy.insurer || '';
+      noIn.value = policy.policy_no || '';
       effIn.value = policy.effective_date || '';
       expIn.value = policy.expiry_date || '';
       premIn.value = Number(policy.premium) || '';
       covIn.value = policy.coverage_summary || '';
+      notesIn.value = policy.notes || '';
     }
+
+    /* 附件：暂存 File → 保存时用最终 member_id 上传（doc_kind=保单），失败进 err、不关弹窗、可重试 */
+    const attach = {
+      keepId: isEdit && policy.attachment_id ? Number(policy.attachment_id) : null,
+      keepName: isEdit && policy.attachment_id ? String(policy.attachment_name || `附件 #${policy.attachment_id}`) : '',
+      file: null,
+      removed: false,
+    };
+    const fileIn = el('input', { class: 'mp-form-file', type: 'file', 'aria-hidden': 'true', tabindex: '-1' });
+    const attachName = el('span', { class: 'mp-form-attach__name', text: '' });
+    const pickBtn = el('button', { class: 'fh-btn fh-btn--sm', type: 'button' });
+    const removeBtn = el('button', { class: 'fh-btn fh-btn--sm fh-btn--ghost mp-form-attach__del', type: 'button', text: '移除' });
+    function renderAttach() {
+      const hasKeep = attach.keepId !== null && !attach.removed;
+      if (attach.file) {
+        attachName.textContent = `已选：${attach.file.name}`;
+        attachName.classList.remove('is-empty');
+        pickBtn.textContent = '更换';
+      } else if (hasKeep) {
+        attachName.textContent = attach.keepName;
+        attachName.classList.remove('is-empty');
+        pickBtn.textContent = '更换';
+      } else {
+        attachName.textContent = '未选择附件';
+        attachName.classList.add('is-empty');
+        pickBtn.textContent = '上传附件';
+      }
+      removeBtn.hidden = !hasKeep;
+    }
+    fileIn.addEventListener('change', () => {
+      const f = fileIn.files && fileIn.files[0];
+      if (f) { attach.file = f; attach.removed = false; }
+      renderAttach();
+    });
+    pickBtn.addEventListener('click', () => fileIn.click());
+    removeBtn.addEventListener('click', () => {
+      attach.file = null;
+      if (attach.keepId !== null) attach.removed = true;
+      fileIn.value = '';
+      renderAttach();
+    });
+    renderAttach();
 
     const body = el('div', { class: 'mp-form' }, [
       el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '成员' }), memberSel]),
@@ -245,12 +293,20 @@ export async function render(ctx) {
         el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '险种' }), typeSel]),
         el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '保费/年' }), premIn]),
       ]),
-      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '保险公司' }), insurerIn]),
+      el('div', { class: 'mp-form__row' }, [
+        el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '保险公司' }), insurerIn]),
+        el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '保单号' }), noIn]),
+      ]),
       el('div', { class: 'mp-form__row' }, [
         el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '生效日' }), effIn]),
         el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '到期日' }), expIn]),
       ]),
       el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '保障摘要' }), covIn]),
+      el('label', { class: 'fh-field' }, [el('span', { class: 'fh-label', text: '备注' }), notesIn]),
+      el('div', { class: 'fh-field' }, [
+        el('span', { class: 'fh-label', text: '附件原件' }),
+        el('div', { class: 'mp-form-attach' }, [attachName, pickBtn, removeBtn, fileIn]),
+      ]),
       err,
     ]);
 
@@ -265,20 +321,33 @@ export async function render(ctx) {
       const product_name = String(nameIn.value || '').trim();
       if (!product_name) { err.textContent = '请填写产品名'; nameIn.focus(); return; }
       if (!effIn.value || !expIn.value) { err.textContent = '请填写生效日与到期日'; return; }
+      const memberId = Number(memberSel.value);
       const payload = {
-        member_id: Number(memberSel.value),
+        member_id: memberId,
         product_name,
         type: typeSel.value,
         insurer: String(insurerIn.value || '').trim(),
+        policy_no: String(noIn.value || '').trim(),
         effective_date: effIn.value,
         expiry_date: expIn.value,
         premium: Number(premIn.value || 0),
         coverage_summary: String(covIn.value || '').trim(),
+        notes: String(notesIn.value || '').trim(),
       };
       busy = true;
       ok.disabled = true;
       err.textContent = '';
       try {
+        if (attach.file) {
+          const up = await filesApi.upload(attach.file, { member_id: memberId, doc_kind: '保单', description: '保单附件' });
+          const fid = Number(up && up.id);
+          if (!fid) throw new Error('附件上传失败：响应缺少文件 id');
+          payload.attachment_id = fid;
+        } else if (attach.removed) {
+          payload.attachment_id = null;
+        } else {
+          payload.attachment_id = isEdit ? attach.keepId : null;
+        }
         if (isEdit) await policiesApi.update(policy.id, payload);
         else await policiesApi.create(payload);
         modal.close('ok');

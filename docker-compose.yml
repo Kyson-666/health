@@ -33,7 +33,7 @@ services:
       # MAX_UPLOAD: "209715200"
       # AI 请求超时（毫秒）：总兜底 / 转录 / 抽取 / 问诊
       # AI_TIMEOUT: "180000"
-      # AI_TIMEOUT_EXTRACT: "300000"
+      # AI_TIMEOUT_EXTRACT: "600000"
     # 镜像内已带 HEALTHCHECK（探测 /api/auth/status），无需重复声明
     # 如需限制资源，取消注释：
     # deploy:

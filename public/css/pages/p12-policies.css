@@ -361,3 +361,29 @@
 .p12-form { display: flex; flex-direction: column; gap: 12px; }
 .p12-form__row { display: flex; gap: 12px; }
 .p12-form__row > .fh-field { flex: 1 1 0; min-width: 0; }
+
+/* 录入/编辑弹窗：附件行（暂存 File → 保存时上传） */
+.p12-attach { position: relative; display: flex; align-items: center; gap: 8px; margin-top: 4px; min-height: 28px; }
+.p12-attach__name {
+  flex: 1 1 0;
+  min-width: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-12);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.p12-attach__name.is-empty { color: var(--text-faint); }
+.p12-attach__del { color: var(--danger); }
+/* 隐藏原生 file input（参考 m-capture：opacity 0 不占位、不暴露原生样式） */
+.p12-attach__input {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}

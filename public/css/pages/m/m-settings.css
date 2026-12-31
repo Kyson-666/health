@@ -178,3 +178,9 @@
 .ms-key .fh-input { width: 100%; min-width: 0; box-sizing: border-box; }
 .ms-key__btns { display: flex; gap: 8px; }
 .ms-key__btns .fh-btn[hidden] { display: none; }
+
+/* ---------- AI 弹窗：端点 + 三用途模型可编辑区（复用 .ms-key 的纵向布局与输入框宽度规则） ---------- */
+.ms-key--cfg { border-top: 1px solid var(--border); padding-top: 10px; }
+.ms-key--cfg .fh-label { white-space: nowrap; }
+.ms-key--cfg .fh-input:disabled,
+.ms-key .fh-input:disabled { opacity: 0.6; cursor: not-allowed; }

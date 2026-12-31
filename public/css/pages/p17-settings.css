@@ -1,6 +1,7 @@
 /*
  * P17 设置（1440×900 基线）。根元素 1152×791，位于内容区 (264,85)。
- * 左 AI 卡 796×314 @(0,0) + 字典卡 796×463 @(0,328)；
+ * 左 AI 卡 796×356 @(0,0)（6 行 fld top 49/91/133/175/217/259 步进 42 + 脱敏行 top 301 h40）
+ *   + 字典卡 796×421 @(0,370)（thead top 51 h30 + rows top 91 h326 → 底 370+421=791 与根同高）；
  * 右三卡 340 宽 @x812：备份 h181 @y0、安全 h155 @y195、关于 h427 @y364（bg-head）。
  * 全部子元素坐标为「相对卡片 padding box」的基线值 −1px 描边补偿。
  */
@@ -24,8 +25,8 @@
   border: 1px solid var(--border);
 }
 
-.p17-ai { left: 0; top: 0; width: 796px; height: 314px; }
-.p17-dict { left: 0; top: 328px; width: 796px; height: 463px; }
+.p17-ai { left: 0; top: 0; width: 796px; height: 356px; }
+.p17-dict { left: 0; top: 370px; width: 796px; height: 421px; }
 .p17-backup { left: 812px; top: 0; width: 340px; height: 181px; }
 .p17-sec { left: 812px; top: 195px; width: 340px; height: 155px; }
 .p17-about { left: 812px; top: 364px; width: 340px; height: 427px; background: var(--bg-head); }
@@ -131,11 +132,11 @@
 .p17-input:focus { border-color: var(--brand); background: #fff; }
 .p17-input[readonly] { color: var(--text-primary); }
 
-/* 脱敏开关行 764×40 r8 bg-head */
+/* 脱敏开关行 764×40 r8 bg-head（fields 第 6 行 API Key 底 259+32=291 → 本行 top 301） */
 .p17-priv {
   position: absolute;
   left: 15px;
-  top: 259px;
+  top: 301px;
   width: 764px;
   height: 40px;
   border-radius: 8px;
@@ -235,7 +236,7 @@
   left: 15px;
   top: 91px;
   width: 764px;
-  height: 368px;
+  height: 326px;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -444,6 +445,27 @@
 
 .p17-secrow__v--link { text-decoration: none; cursor: pointer; }
 .p17-secrow__v--link:hover { text-decoration: underline; }
+
+/* 「修改 ›」用 <button>（触发弹窗，非跳转），其余链接行用 <a>。
+ * button 的 UA 默认 border(2px outset)/background(ButtonFace)/padding(1px 6px)/margin/appearance
+ * 在 .p17-secrow__v 里没有声明，不会被覆盖 → 出现带边框方块 + 文字外溢。这里只重置盒模型。
+ * 不用 `font: inherit`：.p17-secrow__v 已显式声明 font-family/size(11px)/weight(500)（作者样式优先于 UA），
+ * 而 inherit 会从 .p17-secrow（无字体声明）继承正文 12px/400，反而与同卡 <a> 不齐。 */
+button.p17-secrow__v--link {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--brand-dark);
+  text-align: right;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+button.p17-secrow__v--link:focus-visible { outline: 1px solid var(--brand); outline-offset: 1px; }
 
 /* ---------------- 关于 ---------------- */
 

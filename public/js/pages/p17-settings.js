@@ -3,13 +3,15 @@
  * 几何：内容区左上角 (264,85)；根元素 1152×791（本地 = 屏幕 −(264,85)）。
  *
  * 口径（m3-3-4 设计决议 §9 + v2 §7.7 决议 2）：
- *   - 左 AI 卡 [264,85,796,314] r10（BIG）：head y99（标题 13px/700 + 「测试连接」110×26 r6 bg-chip @934）；
- *     5 个 fld y135/177/219/261/303（步进 42，h32）：label 12px muted @280 + input 622×32 r6 bg-subtle @422
- *     （服务商 / 接口地址 / 识别模型（视觉）/ 问诊模型（文本）/ API Key 密码框，可输入替换与清除）；
- *     脱敏开关行 [280,345,764,40] r8 bg-head（BIG）：toggle 36×20 @292,355 + 文案 11px @338,359。
- *   - 左字典卡 [264,413,796,463] r10（BIG）：head y427 + 「+ 添加指标」73×28 r6 brand @971
+ *   - 左 AI 卡 [264,85,796,356] r10（BIG）：head y99（标题 13px/700 + 「测试连接」110×26 r6 bg-chip @934）；
+ *     6 个 fld y135/177/219/261/303/345（步进 42，h32）：label 12px muted @280 + input 622×32 r6 bg-subtle @422
+ *     （服务商 / 接口地址 / 识别模型（视觉）/ 抽取模型（文本）/ 问诊模型（文本）/ API Key 密码框，可输入替换与清除）；
+ *     抽取模型必须单独可填：后端 provider 无内置默认模型，ai_extract_model 为空时
+ *     POST /api/ai/jobs/:id/extract 直接 400「未配置抽取模型 ID」（src/ai/provider.js:111 ensureModel）。
+ *     脱敏开关行 [280,387,764,40] r8 bg-head（BIG）：toggle 36×20 @292,397 + 文案 11px @338,401。
+ *   - 左字典卡 [264,455,796,421] r10（BIG）：head y469 + 「+ 添加指标」73×28 r6 brand @971
  *     （写入口含行内编辑/删除按角色隐藏：后端 manage_ai_indicators = owner/admin，同 p09）；
- *     thead [280,465,764,30] bg-head（BIG）；行 h34（tr 无 bg 不入门禁）+ 列表内部纵向滚动。
+ *     thead [280,507,764,30] bg-head（BIG）；行 h34（tr 无 bg 不入门禁）+ 列表内部纵向滚动（h326，底 417）。
  *   - 右三卡：备份 340×181 @1076,85、安全 340×155 @1076,280、关于 340×427 @1076,449（bg-head），全 BIG。
  *     备份卡：一键完整备份（ZIP）308×38 r8 brand @1092,128 + 说明 + 导出 JSON / CSV。
  *     安全卡 4 行：登录密码 / **账号与权限（原「二次验证」行，v2 §7.7 决议 2）→ 「N 个账号 · 管理 ›」→ #/settings/accounts**
@@ -17,6 +19,8 @@
  *     关于卡：版本 / 许可 / 免责声明。
  *   - 数据：GET /api/ai/config、/api/settings、/api/indicators、/api/users、/api/files、/api/costs。
  *   - 「测试连接」→ POST /api/ai/test（AI 不可达 → 可见失败提示，不报错）。
+ *     响应带 missing_models（库内未填写的模型用途中文名）时改为 toastWarn「连接正常，但尚未填写：…」，
+ *     不再只显示「已连通」（历史问题：测试通过但抽取 400「未配置抽取模型」）。
  *     测试连接 / 脱敏开关均按角色控制：POST /api/ai/test 与 PUT /api/ai/config = manage_ai_indicators
  *     （src/routes/ai.js:513/467，仅 owner/admin），非授权角色两控件 disabled（CSS 有可见禁用态）并带说明 title，
  *     不再出现「可点击 → 403」。
@@ -141,10 +145,13 @@ export async function render(ctx) {
     state.testLabel = '测试中…';
     paintAiState();
     try {
-      await aiApi.test({});
+      const r = await aiApi.test({});
       state.testLabel = '测试连接 ✓ 已连通';
       paintAiState();
-      toastOk('AI 服务已连通');
+      // 连通 ≠ 三个用途都能用：provider 无内置默认模型，缺失项显式提示，避免「测试成功但识别 400」
+      const missing = (r && Array.isArray(r.missing_models)) ? r.missing_models : [];
+      if (missing.length) toastWarn(`连接正常，但尚未填写：${missing.join('、')}`);
+      else toastOk('AI 服务已连通');
     } catch (e) {
       const msg = (e && e.message) || '无法连接 AI 服务';
       console.warn('[p17] AI 连通性测试失败：', msg);
@@ -389,6 +396,7 @@ export async function render(ctx) {
       { label: '服务商', value: 'OpenAI 兼容接口', ro: true },
       { label: '接口地址', value: cfg.base || (state.cfgError ? state.cfgError : DASH), key: 'base', ro: !state.cfg },
       { label: '识别模型（视觉）', value: cfg.transcribe_model || DASH, key: 'transcribe_model', ro: !state.cfg },
+      { label: '抽取模型（文本）', value: cfg.extract_model || DASH, key: 'extract_model', ro: !state.cfg },
       { label: '问诊模型（文本）', value: cfg.consult_model || DASH, key: 'consult_model', ro: !state.cfg },
     ];
 
@@ -414,7 +422,7 @@ export async function render(ctx) {
       ]));
     });
 
-    /* API Key 行（fields 第 5 行几何不变：top = 49 + 4*42）：独立处理，字段名为 key，不走 fields 通用 patchConfig 路径 */
+    /* API Key 行（fields 第 6 行几何：top = 49 + 5*42）：独立处理，字段名为 key，不走 fields 通用 patchConfig 路径 */
     const keyInput = el('input', {
       class: 'p17-input', type: 'password', name: 'ai_key', value: '', autocomplete: 'new-password',
       placeholder: cfg.key_masked ? `已配置 ${cfg.key_masked}，输入新值以替换` : '输入 API Key',
@@ -426,7 +434,7 @@ export async function render(ctx) {
       const ok = await patchConfig({ key: v });
       if (ok) { toastOk('API Key 已更新'); paint(); }
     });
-    const keyRow = el('div', { class: 'p17-fld', style: { top: `${49 + 4 * 42}px` } }, [
+    const keyRow = el('div', { class: 'p17-fld', style: { top: `${49 + 5 * 42}px` } }, [
       el('span', { class: 'p17-fld__l', text: 'API Key' }),
       keyInput,
     ]);
