@@ -18,7 +18,7 @@ name: family-health-vault
 
 services:
   health:
-    image: ghcr.io/kyson-666/health:v0.2.2
+    image: ghcr.io/kyson-666/health:v0.3.0
     container_name: family-health-vault
     restart: unless-stopped
     ports:
